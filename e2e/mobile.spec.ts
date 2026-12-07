@@ -51,6 +51,6 @@ test("mobile: a semester's workload tip opens on tap and closes on a second tap 
   // Tapping elsewhere also dismisses it.
   await tip.tap();
   await expect(popup).toBeVisible();
-  await page.mouse.click(2, 2);
+  await page.touchscreen.tap(2, 2);
   await expect(popup).toHaveCount(0);
 });
