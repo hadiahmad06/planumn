@@ -204,3 +204,16 @@ test("transcript import works on repeated uploads", async ({ request, baseURL })
     expect(res.status(), `upload ${i + 1}`).toBe(200);
   }
 });
+
+test("the search placeholder example and a hyphenated code find courses", async ({ stubbed: page }) => {
+  await page.goto("/plan/new");
+  const search = page.getByRole("combobox", { name: "Search courses" });
+  const example = /csci 2041, (.+?)…/.exec((await search.getAttribute("placeholder")) ?? "")?.[1];
+  expect(example).toBeTruthy();
+  await search.fill(example!);
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await search.fill("csci-2041");
+  await expect(page.getByRole("option").first()).toContainText("CSCI 2041");
+  await search.fill("%");
+  await expect(page.getByRole("option")).toHaveCount(0);
+});

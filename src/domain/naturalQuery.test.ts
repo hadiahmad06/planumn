@@ -32,7 +32,7 @@ describe("parseNaturalQuery (B27)", () => {
   });
 
   it("leaves plain searches to the regular search", () => {
-    for (const q of ["csci 2041", "CSCI2041", "2041", "discrete structures", "math", "global politics", ""]) expect(parseNaturalQuery(q, depts)).toBeNull();
+    for (const q of ["csci 2041", "csci-2041", "csci_2041", "CSCI2041", "2041", "discrete structures", "math", "global politics", ""]) expect(parseNaturalQuery(q, depts)).toBeNull();
   });
 
   it("doesn't read generic words as Lib Ed themes", () => {
