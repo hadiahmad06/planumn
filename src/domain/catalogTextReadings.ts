@@ -31,6 +31,7 @@ function add(into: CatalogTextReadings, constraints: ConstraintProgress[] | unde
 function visit(into: CatalogTextReadings, r: RuleResult) {
   add(into, r.constraints);
   if (r.rule.pattern) into.count++;
+  if (r.rule.kind === "courses" && r.rule.textMinCourses) into.count++;
   r.children?.forEach((c) => visit(into, c));
 }
 

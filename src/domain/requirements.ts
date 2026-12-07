@@ -113,6 +113,13 @@ export interface CoursesRule extends RuleBase {
   choices: CourseChoice[];
   minCourses: number;
   minCredits: number;
+  /**
+   * C5 (Phase C): courses the catalog's wording requires from this list when its data says 0
+   * ("Students are required to take one upper division writing intensive course within the major"). Shown
+   * everywhere; counted like C2/C3, tentatively, only for APAS-checked programs (`CATALOG_TEXT_COUNTED`).
+   * Only set when `minCourses` and `minCredits` are both 0.
+   */
+  textMinCourses?: number;
 }
 
 export interface GroupRule extends RuleBase {
@@ -245,14 +252,15 @@ function matchChoices(choices: CourseChoice[], planned: PlannedForAudit[]): (Cou
   return holder;
 }
 
-function evaluateCourses(rule: CoursesRule, planned: PlannedForAudit[]): RuleResult {
+function evaluateCourses(rule: CoursesRule, planned: PlannedForAudit[], count: boolean): RuleResult {
   const choiceMatches = matchChoices(rule.choices, planned);
   const used = new Set(choiceMatches.filter((id): id is CourseId => id != null));
   const matched = planned.filter((p) => used.has(p.courseId));
   const coursesCount = matched.length;
   const credits = matched.reduce((sum, p) => sum + p.credits, 0);
-  const required = rule.minCourses > 0 || rule.minCredits > 0;
-  const satisfied = coursesCount >= rule.minCourses && credits >= rule.minCredits;
+  const minCourses = rule.minCourses || (count ? (rule.textMinCourses ?? 0) : 0);
+  const required = minCourses > 0 || rule.minCredits > 0;
+  const satisfied = coursesCount >= minCourses && credits >= rule.minCredits;
   return {
     rule,
     satisfied,
@@ -305,7 +313,7 @@ export function evaluateRule(rule: Rule, planned: PlannedForAudit[], count = fal
 function evalRule(rule: Rule, planned: PlannedForAudit[], count: boolean): RuleResult {
   const result = evaluateRuleKind(rule, planned, count);
   if (rule.pattern) result.patternMatches = patternMatches(rule.pattern, planned);
-  if (count && (rule.pattern || rule.constraints?.length)) result.catalogTextCounted = true;
+  if (count && (rule.pattern || rule.constraints?.length || (rule.kind === "courses" && rule.textMinCourses))) result.catalogTextCounted = true;
   if (!rule.constraints?.length) return result;
   const children = rule.kind === "anyOf" || rule.kind === "allOf" || rule.kind === "numberOf" ? rule.children : [];
   const constraints = progressOf(rule, [rule], children, planned, count);
@@ -397,7 +405,7 @@ function listedCourses(rule: Rule, planned: PlannedForAudit[], count: boolean): 
 function evaluateRuleKind(rule: Rule, planned: PlannedForAudit[], count: boolean): RuleResult {
   switch (rule.kind) {
     case "courses":
-      return evaluateCourses(rule, planned);
+      return evaluateCourses(rule, planned, count);
     case "text":
       return { rule, satisfied: false, units: 0, filled: 0 };
     case "allOf": {
