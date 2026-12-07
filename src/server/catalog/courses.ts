@@ -1,6 +1,7 @@
 import "server-only";
 import type { CourseDetails, CourseId, CourseSummary, SrtMetric } from "@/domain/course";
 import { extractPrereqText } from "@/domain/prereqs";
+import { sanitizeSrtJson } from "@/domain/srtJson";
 import { optionFromRows, type CourseOption } from "@/domain/requirements";
 import { catalog, jsonList, splitTerms } from "./db";
 import { parseJson, toSummary, type CourseRow } from "./rows";
@@ -19,10 +20,11 @@ export const MAX_IDS_PER_REQUEST = 200;
 /**
  * SRT means per metric. GopherGrades stores flat means (out of 6) plus one `RESP` total,
  * `{ DEEP_UND: 5.03, …, RESP: 1989 }` (D1; the 2025 build had `{ val, respondents }` per metric).
- * Every metric gets the `RESP` total, since per-metric counts aren't kept.
+ * Every metric gets the `RESP` total, since per-metric counts aren't kept. A bare `NaN` mean (Python's
+ * `json.dumps`; 17 rows) reads as missing, so the row's other metrics survive (L14).
  */
 export function parseSrt(raw: string | null): Record<string, SrtMetric> {
-  const vals = parseJson<Record<string, unknown>>(raw, {}) ?? {};
+  const vals = parseJson<Record<string, unknown>>(typeof raw === "string" ? sanitizeSrtJson(raw) : raw, {}) ?? {};
   const total = typeof vals.RESP === "number" ? vals.RESP : 0;
   const srt: Record<string, SrtMetric> = {};
   for (const [k, v] of Object.entries(vals)) if (k !== "RESP" && typeof v === "number") srt[k] = { value: v, respondents: total };

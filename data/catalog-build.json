@@ -6,7 +6,6 @@
     "commit": "4d9751e71193d75a3fd7612f19f3bbce3c6de166",
     "sha256": "66be888fc0f7fc4e231f1c9cd7cd2da77869059299f95fdaba61150309a9be65"
   },
-  "courseDogFetchedAt": "2026-11-22T02:09:57.402Z",
   "grades": {
     "firstTerm": "1175",
     "lastTerm": "1265",
@@ -68,5 +67,17 @@
       "onlyGopherGrades": 7
     }
   },
-  "titleChanges": 266
+  "titleChanges": 266,
+  "rebuiltOn": "2026-12-07",
+  "courseDog": {
+    "fetchedAt": "2026-12-07T03:14:02.316Z",
+    "records": 25708,
+    "groups": 25708,
+    "sha256": "fef86292e0501c31531b72e1bf30de5a800996a60cf1f1395c3702920852307a"
+  },
+  "srtNaNFixed": 17,
+  "creditsFromCourseDog": {
+    "filled": 13,
+    "stillUnknown": 228
+  }
 }
