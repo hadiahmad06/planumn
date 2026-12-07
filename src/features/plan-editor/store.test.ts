@@ -41,3 +41,12 @@ describe("selected semester (review of #22)", () => {
     expect(useEditorUi.getState().selectedTerm).toBe("1269");
   });
 });
+
+describe("programs (#150)", () => {
+  it("rejects adding the same program id twice", () => {
+    usePlanStore.getState().loadPlan(createEmptyPlan(new Date(2026, 3, 1)));
+    planActions.addProgram("0196MIN17");
+    planActions.addProgram("0196MIN17");
+    expect(usePlanStore.getState().plan?.programs).toEqual(["0196MIN17"]);
+  });
+});

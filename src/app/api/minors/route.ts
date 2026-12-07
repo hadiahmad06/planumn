@@ -1,12 +1,12 @@
 import type { NextRequest } from "next/server";
 import { rankMinors } from "@/domain/minors";
-import programOptions from "@/features/requirements/programOptions.json";
+import { UNDERGRAD_PROGRAM_OPTIONS } from "@/features/requirements/programOptions";
 import { getCourses, MAX_IDS_PER_REQUEST } from "@/server/catalog/courses";
 import { fetchMinorPrograms } from "@/server/minors/minorIndex";
 import { logServerError } from "@/server/errors/errorLog";
 
 /** Undergraduate minors from the program list (no certificates are listed there yet). */
-const MINOR_IDS = (programOptions as { id: string; name: string }[]).filter((o) => /\bMinor\b/.test(o.name)).map((o) => o.id);
+const MINOR_IDS = UNDERGRAD_PROGRAM_OPTIONS.filter((o) => /\bMinor\b/.test(o.name)).map((o) => o.id);
 const TOP = 15;
 
 /**
