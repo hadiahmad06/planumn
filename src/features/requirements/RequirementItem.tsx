@@ -356,8 +356,8 @@ export function RequirementItem({
   return (
     <li className="rounded-card bg-surface shadow-card">
       {/* The ⚠ N tip is its own button (L16), so it sits beside the toggle, not inside it. */}
-      <div className="flex w-full items-center gap-2.5 px-3 py-2.5">
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+      <div className="flex w-full items-center">
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pr-2.5 pl-3 text-left">
           <ProgressRing value={result.filled} total={result.units} />
           <span className="min-w-0 flex-1 font-medium">{requirement.name}</span>
         </button>
@@ -366,9 +366,10 @@ export function RequirementItem({
           label={requirementLabel(readings.count)}
           title={requirementWarning(readings, mode)}
         />
-        <span className="shrink-0 text-micro text-text-secondary">
+        {/* The count stays part of the toggle's hit area (a second, keyboard-skipped target; the first button carries the state). */}
+        <button type="button" tabIndex={-1} aria-hidden onClick={() => setOpen(!open)} className="shrink-0 self-stretch py-2.5 pr-3 pl-2.5 text-micro text-text-secondary">
           {result.filled}/{result.units}
-        </span>
+        </button>
       </div>
       {apas?.requirement && (
         <div className="-mt-1 px-3 pb-2">

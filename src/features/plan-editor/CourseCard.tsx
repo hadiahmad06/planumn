@@ -30,6 +30,48 @@ export function cardHeight(course: CourseSummary | undefined) {
 
 const NO_PROGRAMS: string[] = [];
 
+const issuesTone = (issues: HealthIssue[]) => (issues.some((i) => i.severity === "warning") ? "text-warning" : "text-text-tertiary");
+const ELECTIVE_CHIP = "shrink-0 rounded-full border border-border px-1.5 text-[10px] leading-4 text-text-tertiary";
+const ELECTIVE_TEXT = "Elective: counts toward none of your programs' requirements";
+
+/**
+ * The card's ⚠ and Elective tips (L16). Buttons can't nest, so they are not in the card's own button:
+ * this overlay is its sibling, laid out like the face's first row (invisible copies of the code and lock
+ * keep the tips exactly over the visible icon and chip) with the card's text colour made transparent.
+ */
+function CourseCardTips({ course, lock, issues, elective }: { course: CourseSummary | undefined; lock?: PlannedCourse["lock"]; issues?: HealthIssue[]; elective?: boolean }) {
+  const hasIssues = Boolean(issues && issues.length > 0);
+  if (!hasIssues && !elective) return null;
+  const hit = "relative before:absolute before:-inset-2 before:content-['']"; // >= 24px target around a 12px icon
+  return (
+    <div className="pointer-events-none absolute inset-0 flex pl-1">
+      <div className="flex min-w-0 flex-1 flex-col justify-center px-2.5 py-1">
+        <div className="flex items-center gap-1.5">
+          <span className="invisible shrink-0 font-semibold whitespace-nowrap" aria-hidden>
+            {course ? courseCode(course) : "…"}
+          </span>
+          {lock === "locked" && <LockIcon className="invisible shrink-0" size={12} aria-hidden />}
+          {hasIssues && (
+            <span className="pointer-events-auto shrink-0">
+              <InfoTip content={issues!.map((i) => i.message).join("\n")} className={cn(hit, "text-transparent")}>
+                <AlertIcon size={12} aria-hidden />
+              </InfoTip>
+            </span>
+          )}
+          {elective && (
+            <span className="pointer-events-auto shrink-0">
+              <InfoTip content={ELECTIVE_TEXT} className={cn(hit, ELECTIVE_CHIP, "border-transparent text-transparent")}>
+                Elective
+              </InfoTip>
+            </span>
+          )}
+        </div>
+        {course && cardHeight(course) >= 52 && <span className="invisible text-micro">.</span>}
+      </div>
+    </div>
+  );
+}
+
 export function CourseCardFace({
   course,
   lock,
@@ -59,21 +101,11 @@ export function CourseCardFace({
           <span className="shrink-0 font-semibold whitespace-nowrap">{course ? courseCode(course) : "…"}</span>
           {lock === "locked" && <LockIcon className="shrink-0 text-text-tertiary" size={12} aria-label="Locked" />}
           {issues && issues.length > 0 && (
-            <InfoTip
-              content={issues.map((i) => i.message).join("\n")}
-              className={cn("shrink-0", issues.some((i) => i.severity === "warning") ? "text-warning" : "text-text-tertiary")}
-            >
+            <span className={cn("shrink-0", issuesTone(issues))}>
               <AlertIcon size={12} aria-hidden />
-            </InfoTip>
+            </span>
           )}
-          {elective && (
-            <InfoTip
-              content="Elective: counts toward none of your programs' requirements"
-              className="shrink-0 border border-border px-1.5 text-[10px] leading-4 text-text-tertiary"
-            >
-              Elective
-            </InfoTip>
-          )}
+          {elective && <span className={ELECTIVE_CHIP}>Elective</span>}
           <span className="ml-auto min-w-0 truncate text-micro text-text-secondary">{course ? `${formatCredits(course.credits)} cr` : ""}</span>
         </div>
         {course && cardHeight(course) >= 52 && <span className="truncate text-micro text-text-secondary">{course.title}</span>}
@@ -108,7 +140,7 @@ export function CourseCard({ term, index, planned, issues }: { term: TermCode; i
 
   if (mobile) {
     return (
-      <li className="list-none">
+      <li className="relative list-none">
         <ActionMenu
           actions={actions}
           trigger={
@@ -117,6 +149,7 @@ export function CourseCard({ term, index, planned, issues }: { term: TermCode; i
             </button>
           }
         />
+        <CourseCardTips course={course} lock={planned.lock} issues={issues} elective={elective} />
       </li>
     );
   }
@@ -153,6 +186,7 @@ export function CourseCard({ term, index, planned, issues }: { term: TermCode; i
         >
           {face}
         </button>
+        <CourseCardTips course={course} lock={planned.lock} issues={issues} elective={elective} />
         {!locked && (
           // ‹ › snap to the previous / next term the course is offered in (Hadi, 2026-10-27).
           <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex">
