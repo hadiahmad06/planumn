@@ -33,7 +33,7 @@ export function ApasImport() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-12">
-      <Link href="/plans" className="inline-flex min-h-6 items-center text-accent underline">
+      <Link href="/plans" className="text-accent underline">
         My Plans
       </Link>
       <h1 className="mt-8 text-title font-semibold">Import from APAS</h1>
@@ -182,7 +182,7 @@ export function HeldReports({
               type="button"
               onClick={() => remove(key, at)}
               aria-label={`Remove ${audit.program.title} report`}
-              className="text-accent underline"
+              className="inline-flex min-h-6 items-center text-accent underline"
             >
               Remove
             </button>
