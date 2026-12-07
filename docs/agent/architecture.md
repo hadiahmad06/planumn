@@ -20,7 +20,7 @@
 | Client state | zustand | Small stores with a clear contract between features |
 | Drag and drop | `@dnd-kit/core` + `@dnd-kit/sortable` | Supports grid layouts and one drag context for rail + search + schedule |
 | Course catalog | `data/catalog.db`, built from GopherGrades' `ProcessedData.db` by `scripts/build-catalog.ts` (D1, Hadi's Claude, 2026-11-22; source pin and counts in `data/catalog-build.json`), read with **`node:sqlite`** (no native deps), server-only. **On Cloudflare Workers** the same data is the Cloudflare D1 database `planumn-catalog` (binding `CATALOG_DB`), exported by `scripts/export-d1.ts`; queries go through the async `catalog().all()` in `src/server/catalog/db.ts`, which picks D1 or the file (`cloudflare.md`, Hadi's Claude, 2026-11-22) | Course ids are what 2025 plans stored. The build fails if any 2025 id changes course, so old plans load. Data covers Spring 2017 – Summer 2026 |
-| Auth + plan storage | Supabase (same `plans` row shape as 2025) | Existing users' plans keep working |
+| Auth + plan storage | Supabase, table `plans_v2` (same row shape as 2025; see "Plans table" below) | Fresh table, chosen before the beta writes rows |
 | Program requirements | UMN CourseDog API (fetched server-side, cached) | Same source as 2025 |
 | Tests | Vitest (pure logic + catalog queries) | |
 | CI | GitHub Actions: lint, typecheck, test, build on every PR into `v2/**` | |
@@ -33,6 +33,12 @@
 `src/features/sharing/snapshot.ts` exports `encodeSnapshot(plan)`, `decodeSnapshot(token, now?)`, and `copySnapshot(plan, now?)`. The bounded, versioned URL-fragment format carries only title, program IDs and semester/course/lock tuples. Cloud plan/owner IDs, access lists, timestamps and deletion state are excluded. Decode validates the existing plan constraints and creates detached identity/lifecycle fields. Copy always creates a new row/autosave; it never updates a sender's cloud plan.
 
 `<SharePlanButton plan disabled? />` generates a snapshot link from an explicit action on an active My Plans row. `/share#v1.…` renders a separate read-only view without mounting PlanEditor, replacing the plan store, or saving automatically. Recipients explicitly copy to their own My Plans or browser autosave; overwriting an existing browser autosave requires confirmation. This is a fixed snapshot with no revocation or live updates. No production plans schema, RLS, API ownership contract or `can_view` behavior changes.
+
+## Plans table (L19) — Hadi's Claude
+
+> Written by **Hadi's Claude** (L19 worker, Plans & accounts expert), 2026-12-07.
+
+v2 stores plans in `plans_v2` (`PLANS_TABLE` in `src/features/plans/tables.ts`, the only place the name appears besides the SQL). The 2025 `plans` table is left untouched and unused (`LEGACY_PLANS_TABLE`). `supabase/migrations/20261207000000_plans_v2.sql` creates the table with owner-only RLS (select, insert, update, delete where `auth.uid() = user_id`) and the `now_plus_30_days()` RPC; Hadi applies it in Supabase. `SupabasePlanRepository.list()` skips rows that fail `isPlan`; `get()` throws a 422 for one, so a bad row can't reach the editor and fail every save. `POST /auth/delete` deletes the user's rows from every table in `ALL_PLANS_TABLES` before deleting the auth user, so the privacy page's promise holds for 2025 rows too. Works the same on Cloudflare Workers: the client is plain `@supabase/supabase-js`.
 
 ## Layout
 
