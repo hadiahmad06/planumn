@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { courseCode, type CourseId } from "@/domain/course";
 import type { Plan } from "@/domain/plan";
-import { termLabel } from "@/domain/terms";
-import { firstPlannedTerms, prerequisiteGraph, type UnlockCourse } from "@/domain/unlocks";
+import { firstPlannedTerms, plannedWhen, prerequisiteGraph, type UnlockCourse } from "@/domain/unlocks";
 import { cn } from "@/components/ui/cn";
 import { useCourseCache } from "@/features/catalog/courseCache";
 
@@ -45,7 +44,7 @@ export function PrereqChain({ plan }: { plan: Plan }) {
                 <li key={id}>
                   {i > 0 && <span aria-hidden className="text-text-tertiary">↓ </span>}
                   <span className="font-medium text-text-primary">{code(id)}</span>
-                  <span className="text-text-secondary"> · {termLabel(termOf.get(id)!)}</span>
+                  <span className="text-text-secondary"> · {plannedWhen(plan, termOf.get(id)!)}</span>
                 </li>
               ))}
             </ol>

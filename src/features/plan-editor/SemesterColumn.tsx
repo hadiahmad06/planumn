@@ -16,7 +16,7 @@ import { PlaceholderCard } from "./PlaceholderCard";
 import { PlaceholderDialog } from "./PlaceholderDialog";
 import { RegistrationDialog } from "./RegistrationDialog";
 import { WorkloadBadge } from "./WorkloadBadge";
-import { plannedId, semesterId, type DropData } from "./dnd";
+import { cardIds, semesterId, type DropData } from "./dnd";
 import { issueKey } from "./useHealth";
 import type { HealthIssue } from "@/domain/health";
 import { planActions, useEditorUi } from "./store";
@@ -44,6 +44,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
   const prior = semester.kind === "prior";
   const remove = () => (semester.courses.length || slots.length ? setConfirming(true) : planActions.removeSemester(semester.index));
 
+  const ids = cardIds(semester.index, semester.courses);
   return (
     // Right-clicking a course opens the course menu instead (Radix skips the outer menu then).
     <ContextMenu actions={[{ label: `Remove ${label}`, run: remove, danger: true }]}>
@@ -98,10 +99,10 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
           <MenuItem danger onSelect={remove}>Remove {label}</MenuItem>
         </Menu>
       </header>
-      <SortableContext items={semester.courses.map((c) => plannedId(semester.index, c.id))} strategy={verticalListSortingStrategy}>
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ul className="flex flex-1 flex-col gap-1.5">
           {semester.courses.map((c, i) => (
-            <CourseCard key={c.id} term={semester.index} index={i} planned={c} issues={issues.get(issueKey(semester.index, c.id))} />
+            <CourseCard key={ids[i]} sortableId={ids[i]} term={semester.index} index={i} planned={c} issues={issues.get(issueKey(semester.index, c.id))} />
           ))}
           {slots.map((slot) => (
             <PlaceholderCard key={slot.key} term={semester.index} slot={slot} />

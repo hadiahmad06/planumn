@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveDrop } from "./dnd";
+import { cardIds, resolveDrop } from "./dnd";
 
 const len = () => 3;
 
@@ -24,5 +24,14 @@ describe("resolveDrop", () => {
 
   it("ignores drops outside any target", () => {
     expect(resolveDrop({ type: "planned", term: "1269", index: 0, courseId: 1 }, undefined, len)).toBeNull();
+  });
+});
+
+describe("cardIds (L15)", () => {
+  it("gives a course listed twice in one term distinct ids, keeping the first copy's id", () => {
+    const ids = cardIds("1269", [{ id: 1 }, { id: 2 }, { id: 1 }, { id: 1 }]);
+    expect(new Set(ids).size).toBe(4);
+    expect(ids[0]).toBe("pc:1269:1");
+    expect(cardIds("1269", [{ id: 1 }, { id: 2 }])).toEqual(["pc:1269:1", "pc:1269:2"]);
   });
 });
