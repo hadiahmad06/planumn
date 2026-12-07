@@ -152,6 +152,7 @@ export function MyPlans() {
     loading ? null : owner,
   );
   const [deleted, setDeleted] = useState(false);
+  const [skipped, setSkipped] = useState(0);
   const update = useCallback(
     (patch: Partial<PlanListView>) => {
       setState((previous) =>
@@ -170,7 +171,9 @@ export function MyPlans() {
   const setConfirm = (confirm: PlanListView["confirm"]) => update({ confirm });
   const refresh = useCallback(async () => {
     if (!owner || useAuthStore.getState().user?.id !== owner) return;
-    update({ plans: await repo.list() });
+    const rows = await repo.list();
+    setSkipped(repo.skipped);
+    update({ plans: rows });
   }, [owner, update]);
   useEffect(() => {
     if (!owner) return;
@@ -178,7 +181,10 @@ export function MyPlans() {
     repo
       .list()
       .then((rows) => {
-        if (active) update({ plans: rows, error: "" });
+        if (active) {
+          setSkipped(repo.skipped);
+          update({ plans: rows, error: "" });
+        }
       })
       .catch((e) => {
         if (active)
@@ -319,6 +325,13 @@ export function MyPlans() {
                 Try again
               </button>
             </div>
+          )}
+          {skipped > 0 && (
+            <p role="status" className="my-4 text-text-secondary">
+              {skipped === 1
+                ? "1 saved plan could not be read and is hidden."
+                : `${skipped} saved plans could not be read and are hidden.`}
+            </p>
           )}
           {!plans && !error ? (
             <p role="status">Loading your plans…</p>

@@ -1,8 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
 import { authConfig } from "@/features/auth/config";
 import { serverSupabase } from "@/server/supabase/server";
-import { ALL_PLANS_TABLES } from "@/features/plans/tables";
+import { ALL_PLANS_TABLES, LEGACY_PLANS_TABLE } from "@/features/plans/tables";
 import { logServerError } from "@/server/errors/errorLog";
+/** A fresh or dev Supabase may not have the 2025 table: nothing to delete there. */
+function isMissingTable(error: { code?: string; status?: number }) {
+  return (
+    error.code === "PGRST205" || error.code === "42P01" || error.status === 404
+  );
+}
 /** Written by Michael's Codex. Deletes the user's rows from every plans table (L19, Hadi's Claude); admin credentials stay server-only. */
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
@@ -53,7 +59,10 @@ export async function POST(request: Request) {
     });
     for (const table of ALL_PLANS_TABLES) {
       const plans = await admin.from(table).delete().eq("user_id", user.id);
-      if (plans.error) {
+      if (
+        plans.error &&
+        !(table === LEGACY_PLANS_TABLE && isMissingTable(plans.error))
+      ) {
         logServerError("/auth/delete", plans.error);
         return Response.json(
           {

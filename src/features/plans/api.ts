@@ -6,6 +6,7 @@ import { RepositoryError, SupabasePlanRepository } from "./serverRepository";
 export async function planApi(
   request: Request,
   action: (repo: SupabasePlanRepository) => Promise<unknown>,
+  extraHeaders?: (repo: SupabasePlanRepository) => Record<string, string>,
 ) {
   try {
     if (
@@ -25,10 +26,14 @@ export async function planApi(
     } = await client.auth.getUser();
     if (error || !user)
       throw new RepositoryError("Sign in to access your plans.", 401);
-    return Response.json(
-      await action(new SupabasePlanRepository(client, user.id)),
-      { headers: { "Cache-Control": "private, no-store" } },
-    );
+    const repo = new SupabasePlanRepository(client, user.id);
+    const body = await action(repo);
+    return Response.json(body, {
+      headers: {
+        "Cache-Control": "private, no-store",
+        ...extraHeaders?.(repo),
+      },
+    });
   } catch (error) {
     return Response.json(
       {

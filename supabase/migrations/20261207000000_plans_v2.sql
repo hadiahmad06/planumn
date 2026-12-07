@@ -20,6 +20,10 @@ create index if not exists plans_v2_user_id_last_updated_idx
   on public.plans_v2 (user_id, last_updated desc);
 
 alter table public.plans_v2 enable row level security;
+alter table public.plans_v2 force row level security;
+
+revoke all on public.plans_v2 from anon;
+grant select, insert, update, delete on public.plans_v2 to authenticated;
 
 drop policy if exists "plans_v2 select own" on public.plans_v2;
 create policy "plans_v2 select own" on public.plans_v2

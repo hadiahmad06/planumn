@@ -149,5 +149,6 @@ describe("row validation on read", () => {
     query.range.mockResolvedValue({ data: [bad, good], error: null });
     const plans = await repo.list();
     expect(plans.map((p) => p.id)).toEqual(["good"]);
+    expect(repo.skipped).toBe(1);
   });
 });

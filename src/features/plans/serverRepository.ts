@@ -18,7 +18,10 @@ export class SupabasePlanRepository implements PlanRepository {
     private client: SupabaseClient,
     private owner: string,
   ) {}
+  /** Rows the last list() left out because they failed validation. */
+  skipped = 0;
   async list(): Promise<Plan[]> {
+    this.skipped = 0;
     const plans: Plan[] = [];
     for (let start = 0; ; start += 1000) {
       const { data, error } = await this.client
@@ -33,6 +36,7 @@ export class SupabasePlanRepository implements PlanRepository {
       for (const row of data as Plan[]) {
         const plan = normalizePlan(row);
         if (isPlan(plan)) plans.push(plan);
+        else this.skipped++;
       }
       if (data.length < 1000) return plans;
     }

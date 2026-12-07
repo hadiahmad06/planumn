@@ -91,4 +91,26 @@ describe("account deletion boundaries", () => {
     expect((await POST(request())).status).toBe(500);
     expect(mocks.deleteUser).not.toHaveBeenCalled();
   });
+  it("treats a missing 2025 table as nothing to delete", async () => {
+    for (const missing of [
+      { code: "PGRST205" },
+      { code: "42P01" },
+      { status: 404 },
+    ]) {
+      mocks.plans
+        .mockResolvedValueOnce({ error: null })
+        .mockResolvedValueOnce({ error: missing });
+      expect((await POST(request())).status).toBe(200);
+    }
+    expect(mocks.deleteUser).toHaveBeenCalledTimes(3);
+  });
+  it("still aborts when plans_v2 is missing or the legacy error is another one", async () => {
+    mocks.plans.mockResolvedValueOnce({ error: { code: "PGRST205" } });
+    expect((await POST(request())).status).toBe(500);
+    mocks.plans
+      .mockResolvedValueOnce({ error: null })
+      .mockResolvedValueOnce({ error: { code: "42501" } });
+    expect((await POST(request())).status).toBe(500);
+    expect(mocks.deleteUser).not.toHaveBeenCalled();
+  });
 });
