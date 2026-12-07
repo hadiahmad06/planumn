@@ -25,6 +25,9 @@ var PLANUMN_INJECT = (() => {
   const LABEL = /^(Spring|Summer|Fall) \d{4}$/;
   const TERM = /^1\d{2}[359]$/;
 
+  /** "1279" -> "Fall 2027" (same format as src/domain/terms.ts). */
+  const termName = (t) => `${{ 3: "Spring", 5: "Summer", 9: "Fall" }[t[3]]} ${2000 + Number(t.slice(1, 3))}`;
+
   /**
    * Check a plan sent from planu.mn and keep only the fields drawn: course code, term code and term label.
    * Returns null when nothing usable is left. Everything is re-checked here because the message crossed a page.
@@ -33,10 +36,12 @@ var PLANUMN_INJECT = (() => {
     if (!raw || typeof raw !== "object" || !Array.isArray(raw.courses)) return null;
     const seen = new Set();
     const courses = [];
-    for (const c of raw.courses) {
+    // Bound the work on an oversized array: look at no more than twice the cap of raw entries.
+    for (const c of raw.courses.slice(0, maxCourses * 2)) {
       if (courses.length >= maxCourses) break;
       if (!c || typeof c.code !== "string" || typeof c.term !== "string" || typeof c.label !== "string") continue;
       if (!CODE.test(c.code) || !TERM.test(c.term) || !LABEL.test(c.label)) continue;
+      if (termName(c.term) !== c.label) continue; // the label must say what the term code says
       const key = `${c.code}|${c.term}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -114,10 +119,13 @@ var PLANUMN_INJECT = (() => {
     let labelled = 0;
 
     for (const sub of doc.querySelectorAll(".subrequirement")) {
-      const open = !sub.querySelector(".subreqPretext .Status_OK");
+      // Only this sub-requirement's own elements: a nested one is visited on its own turn.
+      const own = (el) => el.closest(".subrequirement") === sub;
+      const open = ![...sub.querySelectorAll(".subreqPretext .Status_OK")].some(own);
       const hits = new Map();
       const done = new Set(); // one label per listed course per list (APAS prints some twice)
       for (const span of sub.querySelectorAll(".selectfromcourses .course")) {
+        if (!own(span)) continue;
         const entry = listed(span.getAttribute("department"), span.getAttribute("number"));
         if (!entry) continue;
         const key = entryKey(entry);
@@ -127,7 +135,7 @@ var PLANUMN_INJECT = (() => {
         for (const c of found) hits.set(`${c.code}|${c.term}`, c);
         const text = entry.wildcard
           ? `from planu.mn: ${found.slice(0, 3).map(describe).join(", ")}${found.length > 3 ? `, +${found.length - 3} more` : ""}`
-          : `from planu.mn: ${found[0].label}`;
+          : `from planu.mn: ${found.map((c) => (c.code === `${entry.dept} ${entry.number}` ? c.label : `${c.code}, ${c.label}`)).join("; ")}`;
         span.after(make(doc, "span", text, entry.wildcard ? `${WHY} Matched by the pattern ${key}.` : WHY, BADGE_STYLE));
         labelled++;
       }

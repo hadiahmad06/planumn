@@ -40,6 +40,9 @@ describe("sanitizePlan", () => {
     ] };
     expect(I.sanitizePlan(raw, 10)?.courses.map((c) => c.code)).toEqual(["CSCI 4011", "EE 4161"]);
     expect(I.sanitizePlan(raw, 1)?.courses).toHaveLength(1);
+    expect(I.sanitizePlan({ courses: [{ code: "EE 4161", term: "1279", label: "Spring 2028" }] }, 10)).toBeNull(); // label disagrees with term
+    const junk = Array.from({ length: 50 }, () => null);
+    expect(I.sanitizePlan({ courses: [...junk, { code: "EE 4161", term: "1283", label: "Spring 2028" }] }, 10)).toBeNull(); // past twice the cap, never read
     expect(I.sanitizePlan({ courses: [] }, 10)).toBeNull();
     expect(I.sanitizePlan("nope", 10)).toBeNull();
   });
@@ -76,6 +79,35 @@ describe("decorate", () => {
     expect(exact.length).toBeGreaterThan(0);
     expect(exact.every((c) => c === 1)).toBe(true);
     expect(injected().every((e) => (e as HTMLElement).title.includes("not part of your APAS audit"))).toBe(true);
+  });
+
+  it("never doubles a label or note in nested sub-requirements, and counts distinct labels", () => {
+    const p = plan(["CSCI 4011", "1279", "Fall 2027"], ["CSCI 4011H", "1283", "Spring 2028"], ["CSCI 4131", "1283", "Spring 2028"], ["EE 4161", "1283", "Spring 2028"]);
+    const n = I.decorate(document, p);
+    for (const list of document.querySelectorAll(".fromcourselist")) {
+      const t = [...list.querySelectorAll(`[${I.MARK}]`)].map((e) => e.textContent);
+      expect(new Set(t).size).toBe(t.length);
+    }
+    const notes = injected().filter((e) => e.textContent?.startsWith("from planu.mn: your plan"));
+    expect(new Set(notes.map((e) => e.parentElement)).size).toBe(notes.length);
+    expect(n).toBe(injected().filter((e) => e.tagName === "SPAN").length);
+  });
+
+  it("a nested sub-requirement's status does not leak to its parent", () => {
+    document.body.innerHTML = `<div id="audit"><div class="requirement"><div class="subrequirement" id="outer"><div class="subreqPretext"><span class="status Status_NO"></span></div><div class="subreqBody">
+      <div class="subrequirement" id="inner"><div class="subreqPretext"><span class="status Status_OK"></span></div><div class="subreqBody"><table class="selectcourses"><tbody><tr class="selectfromcourses"><td><span class="course" department="1CSCI" number="4011"><span>1CSCI 4011</span></span></td></tr></tbody></table></div></div>
+      <table class="selectcourses"><tbody><tr class="selectfromcourses"><td><span class="course" department="1CSCI" number="4131"><span>1CSCI 4131</span></span></td></tr></tbody></table></div></div></div></div>`;
+    I.decorate(document, plan(["CSCI 4011", "1279", "Fall 2027"], ["CSCI 4131", "1279", "Fall 2027"]));
+    const note = (id: string) => document.querySelector(`#${id}`)!.querySelectorAll(`div[${I.MARK}]`);
+    expect(note("inner")).toHaveLength(0); // complete
+    expect(note("outer")).toHaveLength(1); // open, and only lists its own course
+    expect(note("outer")[0].textContent).toContain("CSCI 4131");
+    expect(note("outer")[0].textContent).not.toContain("CSCI 4011");
+  });
+
+  it("shows every planned term for an exact entry, and names an honors match", () => {
+    I.decorate(document, plan(["CSCI 4011", "1279", "Fall 2027"], ["CSCI 4011H", "1283", "Spring 2028"]));
+    expect(injected().map((e) => e.textContent)).toContain("from planu.mn: Fall 2027; CSCI 4011H, Spring 2028");
   });
 
   it("is read-only: APAS's own text and elements are unchanged, and removing restores the page", () => {
