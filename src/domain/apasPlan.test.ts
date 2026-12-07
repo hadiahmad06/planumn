@@ -271,6 +271,8 @@ describe("mergeApasCourses (B1 multi-audit dedupe)", () => {
     expect(apasPreparedTime("10/27/2026 02:02 PM")).toBe(Date.UTC(2026, 9, 27, 14, 2));
     expect(apasPreparedTime("10/27/2026 12:05 AM")).toBe(Date.UTC(2026, 9, 27, 0, 5));
     expect(apasPreparedTime("10/27/2026")).toBe(Date.UTC(2026, 9, 27));
+    expect(apasPreparedTime("10/27/2026 02:02:33 PM")).toBe(Date.UTC(2026, 9, 27, 14, 2, 33));
+    expect(apasPreparedTime("10/27/2026 02:02:33 PM")).toBeGreaterThan(apasPreparedTime("10/27/2026 02:02 PM")!);
     expect(apasPreparedTime(null)).toBeNull();
     expect(apasPreparedTime("yesterday")).toBeNull();
   });

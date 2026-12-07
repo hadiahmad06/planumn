@@ -94,12 +94,12 @@ const atUmn = (c: ApasCourse) =>
   c.kind === "planned" ||
   c.kind === "withdrawn";
 
-/** "10/27/2026 02:02 PM" (APAS's "Prepared On") as a sortable number, or null when unreadable. */
+/** "10/27/2026 02:02 PM" or "10/27/2026 02:02:33 PM" (APAS's "Prepared On") as a sortable number, or null when unreadable. */
 export function apasPreparedTime(preparedOn: string | null): number | null {
-  const m = preparedOn?.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})\s*([AP]M))?/i);
+  const m = preparedOn?.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M))?/i);
   if (!m) return null;
-  const hour = m[4] ? (Number(m[4]) % 12) + (m[6].toUpperCase() === "PM" ? 12 : 0) : 0;
-  return Date.UTC(Number(m[3]), Number(m[1]) - 1, Number(m[2]), hour, Number(m[5] ?? 0));
+  const hour = m[4] ? (Number(m[4]) % 12) + (m[7].toUpperCase() === "PM" ? 12 : 0) : 0;
+  return Date.UTC(Number(m[3]), Number(m[1]) - 1, Number(m[2]), hour, Number(m[5] ?? 0), Number(m[6] ?? 0));
 }
 
 /** Course + term: the same row on two reports. A retake in another term has another key. */

@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { User } from "@supabase/supabase-js";
 import type { ApasAudit } from "@/domain/apas";
 import { useAuthStore } from "@/features/auth/useAuth";
-import { addImportedAudit, clearImportedAudits, importedAuditFor, useImportedAudit } from "./importedAudit";
+import { addImportedAudit, clearImportedAudits, importedAuditFor, removeImportedAudit, useImportedAudit } from "./importedAudit";
+import { HeldReports } from "./ApasImport";
 import { ParsedAudit } from "./ParsedAudit";
 import { parseApasHtml } from "./parseReport";
 import { APAS_PROTOCOL } from "./protocol";
@@ -59,6 +60,64 @@ describe("several imported audits, one per program (B1 multi-audit)", () => {
   });
 });
 
+it("removes one report and leaves the others (L17)", () => {
+  addImportedAudit(major);
+  addImportedAudit(minor);
+  removeImportedAudit("019627107");
+  expect(keys()).toEqual(["0004MIN02"]);
+  removeImportedAudit("nope");
+  expect(keys()).toEqual(["0004MIN02"]);
+});
+
+it("each held report has its own Remove button (L17)", () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  addImportedAudit(major);
+  addImportedAudit(minor);
+  const Held = () => createElement(HeldReports, { held: useImportedAudit((s) => s.audits) });
+  act(() => root.render(createElement(Held)));
+  const buttons = [...container.querySelectorAll("button")].filter((b) => b.textContent === "Remove");
+  expect(buttons).toHaveLength(2);
+  act(() => buttons[0].click());
+  expect(keys()).toEqual(["0004MIN02"]);
+  expect(container.querySelectorAll("li")).toHaveLength(1);
+  act(() => root.unmount());
+  container.remove();
+});
+
+describe("Discard while the page looks for the extension (L17)", () => {
+  let container: HTMLElement;
+  let root: ReturnType<typeof createRoot>;
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("clears the reports but doesn't claim the extension is ready", async () => {
+    let hook!: ReturnType<typeof useApasImport>;
+    const Probe = () => {
+      hook = useApasImport();
+      return null;
+    };
+    act(() => root.render(createElement(Probe)));
+    addImportedAudit(major);
+    expect(hook.state.phase).toBe("checking");
+    act(() => hook.discard());
+    expect(held()).toEqual([]);
+    expect(hook.state.phase).toBe("checking");
+    await act(async () => new Promise((r) => setTimeout(r, 1700)));
+    expect(hook.state.phase).toBe("missing");
+    act(() => hook.discard());
+    expect(hook.state.phase).toBe("missing");
+  });
+});
+
 describe("imported audits and the signed-in account (review fix, #89)", () => {
   const holdTwo = () => {
     addImportedAudit(major);
@@ -97,7 +156,7 @@ describe("imported audits and the signed-in account (review fix, #89)", () => {
   });
 });
 
-describe("failed or new imports never leave an old audit current (review fix, #89)", () => {
+describe("failed or new imports keep the held audits (L17)", () => {
   let container: HTMLElement;
   let root: ReturnType<typeof createRoot>;
   beforeEach(() => {
@@ -116,14 +175,14 @@ describe("failed or new imports never leave an old audit current (review fix, #8
     expect(keys()).toEqual(["019627107", "apas:0000000271"]);
   });
 
-  it("a page that isn't an audit clears every held report", () => {
+  it("a page that isn't an audit keeps the held reports (L17)", () => {
     addImportedAudit(major);
     addImportedAudit(minor);
     act(() => root.render(createElement(ParsedAudit, { html: "<html><body><h1>Request an APAS</h1></body></html>" })));
-    expect(held()).toEqual([]);
+    expect(keys()).toEqual(["019627107", "0004MIN02"]);
   });
 
-  it("starting another import keeps the held reports; a cancelled import and Discard clear them all", async () => {
+  it("starting another import keeps the held reports; a cancelled import keeps them and Discard clears them all", async () => {
     let hook!: ReturnType<typeof useApasImport>;
     const Probe = () => {
       hook = useApasImport();
@@ -154,7 +213,7 @@ describe("failed or new imports never leave an old audit current (review fix, #8
       );
     });
     expect(hook.state.phase).toBe("error");
-    expect(held()).toEqual([]);
+    expect(keys()).toEqual(["019627107", "0004MIN02"]); // L17: a failed import keeps the reports held
 
     addImportedAudit(major);
     addImportedAudit(minor);

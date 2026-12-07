@@ -17,7 +17,7 @@ import { PROGRAM_OPTIONS } from "@/features/requirements/programOptions";
  * (`apasProgramId`), or by its APAS code when it maps to none. A second report for the same program
  * replaces the first. Cleared when the signed-in account changes (sign-out, sign-in, switching accounts),
  * because sign-out only refreshes the page and module state would otherwise outlive it (review fix on
- * #89). Also cleared by Discard, and when an import fails or the page sent isn't an audit.
+ * #89). Also cleared by Discard. A failed import or a page that isn't an audit keeps the reports already held, and one report can be removed on its own.
  */
 export interface ImportedAudit {
   /** The mapped planu.mn program id, or `apas:<APAS code>` when it maps to none. */
@@ -56,6 +56,13 @@ export function addImportedAudit(audit: ApasAudit) {
 /** Forget every held audit (Discard, a failed or non-audit import, another account). */
 export function clearImportedAudits() {
   if (useImportedAudit.getState().audits.length) useImportedAudit.setState({ audits: [] });
+}
+
+/** Forget one held audit, by its key (the per-report Remove button). */
+export function removeImportedAudit(key: string) {
+  useImportedAudit.setState(({ audits }) =>
+    audits.some((a) => a.key === key) ? { audits: audits.filter((a) => a.key !== key) } : { audits },
+  );
 }
 
 /** The held audit for a planu.mn program, if any. */
