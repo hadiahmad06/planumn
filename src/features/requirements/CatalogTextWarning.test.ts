@@ -48,7 +48,7 @@ describe("⚠ N and its wording on counted and shown-only programs", () => {
     for (const result of [ee, other]) {
       const header = html(createElement(ProgramCatalogTextBadge, { result }));
       expect(header).toContain('aria-label="1 requirement of 2 includes parts read from catalog text"');
-      expect(header).toMatch(/<\/svg>1<\/span>$/);
+      expect(header).toMatch(/<\/svg>1<\/button>$/);
       const row = html(createElement(RequirementItem, { result: result.requirements[1], mode: catalogTextMode(result) }));
       expect(row).toContain('aria-label="1 part read from catalog text"');
       // A full requirement gets no badge.
@@ -86,7 +86,8 @@ describe("⚠ N and its wording on counted and shown-only programs", () => {
     expect(counted).toContain("student-made planner, not UMN&#x27;s official degree audit");
     expect(counted).toContain("a temporary choice while more APAS audits are checked");
     const shown = html(createElement(CatalogTextLabel, { mode: catalogTextMode(other), what: "these credit limits", shownTitle: "shown" }));
-    expect(shown).toBe('<p class="text-text-tertiary" title="shown">Read from catalog text · not counted in progress</p>');
+    expect(shown).toContain("Read from catalog text · not counted in progress");
+    expect(shown).toContain(". shown</span>"); // the tooltip text, now reachable by tap and focus (L16)
     // The expanded rows carry the same labels.
     const open = (result: typeof ee) => html(createElement(RequirementItem, { result: result.requirements[1], defaultOpen: true, mode: catalogTextMode(result) }));
     expect(open(ee)).toContain("counted in progress (tentative)");

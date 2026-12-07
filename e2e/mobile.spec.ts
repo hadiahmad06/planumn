@@ -34,3 +34,23 @@ test("mobile: the error page fits the screen and keeps its actions", async ({ st
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("mobile: a semester's workload tip opens on tap and closes on a second tap (touch, no hover)", async ({ stubbed: page }) => {
+  // L16 (Hadi's Claude, 2026-12-07): info/warning tooltips used to be hover-only `title=`s.
+  await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+  const tip = semester(page, fall).locator("[data-info-tip]").first();
+  await expect(tip).toBeVisible();
+  await expect(tip).toHaveAttribute("aria-expanded", "false");
+  await tip.tap();
+  await expect(tip).toHaveAttribute("aria-expanded", "true");
+  const popup = page.getByRole("status").filter({ hasText: /A rough signal from past grades|No workload rating/ });
+  await expect(popup).toBeVisible();
+  await expect(popup).toBeInViewport();
+  await tip.tap();
+  await expect(popup).toHaveCount(0);
+  // Tapping elsewhere also dismisses it.
+  await tip.tap();
+  await expect(popup).toBeVisible();
+  await page.mouse.click(2, 2);
+  await expect(popup).toHaveCount(0);
+});

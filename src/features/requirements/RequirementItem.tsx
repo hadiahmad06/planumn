@@ -355,9 +355,12 @@ export function RequirementItem({
 
   return (
     <li className="rounded-card bg-surface shadow-card">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left">
-        <ProgressRing value={result.filled} total={result.units} />
-        <span className="min-w-0 flex-1 font-medium">{requirement.name}</span>
+      {/* The ⚠ N tip is its own button (L16), so it sits beside the toggle, not inside it. */}
+      <div className="flex w-full items-center gap-2.5 px-3 py-2.5">
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+          <ProgressRing value={result.filled} total={result.units} />
+          <span className="min-w-0 flex-1 font-medium">{requirement.name}</span>
+        </button>
         <CatalogTextBadge
           n={readings.count}
           label={requirementLabel(readings.count)}
@@ -366,7 +369,7 @@ export function RequirementItem({
         <span className="shrink-0 text-micro text-text-secondary">
           {result.filled}/{result.units}
         </span>
-      </button>
+      </div>
       {apas?.requirement && (
         <div className="-mt-1 px-3 pb-2">
           <ApasSaysLine pair={apas.requirement} />

@@ -6,6 +6,7 @@ import { courseCode, formatCredits, type CourseSummary } from "@/domain/course";
 import type { PlannedCourse } from "@/domain/plan";
 import type { TermCode } from "@/domain/terms";
 import { cn } from "@/components/ui/cn";
+import { InfoTip } from "@/components/ui/InfoTip";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ActionMenu } from "@/components/ui/Menu";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -58,21 +59,20 @@ export function CourseCardFace({
           <span className="shrink-0 font-semibold whitespace-nowrap">{course ? courseCode(course) : "…"}</span>
           {lock === "locked" && <LockIcon className="shrink-0 text-text-tertiary" size={12} aria-label="Locked" />}
           {issues && issues.length > 0 && (
-            <span
-              title={issues.map((i) => i.message).join("\n")}
+            <InfoTip
+              content={issues.map((i) => i.message).join("\n")}
               className={cn("shrink-0", issues.some((i) => i.severity === "warning") ? "text-warning" : "text-text-tertiary")}
             >
               <AlertIcon size={12} aria-hidden />
-              <span className="sr-only">{issues.map((i) => i.message).join(" ")}</span>
-            </span>
+            </InfoTip>
           )}
           {elective && (
-            <span
-              title="Elective: counts toward none of your programs' requirements"
-              className="shrink-0 rounded-full border border-border px-1.5 text-[10px] leading-4 text-text-tertiary"
+            <InfoTip
+              content="Elective: counts toward none of your programs' requirements"
+              className="shrink-0 border border-border px-1.5 text-[10px] leading-4 text-text-tertiary"
             >
               Elective
-            </span>
+            </InfoTip>
           )}
           <span className="ml-auto min-w-0 truncate text-micro text-text-secondary">{course ? `${formatCredits(course.credits)} cr` : ""}</span>
         </div>
