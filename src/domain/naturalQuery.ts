@@ -60,7 +60,7 @@ function take(state: { q: string }, re: RegExp): RegExpExecArray | null {
 export function parseNaturalQuery(raw: string, departments: readonly Department[] = []): NaturalQuery | null {
   const original = raw.trim();
   // Course codes and bare numbers are the regular search's job.
-  if (!original || /^[a-z]{2,4}\s?\d{1,4}[a-z]?$/i.test(original) || /^\d{1,4}[a-z]?$/i.test(original)) return null;
+  if (!original || /^[a-z]{2,4}[\s_./-]?\d{1,4}[a-z]?$/i.test(original) || /^\d{1,4}[a-z]?$/i.test(original)) return null;
   const state = { q: ` ${original.toLowerCase().replace(/[?!;,]|\.(?!\d)/g, " ").replace(/\s+/g, " ")} ` };
   const filters: SearchFilters = {};
   const understood: Understood[] = [];
