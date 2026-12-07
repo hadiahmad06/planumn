@@ -59,6 +59,10 @@ export interface ProgramCoverage {
   emptyCourseRules: RuleFinding[];
   /** C2: normalized rules and requirements carrying credit constraints read from text (shown with ⚠; counted, tentatively, for APAS-checked programs). */
   readConstraints: number;
+  /** C5: course rules whose data requires nothing but whose text says "required to take N courses", read as `textMinCourses` (shown with ⚠; counted, tentatively, for APAS-checked programs). */
+  requiredFromText: number;
+  /** C5: such rules the reader didn't read (the sentence is worded some other way). */
+  requiredUnread: RuleFinding[];
   /** C3: leaf rules listing no courses that get a course pattern from their text (shown with ⚠; counted, tentatively, for APAS-checked programs). Detail = the pattern. */
   patternRules: (RuleFinding & { forms: PatternForm[] })[];
   ids: Record<IdStatus, number>;
@@ -81,6 +85,8 @@ export function analyzeProgram(raw: RawProgram, idStatus: (groupId: string) => I
     proseOnlyCredits: [],
     emptyCourseRules: [],
     readConstraints: 0,
+    requiredFromText: 0,
+    requiredUnread: [],
     patternRules: [],
     ids: { catalog: 0, coursedog: 0, old: 0, unresolved: 0 },
     unresolvedIds: [],
@@ -133,6 +139,12 @@ export function analyzeProgram(raw: RawProgram, idStatus: (groupId: string) => I
   };
   const visitNormalized = (rule: Rule, requirement: string) => {
     if (rule.constraints?.length) out.readConstraints++;
+    if (rule.kind === "courses" && rule.minCourses === 0 && rule.minCredits === 0 && rule.choices.length > 0) {
+      if (rule.textMinCourses) out.requiredFromText++;
+      else if (/required\s+to\s+(?:take|complete)\b/i.test([rule.description, rule.notes].filter(Boolean).join(" "))) {
+        out.requiredUnread.push({ requirement, rule: rule.name, detail: clip([rule.description, rule.notes].filter(Boolean).join(" ")) });
+      }
+    }
     if (rule.kind === "courses" && rule.choices.every((c) => c.options.length === 0)) {
       out.emptyCourseRules.push({ requirement, rule: rule.name, detail: `${rule.minCourses} courses / ${rule.minCredits} credits` });
     }

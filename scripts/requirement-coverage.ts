@@ -159,6 +159,8 @@ function render(results: ProgramCoverage[], failed: string[], uniqueIds: number)
   p(`| Credit counts only in \`description\`/notes (no \`minCredits\`/\`maxCredits\`/\`credits\`) | ${sum((r) => r.proseOnlyCredits.length)} | ${count((r) => r.proseOnlyCredits.length > 0)} |`);
   p(`| Rules and requirements where C2 reads a credit constraint from text (shown with ⚠; counted, tentatively, for APAS-checked programs) | ${sum((r) => r.readConstraints)} | ${count((r) => r.readConstraints > 0)} |`);
   p(`| Rules listing no courses where C3 reads a course pattern from text (shown with ⚠; counted, tentatively, for APAS-checked programs) | ${sum((r) => r.patternRules.length)} | ${count((r) => r.patternRules.length > 0)} |`);
+  p(`| Course rules whose data requires nothing but whose text says "required to take N courses": read by C5 (shown with ⚠; counted, tentatively, for APAS-checked programs) | ${sum((r) => r.requiredFromText)} | ${count((r) => r.requiredFromText > 0)} |`);
+  p(`| Same, not read by C5 (worded some other way) | ${sum((r) => r.requiredUnread.length)} | ${count((r) => r.requiredUnread.length > 0)} |`);
   p(`| Course rules that normalize to **no options** | ${sum((r) => r.emptyCourseRules.length)} | ${count((r) => r.emptyCourseRules.length > 0)} |`);
   p(`| Programs with an unresolved course id | — | ${count((r) => r.unresolvedIds.length > 0)} |`);
   p();
@@ -209,7 +211,7 @@ function render(results: ProgramCoverage[], failed: string[], uniqueIds: number)
   p("| Program | Rules | Unhandled | Freeform | Prose credits | Empty | Old ids | Unresolved |");
   p("|---|---|---|---|---|---|---|---|");
   const flagged = results
-    .filter((r) => r.unhandled.length + r.freeform.length + r.proseOnlyCredits.length + r.emptyCourseRules.length + r.ids.old + r.ids.unresolved > 0)
+    .filter((r) => r.unhandled.length + r.freeform.length + r.proseOnlyCredits.length + r.emptyCourseRules.length + r.requiredUnread.length + r.ids.old + r.ids.unresolved > 0)
     .sort((a, b) => a.name.localeCompare(b.name));
   for (const r of flagged) {
     p(
@@ -229,6 +231,7 @@ function render(results: ProgramCoverage[], failed: string[], uniqueIds: number)
       ...r.proseOnlyCredits.map((f) => ["prose credits", f] as const),
       ...r.emptyCourseRules.map((f) => ["empty", f] as const),
       ...r.patternRules.map((f) => ["pattern (C3)", f] as const),
+      ...r.requiredUnread.map((f) => ["required, unread (C5)", f] as const),
     ];
     if (!rows.length && !r.unresolvedIds.length) continue;
     p();

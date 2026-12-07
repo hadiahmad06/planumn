@@ -2,6 +2,7 @@
 import { readCoursePattern } from "../../domain/coursePatterns.ts";
 import { readCreditConstraints, type CreditConstraint } from "../../domain/creditConstraints.ts";
 import type { CourseOption, Program, Requirement, RequirementLevel, Rule } from "@/domain/requirements";
+import { readRequiredCourses } from "./requiredCourses.ts";
 import { CREDIT_OVERRIDES, type CreditOverride } from "./creditOverrides.ts";
 
 /** Raw CourseDog shapes (only the fields we read). */
@@ -140,8 +141,20 @@ function withPattern(rule: Rule, r: RawRule, ctx: RuleContext): Rule {
   return pattern ? { ...rule, pattern } : rule;
 }
 
+/**
+ * C5: a course rule whose data requires nothing (0 courses, 0 credits) but whose own sentence says
+ * "required to take one …" gets that count as `textMinCourses`. Shown; counted only for APAS-checked programs.
+ */
+function withRequiredCourses(rule: Rule): Rule {
+  if (rule.kind !== "courses" || rule.minCourses > 0 || rule.minCredits > 0 || rule.constraints?.length) return rule;
+  const options = rule.choices.length;
+  if (options === 0) return rule;
+  const n = readRequiredCourses([rule.description, rule.notes].filter(Boolean).join("\n"));
+  return n ? { ...rule, textMinCourses: Math.min(n, options) } : rule;
+}
+
 function normalizeRule(r: RawRule, resolve: ResolveOption, path: string, ctx: RuleContext): Rule {
-  return withPattern(normalizeRuleKind(r, resolve, path, ctx), r, ctx);
+  return withRequiredCourses(withPattern(normalizeRuleKind(r, resolve, path, ctx), r, ctx));
 }
 
 function normalizeRuleKind(r: RawRule, resolve: ResolveOption, path: string, ctx: RuleContext): Rule {
