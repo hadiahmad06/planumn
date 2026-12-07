@@ -82,7 +82,7 @@ export function CourseCardFace({
   );
 }
 
-export function CourseCard({ term, index, planned, issues }: { term: TermCode; index: number; planned: PlannedCourse; issues?: HealthIssue[] }) {
+export function CourseCard({ term, index, planned, issues, sortableId }: { sortableId?: string; term: TermCode; index: number; planned: PlannedCourse; issues?: HealthIssue[] }) {
   const course = useCourseInfo(planned.id);
   const programs = usePlanStore((s) => s.plan?.programs ?? NO_PROGRAMS);
   const elective = useIsElective(planned.id, programs);
@@ -91,7 +91,7 @@ export function CourseCard({ term, index, planned, issues }: { term: TermCode; i
   const locked = planned.lock === "locked";
   const data: DragData = { type: "planned", term, index, courseId: planned.id };
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: plannedId(term, planned.id),
+    id: sortableId ?? plannedId(term, planned.id),
     data,
     // Mobile uses the tap menu instead of touch-drag (2026 redesign decision).
     disabled: locked || mobile,

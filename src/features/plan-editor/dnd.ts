@@ -19,6 +19,18 @@ export type DropData =
 export const CANCEL_DROP_ID = "drop-cancel";
 
 export const plannedId = (term: TermCode, courseId: CourseId) => `pc:${term}:${courseId}`;
+/**
+ * Sortable ids and React keys for a semester's cards. A course listed twice in one term (a loaded or
+ * imported plan can) would repeat `plannedId`; the first copy keeps it and later copies get `#n`.
+ */
+export function cardIds(term: TermCode, courses: readonly { id: CourseId }[]): string[] {
+  const seen = new Map<CourseId, number>();
+  return courses.map((c) => {
+    const n = seen.get(c.id) ?? 0;
+    seen.set(c.id, n + 1);
+    return n ? `${plannedId(term, c.id)}#${n}` : plannedId(term, c.id);
+  });
+}
 export const semesterId = (term: TermCode) => `sem:${term}`;
 export const externalId = (source: string, courseId: CourseId) => `${source}:${courseId}`;
 

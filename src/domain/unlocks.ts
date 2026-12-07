@@ -1,7 +1,7 @@
 import { equivalentCodes, type CourseId } from "./course";
 import type { Plan } from "./plan";
 import { parsePrereqs, type PrereqNode } from "./prereqs";
-import { compareTerms, type TermCode } from "./terms";
+import { compareTerms, termLabel, type TermCode } from "./terms";
 
 /**
  * Prerequisite "unlocks" graph and critical path (Phase B: B22). Written by Ishaan's Claude; "or"
@@ -71,6 +71,11 @@ export function firstPlannedTerms(plan: Plan): Map<CourseId, TermCode> {
   for (const s of [...plan.semesters].sort((a, b) => compareTerms(a.index, b.index)))
     for (const c of s.courses) if (!term.has(c.id)) term.set(c.id, s.index);
   return term;
+}
+
+/** How the chain names a course's term: the prior-credit bucket holds a placeholder term code, so it reads "prior credit", never a real term. */
+export function plannedWhen(plan: Plan, term: TermCode): string {
+  return plan.semesters.some((s) => s.index === term && s.kind === "prior") ? "prior credit" : termLabel(term);
 }
 
 export function prerequisiteGraph(plan: Plan, details: Record<CourseId, UnlockCourse | undefined>): UnlocksResult {
