@@ -143,3 +143,11 @@ Columns: **Rule** (what the code assumes) · **Why** · **How it fails** · **Sh
 2. Explain 0-unit requirements in the rail (waits on Hadi's Phase Y decision).
 3. ~~Label the "No prerequisites" filter as "per catalog text".~~ Done.
 4. ~~Show the workload formula behind the meter.~~ Done (badge tooltip).
+
+## Program picker — Hadi's Claude
+
+> Written by **Hadi's Claude**, 2026-12-07 (#150).
+
+| Rule | Why | How it fails | Shown? | Where |
+|---|---|---|---|---|
+| Program ids ending `MING<nn>` are graduate minors (CourseDog career "Graduate", checked for 0196MING07) and are left out of the program picker and the minor finder; `MIN<nn>` stay. | The 2026 option list kept both, so "Computer Science Minor" appeared twice. | A graduate-only minor (e.g. Law Minor) is no longer pickable; ids already in saved plans or APAS mapping still resolve. Only one pair was checked against CourseDog; the rest follows the id convention. | No (undergraduate picker). | `src/features/requirements/programOptions.ts` |

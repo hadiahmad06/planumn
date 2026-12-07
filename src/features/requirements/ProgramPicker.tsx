@@ -10,7 +10,7 @@ import { searchPrograms } from "./programOptions";
 export function ProgramPicker({ selected }: { selected: string[] }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const results = searchPrograms(query).filter((p) => !selected.includes(p.id));
+  const results = searchPrograms(query);
 
   return (
     <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQuery(""); }}>
@@ -32,14 +32,16 @@ export function ProgramPicker({ selected }: { selected: string[] }) {
               <li key={p.id}>
                 <button
                   type="button"
+                  disabled={selected.includes(p.id)}
                   onClick={() => {
                     planActions.addProgram(p.id);
                     setOpen(false);
                     setQuery("");
                   }}
-                  className="w-full rounded-row px-2 py-1.5 text-left hover:bg-sunken"
+                  className="flex w-full items-baseline gap-2 rounded-row px-2 py-1.5 text-left hover:bg-sunken disabled:cursor-default disabled:text-text-tertiary disabled:hover:bg-transparent"
                 >
-                  {p.name}
+                  <span className="min-w-0 flex-1">{p.name}</span>
+                  {selected.includes(p.id) && <span className="shrink-0 text-micro">added</span>}
                 </button>
               </li>
             ))}

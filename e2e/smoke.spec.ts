@@ -204,3 +204,18 @@ test("transcript import works on repeated uploads", async ({ request, baseURL })
     expect(res.status(), `upload ${i + 1}`).toBe(200);
   }
 });
+
+test("program picker lists each program once and disables ones already added (#150)", async ({ stubbed: page }) => {
+  await page.goto("/plan/new");
+  await page.getByRole("button", { name: "Add your major or minor" }).click();
+  await page.getByRole("textbox", { name: "Search programs" }).fill("Computer Science Minor");
+  await expect(page.getByRole("button", { name: "Computer Science Minor" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Computer Science Minor" }).click();
+
+  await page.getByRole("button", { name: "Add program" }).click();
+  await page.getByRole("textbox", { name: "Search programs" }).fill("Computer Science Minor");
+  const added = page.getByRole("listitem").filter({ hasText: "Computer Science Minor" }).getByRole("button");
+  await expect(added).toHaveCount(1);
+  await expect(added).toBeDisabled();
+  await expect(added).toContainText("added");
+});
