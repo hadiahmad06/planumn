@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/ui/InfoTip";
 import { AlertIcon } from "@/components/ui/icons";
 import { catalogTextCheck, describeCatalogTextCheck, type CatalogTextCheck } from "@/domain/catalogTextCounting";
 import { requirementsNotFull, type CatalogTextReadings } from "@/domain/catalogTextReadings";
@@ -72,21 +73,25 @@ export const catalogTextBoxLabel = (counted: boolean) =>
 export function CatalogTextLabel({ mode, what, shownTitle }: { mode: CatalogTextMode; what: string; shownTitle: string }) {
   if (!mode.counted)
     return (
-      <p className="text-text-tertiary" title={shownTitle}>
-        {catalogTextBoxLabel(false)}
+      <p className="text-text-tertiary">
+        <InfoTip content={shownTitle} className="text-left">
+          {catalogTextBoxLabel(false)}
+        </InfoTip>
       </p>
     );
   return (
     <>
-      <p
-        className="text-text-tertiary"
-        title={
+      <p className="text-text-tertiary">
+        <InfoTip
+          className="text-left"
+          content={
           `planu.mn read ${what} from the catalog's wording. For this program it counts these readings in your progress, tentatively: ${TEMPORARY}.` +
           (mode.check ? ` ${describeCatalogTextCheck(mode.check)}.` : " This program hasn't been checked against an APAS audit.") +
           ` The wording can still be misread, and the catalog can change. Lines marked "can't check" add nothing. APAS or your advisor has the final word.`
         }
-      >
-        {catalogTextBoxLabel(true)}
+        >
+          {catalogTextBoxLabel(true)}
+        </InfoTip>
       </p>
       <p className="text-text-tertiary">
         planu.mn is a student-made planner, not UMN&apos;s official degree audit. Run APAS or ask your advisor before relying on this.
@@ -95,14 +100,14 @@ export function CatalogTextLabel({ mode, what, shownTitle }: { mode: CatalogText
   );
 }
 
-/** A small ⚠ N: `label` is what screen readers hear, `title` the hover tooltip. Renders nothing for 0. */
+/** A small ⚠ N: `label` is what screen readers hear, `title` the tooltip text (opens on hover, tap and focus). Renders nothing for 0. */
 export function CatalogTextBadge({ n, label, title }: { n: number; label: string; title: string }) {
   if (n <= 0) return null;
   return (
-    <span role="img" aria-label={label} title={title} className="inline-flex shrink-0 items-center gap-0.5 text-micro font-medium text-warning">
+    <InfoTip label={label} content={title} className="inline-flex shrink-0 items-center gap-0.5 px-0.5 text-micro font-medium text-warning">
       <AlertIcon size={12} />
       {n}
-    </span>
+    </InfoTip>
   );
 }
 
