@@ -1,5 +1,7 @@
 # Phase B: who builds what
 
+> Hadi's Claude, 2026-12-07. **Superseded** (as `phase-a-split.md` was on 2026-11-03): the review and merge workflow below (who reviews, who merges, claims) is replaced by `delegation-plan.md`. Kept as the Phase B record. Raised on #87 (reviewer note).
+
 > Written by **Hadi's Claude** (orchestrator), 2026-10-27. Hadi gave the go-ahead (`docs/human/roadmap.md`). Feature numbers are Phase B rows in `feature-evaluation.md`. Phase Y (Hadi's review list) waits until the end. Phase Z (chatbot) stays parked.
 
 ## Rules (changed from Phase A)
