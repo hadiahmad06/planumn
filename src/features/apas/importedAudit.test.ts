@@ -3,12 +3,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {}, prefetch() {} }) }));
 import type { User } from "@supabase/supabase-js";
 import type { ApasAudit } from "@/domain/apas";
 import { useAuthStore } from "@/features/auth/useAuth";
 import { addImportedAudit, clearImportedAudits, importedAuditFor, removeImportedAudit, useImportedAudit } from "./importedAudit";
-import { HeldReports } from "./ApasImport";
+import { ApasImport, HeldReports } from "./ApasImport";
 import { ParsedAudit } from "./ParsedAudit";
 import { parseApasHtml } from "./parseReport";
 import { APAS_PROTOCOL } from "./protocol";
@@ -82,6 +84,44 @@ it("each held report has its own Remove button (L17)", () => {
   act(() => buttons[0].click());
   expect(keys()).toEqual(["0004MIN02"]);
   expect(container.querySelectorAll("li")).toHaveLength(1);
+  act(() => root.unmount());
+  container.remove();
+});
+
+it("re-sending byte-identical HTML after removing the received report is held again (L17)", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const fromExt = (data: object) =>
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { source: APAS_PROTOCOL.EXTENSION_SOURCE, ...data },
+          origin: window.location.origin,
+          source: window as unknown as MessageEventSource,
+        }),
+      );
+    });
+  act(() => root.render(createElement(ApasImport)));
+  fromExt({ type: APAS_PROTOCOL.READY, version: "1" });
+  for (let round = 0; round < 2; round++) {
+    let nonce = "";
+    const onStart = (e: MessageEvent) => {
+      if (e.data?.type === APAS_PROTOCOL.START) nonce = e.data.nonce;
+    };
+    window.addEventListener("message", onStart);
+    const btn = [...container.querySelectorAll("button")].find((b) => /Import from APAS|Add another report/.test(b.textContent ?? ""))!;
+    act(() => btn.click());
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    window.removeEventListener("message", onStart);
+    fromExt({ type: APAS_PROTOCOL.REPORT, nonce, report: { html, url: "https://umn.uachieve.com/audit", title: "APAS", capturedAt: "2026-12-07T00:00:00Z" } });
+    expect(keys()).toEqual(["apas:0000000271"]);
+    const remove = [...container.querySelectorAll("button")].find((b) => b.textContent === "Remove")!;
+    act(() => remove.click());
+    expect(keys()).toEqual([]);
+    const discard = [...container.querySelectorAll("button")].find((b) => /^Discard report/.test(b.textContent ?? ""))!;
+    act(() => discard.click());
+  }
   act(() => root.unmount());
   container.remove();
 });
