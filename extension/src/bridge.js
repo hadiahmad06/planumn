@@ -24,6 +24,12 @@
         .sendMessage({ kind: "start", nonce: data.nonce })
         .then((res) => toPage({ type: P.STATUS, nonce: data.nonce, status: res?.ok ? "opened" : "error" }))
         .catch(() => toPage({ type: P.STATUS, nonce: data.nonce, status: "error" }));
+    } else if (data.type === P.SEND_PLAN) {
+      // L21: the student pressed "Send plan to APAS overlay" on planu.mn. The background re-checks the plan.
+      ext.runtime
+        .sendMessage({ kind: "setPlan", plan: data.plan })
+        .then((res) => toPage({ type: P.PLAN_RESULT, ok: Boolean(res?.ok), count: res?.count ?? 0 }))
+        .catch(() => toPage({ type: P.PLAN_RESULT, ok: false, count: 0 }));
     }
   });
 

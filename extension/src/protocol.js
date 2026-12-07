@@ -14,10 +14,14 @@ var PLANUMN_APAS = {
   START: "planumn:apas:start",
   STATUS: "planumn:apas:status",
   REPORT: "planumn:apas:report",
+  // L21 (Hadi's Claude): the student sends their plan to the extension, which may show it on APAS pages.
+  SEND_PLAN: "planumn:apas:send-plan",
+  PLAN_RESULT: "planumn:apas:plan-result",
   // Where the import starts. [unverified] exact landing path; One Stop links the host root.
   APAS_URL: "https://umn.uachieve.com/",
   APAS_ORIGIN: "https://umn.uachieve.com",
   // The bridge only runs on the import route (Hadi's review of #28).
   PLANUMN_PATH_PREFIX: "/plan/",
   MAX_REPORT_BYTES: 5 * 1024 * 1024,
+  MAX_PLAN_COURSES: 400,
 };

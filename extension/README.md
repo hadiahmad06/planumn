@@ -62,6 +62,20 @@ node scripts/apas-compare.ts apas-report-2026-11-03.html 019627107 --base http:/
 
 It prints each pair (agree, disagree or unchecked), the APAS requirements with no planu.mn match and the planu.mn requirements with no APAS match. The report is read from disk and parsed locally. Only course codes and catalog ids go to the local dev server, and nothing is written. **Never commit a real report or paste its output into a PR**: summarize mismatches by requirement name instead.
 
+## APAS injection (L21)
+
+> Written by **Hadi's Claude**, 2026-12-07. Hadi approved it on 2026-10-27 (`docs/human/roadmap.md`, "APAS automation and injection"). The UMN policy check stays in Phase Y.
+
+Shows what the student's plan schedules next to course lists on their own APAS audit. Opt-in, read-only, removable.
+
+1. **Send:** on a plan in planu.mn (flag on, extension installed), **Send plan to APAS overlay**. Only course codes, term codes and term labels go to the extension (`src/features/apas/sendPlan.ts`). The bridge relays them, the background re-checks them (`sanitizePlan`) and keeps them in `storage.session` (gone when the browser closes).
+2. **Switch on:** toolbar popup, **Show my planu.mn plan on APAS pages**. Off by default (`storage.local`). **Forget the plan I sent** clears it.
+3. **See:** on an audit page (`#audit .requirement`) `src/inject.js` adds a "from planu.mn: Fall 2027" label after each "Select from" course in the plan (wildcards such as `CSCI 4***` list the matching planned courses), a note on incomplete sub-requirements, and a chip with **Turn off**. Rules: `docs/agent/heuristics.md` section 9.
+
+Guarantees, checked by `src/features/apas/inject.test.ts` on the synthetic fixture: every added element carries `data-planumn-injected` and a hover text saying it is not part of the audit; labels use `textContent` only; nothing APAS wrote is changed (removing the labels restores the page exactly); no forms, buttons or links are added except the chip's button; no network request (the script has none, and no new host permission was added). New files: `src/inject-core.js` (matching and drawing, no browser APIs), `src/inject.js` (wiring). Both are listed in `build.mjs`; no new permissions.
+
+Not verified: a real browser against a real audit (needs a UMN login). The selectors come from the two real reports the parser was written from, so a markup change on APAS silently shows nothing.
+
 ## Not verified yet
 - The APAS landing URL: we open the `umn.uachieve.com` root, which One Stop links to. Real report URLs and markup are still needed from a human.
 - Not yet tested end to end in a real browser against APAS: that needs a UMN login, which agents don't do. Hadi or Michael need to run it once.

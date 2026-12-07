@@ -34,6 +34,8 @@ const shared = {
   content_scripts: [
     { matches: planumnMatches, js: ["protocol.js", "bridge.js"], run_at: "document_idle" },
     { matches: [`${APAS}/*`], js: ["protocol.js", "automation.js", "apas.js"], run_at: "document_idle" },
+    // L21 (Hadi's Claude): opt-in, read-only labels from the student's plan on audit pages.
+    { matches: [`${APAS}/*`], js: ["inject-core.js", "inject.js"], run_at: "document_idle" },
   ],
 };
 
@@ -41,7 +43,7 @@ const manifests = {
   chrome: { ...shared, background: { service_worker: "background.js" } },
   firefox: {
     ...shared,
-    background: { scripts: ["protocol.js", "background.js"] },
+    background: { scripts: ["protocol.js", "inject-core.js", "background.js"] },
     browser_specific_settings: {
       gecko: {
         id: "apas-import@planu.mn",

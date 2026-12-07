@@ -3,8 +3,8 @@
  * Opens APAS for an import started on planu.mn, then forwards the report the student chose to send
  * back to that planu.mn tab. Nothing is stored except the pending import's tab ids and nonce.
  */
-/* global PLANUMN_APAS, importScripts */
-if (typeof importScripts === "function") importScripts("protocol.js"); // Chrome service worker
+/* global PLANUMN_APAS, PLANUMN_INJECT, importScripts */
+if (typeof importScripts === "function") importScripts("protocol.js", "inject-core.js"); // Chrome service worker
 
 const ext = globalThis.browser ?? globalThis.chrome;
 const P = PLANUMN_APAS;
@@ -75,8 +75,30 @@ async function deliver(report, sender) {
   return { ok: true };
 }
 
+// L21 (Hadi's Claude): the plan the student sent for the APAS overlay. Course codes and terms only, kept in
+// storage.session (gone when the browser closes), never the report and never sent anywhere.
+const INJECT = PLANUMN_INJECT.KEYS;
+const bumpRevision = () => ext.storage.local.set({ [INJECT.REVISION]: Date.now() });
+
+async function setPlan(plan) {
+  const clean = PLANUMN_INJECT.sanitizePlan(plan, P.MAX_PLAN_COURSES);
+  if (!clean) return { ok: false, error: "bad-plan" };
+  await ext.storage.session.set({ [INJECT.PLAN]: clean });
+  await bumpRevision();
+  return { ok: true, count: clean.courses.length };
+}
+
+/** What an APAS tab may draw: nothing unless the student switched the overlay on and sent a plan. */
+async function injectState() {
+  const enabled = (await ext.storage.local.get(INJECT.ENABLED))[INJECT.ENABLED] === true;
+  const plan = enabled ? ((await ext.storage.session.get(INJECT.PLAN))[INJECT.PLAN] ?? null) : null;
+  return { ok: true, enabled, plan };
+}
+
 async function handle(message, sender) {
   if (!sender.tab || !sender.url) return { ok: false, error: "no-tab" };
+  if (message?.kind === "setPlan" && isPlanumnImportUrl(sender.url)) return setPlan(message.plan);
+  if (message?.kind === "injectState" && isApasUrl(sender.url)) return injectState();
   if (message?.kind === "start" && isPlanumnImportUrl(sender.url)) return start(message.nonce, sender);
   if (isApasUrl(sender.url)) {
     if (message?.kind === "isImportTab") {
