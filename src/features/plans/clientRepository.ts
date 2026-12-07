@@ -13,6 +13,7 @@ async function request<T>(
   path: string,
   method = "GET",
   body?: unknown,
+  onResponse?: (response: Response) => void,
 ): Promise<T> {
   const response = await fetch(`/api/plans${path}`, {
     method,
@@ -21,6 +22,7 @@ async function request<T>(
       body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  onResponse?.(response);
   const result = await response.json();
   if (!response.ok)
     throw new PlanRequestError(
@@ -30,8 +32,13 @@ async function request<T>(
   return result as T;
 }
 export class CloudPlanRepository implements PlanRepository {
+  /** Rows the last list() left out because they were damaged. */
+  skipped = 0;
   list() {
-    return request<Plan[]>("");
+    this.skipped = 0;
+    return request<Plan[]>("", "GET", undefined, (response) => {
+      this.skipped = Number(response.headers.get("X-Plans-Skipped")) || 0;
+    });
   }
   async get(id: string) {
     try {

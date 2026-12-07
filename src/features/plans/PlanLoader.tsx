@@ -19,6 +19,7 @@ export function PlanLoader({
     plan?: Plan;
     error?: string;
     signIn?: boolean;
+    damaged?: boolean;
   }>({});
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -62,6 +63,7 @@ export function PlanLoader({
                 ? error.message
                 : "This plan could not be loaded.",
             signIn: error instanceof PlanRequestError && error.status === 401,
+            damaged: error instanceof PlanRequestError && error.status === 422,
           });
       });
     return () => {
@@ -82,15 +84,17 @@ export function PlanLoader({
             Sign in
           </Link>
         )}
-        <button
-          className="mr-4 text-accent underline"
-          onClick={() => {
-            setState({});
-            setAttempt((n) => n + 1);
-          }}
-        >
-          Try again
-        </button>
+        {!state.damaged && (
+          <button
+            className="mr-4 text-accent underline"
+            onClick={() => {
+              setState({});
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+        )}
         <Link href="/plans" className="text-accent underline">
           My Plans
         </Link>

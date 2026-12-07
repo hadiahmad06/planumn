@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createEmptyPlan } from "@/domain/plan";
 import { SupabasePlanRepository } from "./serverRepository";
+import { LEGACY_PLANS_TABLE, PLANS_TABLE } from "./tables";
 function setup() {
   const query = {
     select: vi.fn(),
@@ -12,6 +13,8 @@ function setup() {
     insert: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
+    order: vi.fn(),
+    range: vi.fn(),
     maybeSingle: vi.fn().mockResolvedValue({
       data: { ...createEmptyPlan(), id: "stored", user_id: "owner" },
       error: null,
@@ -26,6 +29,7 @@ function setup() {
     query.insert,
     query.update,
     query.delete,
+    query.order,
   ])
     method.mockReturnValue(query);
   const client = {
@@ -104,5 +108,47 @@ describe("cloud plan ownership", () => {
     await repo.hardDelete("target");
     expect(query.eq).toHaveBeenCalledWith("user_id", "owner");
     expect(query.not).toHaveBeenCalledWith("deletion_scheduled_at", "is", null);
+  });
+  it("reads and writes only the v2 table, never the 2025 one", async () => {
+    const { repo, client } = setup();
+    await repo.get("a");
+    await repo.save({ ...createEmptyPlan(), id: "a" });
+    await repo.save(createEmptyPlan());
+    await repo.softDelete("a");
+    await repo.recover("a");
+    await repo.hardDelete("a");
+    const tables = client.from.mock.calls.map((c) => c[0]);
+    expect(tables.length).toBeGreaterThan(0);
+    expect(new Set(tables)).toEqual(new Set([PLANS_TABLE]));
+    expect(tables).not.toContain(LEGACY_PLANS_TABLE);
+  });
+});
+
+describe("row validation on read", () => {
+  const bad = { ...createEmptyPlan(), id: "bad", title: null };
+  it("get() rejects an invalid row with a 422 instead of opening it", async () => {
+    const { repo, query } = setup();
+    query.maybeSingle.mockResolvedValueOnce({ data: bad, error: null });
+    await expect(repo.get("bad")).rejects.toMatchObject({ status: 422 });
+  });
+  it("get() rejects a course without a lock", async () => {
+    const { repo, query } = setup();
+    query.maybeSingle.mockResolvedValueOnce({
+      data: {
+        ...createEmptyPlan(),
+        id: "x",
+        semesters: [{ index: "1253", courses: [{ id: 5 }] }],
+      },
+      error: null,
+    });
+    await expect(repo.get("x")).rejects.toMatchObject({ status: 422 });
+  });
+  it("list() skips invalid rows and keeps valid ones", async () => {
+    const { repo, query } = setup();
+    const good = { ...createEmptyPlan(), id: "good", user_id: "owner" };
+    query.range.mockResolvedValue({ data: [bad, good], error: null });
+    const plans = await repo.list();
+    expect(plans.map((p) => p.id)).toEqual(["good"]);
+    expect(repo.skipped).toBe(1);
   });
 });
