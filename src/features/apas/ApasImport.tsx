@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { programName } from "@/features/requirements/programOptions";
 import { ApasPlanStep } from "./ApasPlanStep";
 import { captureChecks, downloadReport } from "./capture";
-import { useImportedAudit, type ImportedAudit } from "./importedAudit";
+import { importedAuditKey, removeImportedAudit, useImportedAudit, type ImportedAudit } from "./importedAudit";
+import type { ApasReport } from "./protocol";
 import { useApasImport } from "./useApasImport";
 import { ParsedAudit } from "./ParsedAudit";
+import { parseApasHtml } from "./parseReport";
 
 const kb = (s: string) => `${Math.max(1, Math.round(new Blob([s]).size / 1024))} KB`;
 
@@ -19,6 +21,15 @@ export function ApasImport() {
   const { state, start, discard } = useApasImport();
   const held = useImportedAudit((s) => s.audits);
   const audits = useMemo(() => held.map((h) => h.audit), [held]);
+  // L17: removing the report just received also hides its parsed panel (it would otherwise re-show a removed report).
+  const [hidden, setHidden] = useState<ApasReport | null>(null); // by report object, so a re-sent identical report shows again
+  const remove = (key: string) => {
+    if (state.phase === "received") {
+      const parsed = parseApasHtml(state.report.html);
+      if (parsed && importedAuditKey(parsed).key === key) setHidden(state.report);
+    }
+    removeImportedAudit(key);
+  };
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-12">
@@ -102,10 +113,10 @@ export function ApasImport() {
           </div>
         )}
       </section>
-      {state.phase === "received" && <ParsedAudit html={state.report.html} />}
+      {state.phase === "received" && state.report !== hidden && <ParsedAudit html={state.report.html} />}
       {held.length > 0 && state.phase !== "waiting" && (
         <>
-          <HeldReports held={held} />
+          <HeldReports held={held} onRemove={remove} />
           <ApasPlanStep audits={audits} />
         </>
       )}
@@ -133,24 +144,48 @@ function MoreReports({ onAdd, onDiscard, count }: { onAdd: () => void; onDiscard
 }
 
 /** The reports held in this tab, one per program (B1 multi-audit). */
-export function HeldReports({ held }: { held: readonly ImportedAudit[] }) {
+export function HeldReports({
+  held,
+  onRemove = removeImportedAudit,
+}: {
+  held: readonly ImportedAudit[];
+  onRemove?: (key: string) => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // After Remove, keep focus in the list: the next row's Remove button, else the heading (not <body>).
+  const remove = (key: string, at: number) => {
+    onRemove(key);
+    requestAnimationFrame(() => {
+      const next = list.current?.querySelectorAll<HTMLButtonElement>("button")[at];
+      (next ?? heading.current)?.focus();
+    });
+  };
   return (
     <section
       className="my-8 space-y-3 rounded-card border border-border-strong bg-surface p-6"
       aria-label="Reports in this tab"
     >
-      <h2 className="text-lg font-semibold">
+      <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
         {held.length === 1 ? "1 report" : `${held.length} reports`} in this tab
       </h2>
-      <ul className="space-y-1 text-sm">
-        {held.map(({ key, programId, audit }) => (
+      <ul ref={list} className="space-y-1 text-sm">
+        {held.map(({ key, programId, audit }, at) => (
           <li key={key}>
             {audit.program.title} ({audit.program.code})
             {audit.preparedOn && <span className="text-text-secondary"> · prepared {audit.preparedOn}</span>}
             <span className="text-text-secondary">
               {" "}
               · {programId ? `planu.mn program: ${programName(programId)}` : "no matching planu.mn program"}
-            </span>
+            </span>{" "}
+            <button
+              type="button"
+              onClick={() => remove(key, at)}
+              aria-label={`Remove ${audit.program.title} report`}
+              className="inline-flex min-h-6 items-center text-accent underline"
+            >
+              Remove
+            </button>
           </li>
         ))}
       </ul>
