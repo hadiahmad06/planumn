@@ -285,16 +285,24 @@ export function constraintProgress(
   const counted = [...new Map(planned.filter((p) => byId.has(p.courseId)).map((p) => [p.courseId, p])).values()];
   // Cut in catalog id order (highest first), never plan order, so results don't depend on plan order (#93 review).
   const cutOrder = [...counted].sort((a, b) => b.courseId - a.courseId);
-  const cappedBy = new Map<Set<CourseId>, Map<CourseId, number>>();
-  /** Each course's credits after the caps, with the courses in `escape` exempt from them. */
-  const cappedFor = (escape: Set<CourseId>) => {
-    const known = cappedBy.get(escape);
+  const cappedBy = new Map<Set<CourseId>, Map<string, Map<CourseId, number>>>();
+  /**
+   * Each course's credits after the caps, with the courses in `escape` exempt from them. `aim` = the
+   * courses the reading being summed wants most (L18, #126): a course listed under two caps is cut
+   * first when it's outside the aim, then when more caps list it, so credits come off the course that
+   * frees the most room elsewhere (a course in lists A and B no longer costs both a course only in A
+   * and one only in B). Ties go to the highest catalog id, never plan order.
+   */
+  const cappedFor = (escape: Set<CourseId>, aim: (id: CourseId) => boolean, key: string) => {
+    const known = cappedBy.get(escape)?.get(key);
     if (known) return known;
     const capped = new Map(counted.map((p) => [p.courseId, p.credits]));
     const bound = caps.map((c) => ({ ids: new Set([...c.courseIds].filter((id) => !escape.has(id))), credits: c.credits }));
+    const listedBy = new Map(counted.map((p) => [p.courseId, bound.filter((c) => c.ids.has(p.courseId)).length]));
+    const order = [...cutOrder].sort((a, b) => Number(aim(a.courseId)) - Number(aim(b.courseId)) || (listedBy.get(b.courseId) ?? 0) - (listedBy.get(a.courseId) ?? 0) || b.courseId - a.courseId);
     for (const cap of bound.sort((a, b) => a.ids.size - b.ids.size)) {
       let over = counted.filter((p) => cap.ids.has(p.courseId)).reduce((n, p) => n + (capped.get(p.courseId) ?? 0), 0) - cap.credits;
-      for (const p of cutOrder) {
+      for (const p of order) {
         if (over <= 0) break;
         if (!cap.ids.has(p.courseId)) continue;
         const cut = Math.min(over, capped.get(p.courseId) ?? 0);
@@ -302,27 +310,33 @@ export function constraintProgress(
         over -= cut;
       }
     }
-    cappedBy.set(escape, capped);
+    if (!cappedBy.has(escape)) cappedBy.set(escape, new Map());
+    cappedBy.get(escape)!.set(key, capped);
     return capped;
   };
   const raw = (id: CourseId) => counted.find((p) => p.courseId === id)?.credits ?? 0;
-  const sum = (keep: (id: CourseId) => boolean, credits: (id: CourseId) => number = (id) => cappedFor(free).get(id) ?? 0) =>
-    counted.filter((p) => keep(p.courseId)).reduce((n, p) => n + credits(p.courseId), 0);
+  const sum = (keep: (id: CourseId) => boolean, credits: (id: CourseId) => number) => counted.filter((p) => keep(p.courseId)).reduce((n, p) => n + credits(p.courseId), 0);
   return constraints.map((constraint) => {
     let planned: number | null = null;
-    if (constraint.kind === "total") planned = sum(() => true);
+    if (constraint.kind === "total") {
+      const capped = cappedFor(free, () => true, "total");
+      planned = sum(() => true, (id) => capped.get(id) ?? 0);
+    }
     if (constraint.kind === "dept") {
       const subject = constraint.scope?.toUpperCase();
-      planned = sum((id) => byId.get(id)?.code?.split(" ")[0]?.toUpperCase() === subject);
+      const inSubject = (id: CourseId) => byId.get(id)?.code?.split(" ")[0]?.toUpperCase() === subject;
+      const capped = cappedFor(free, inSubject, `dept ${subject}`);
+      planned = sum(inSubject, (id) => capped.get(id) ?? 0);
     }
     if (constraint.kind === "max" && !constraint.scope) planned = sum(() => true, raw);
     else if (constraint.kind === "max") {
       const part = constraint.scope ? findPart(constraint.scope, parts) : undefined;
-      if (part) planned = sum((id) => part.courseIds.has(id), raw);
+      // A course an uncapped list in this scope also lists counts there, not against the cap (L18, #126).
+      if (part) planned = sum((id) => part.courseIds.has(id) && !free.has(id), raw);
     } else if (constraint.kind === "min") {
       const part = constraint.scope ? findPart(constraint.scope, parts) : undefined;
       if (part) {
-        const capped = cappedFor(part.free ?? free);
+        const capped = cappedFor(part.free ?? free, (id) => part.courseIds.has(id), `min ${[...part.courseIds].sort((x, y) => x - y).join(",")}`);
         planned = sum((id) => part.courseIds.has(id), (id) => capped.get(id) ?? 0);
       }
     }
