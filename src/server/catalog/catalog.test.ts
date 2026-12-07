@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { findCourseIdsByCode, getCourses, parseSrt } from "./courses";
 import { catalog } from "./db";
+import { sanitizeSrtJson } from "@/domain/srtJson";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
 import { termLabel } from "@/domain/terms";
 import { parseQuery, searchCourses } from "./search";
@@ -24,6 +25,18 @@ describe("parseSrt", () => {
     });
     expect(parseSrt(null)).toEqual({});
     expect(parseSrt("null")).toEqual({});
+  });
+
+  it("keeps the other metrics of a row with a bare NaN (L14; PUBH 7200)", async () => {
+    const raw = '{"DEEP_UND": 5.51, "STIM_INT": 5.58, "EFFORT": NaN, "GRAD_STAND": 5.5, "RESP": 106.0}';
+    expect(() => JSON.parse(raw)).toThrow();
+    expect(parseSrt(raw)).toEqual({
+      DEEP_UND: { value: 5.51, respondents: 106 },
+      STIM_INT: { value: 5.58, respondents: 106 },
+      GRAD_STAND: { value: 5.5, respondents: 106 },
+    });
+    expect(parseSrt('{"A": -Infinity, "B": [NaN], "RESP": NaN}')).toEqual({});
+    expect(sanitizeSrtJson('{"NaN": 1, "x": "NaN, NaN"}')).toBe('{"NaN": 1, "x": "NaN, NaN"}');
   });
 });
 
@@ -80,6 +93,20 @@ describe("catalog (data/catalog.db)", () => {
   it("takes Lib Ed tags from the UMN catalog, not the old wrong tags", async () => {
     const id = (await findCourseIdsByCode([{ dept: "ECON", number: "1101" }])).get("ECON 1101")!;
     expect((await getCourses([id]))[0].libEds).not.toContain("Historical Perspectives"); // #46
+  });
+
+  it("keeps PUBH 7200's ratings and gives the new Twin Cities rows their credits (L14)", async () => {
+    const ids = await findCourseIdsByCode([
+      { dept: "PUBH", number: "7200" },
+      { dept: "ESCI", number: "1912" },
+      { dept: "MADR", number: "1001" },
+    ]);
+    const [pubh, esci, madr] = await getCourses([ids.get("PUBH 7200")!, ids.get("ESCI 1912")!, ids.get("MADR 1001")!]);
+    expect(Object.keys(pubh.srt).sort()).toEqual(["ACC_SUP", "DEEP_UND", "GRAD_STAND", "RECC", "STIM_INT", "TECH_EFF"]);
+    expect(esci.credits).toEqual({ min: 3, max: 3 });
+    expect(madr.credits).toEqual({ min: 5, max: 5 });
+    const [{ n }] = await (await catalog()).all<{ n: number }>("SELECT COUNT(*) AS n FROM classdistribution WHERE srt_vals LIKE '%NaN%'");
+    expect(n).toBe(0);
   });
 
   it("skips unknown ids and maps codes to ids", async () => {

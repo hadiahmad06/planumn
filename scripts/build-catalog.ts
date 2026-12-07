@@ -12,9 +12,16 @@
  * public and used with Social Coding UMN's permission (Hadi, `docs/human/roadmap.md`, "Launch"). Another
  * file is refused unless `--any-source` is given, so a rebuild is reproducible.
  *
- * CourseDog: every Twin Cities course version is read once (3 pages, one request at a time, with a
- * pause) and cached under `.cache/coursedog/catalog/`; `--refresh` re-fetches. Node's fetch only uses an
- * HTTPS proxy with `NODE_USE_ENV_PROXY=1`.
+ * CourseDog: the course search is read once (pages of 10,000, one request at a time, with a pause) and
+ * cached under `.cache/coursedog/catalog/`; `--refresh` re-fetches. Node's fetch only uses an HTTPS proxy
+ * with `NODE_USE_ENV_PROXY=1`. The search returns **one record per course group** (its newest version in the
+ * catalog's view), not every version of every group; `currentVersions` still applies the version rule, so
+ * the build doesn't depend on that. The fetch date and a sha256 of the fetched rows go into
+ * `data/catalog-build.json` (`courseDog`), and a rebuild prints whether the data differs from that pin (L14).
+ *
+ * Two repairs of GopherGrades' rows (L14): a bare Python `NaN` in `srt_vals` is rewritten to `null` (see
+ * `src/domain/srtJson.ts`), and a Twin Cities row with no credits at all gets them from its group's current
+ * CourseDog version (`credits.creditHours`).
  *
  * courseGroupId (the CourseDog course group id requirements and Lib Ed use), first rule that applies:
  *   1. `onestop` is a CourseDog link `…/courses/<7 digits>` → those digits (v1's rule, any campus).
@@ -31,6 +38,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { sanitizeSrtJson } from "../src/domain/srtJson.ts";
 import { libEdCodes, TWIN_CITIES_LIBED } from "../src/domain/libed.ts";
 import { termLabel } from "../src/domain/terms.ts";
 
@@ -66,6 +74,7 @@ interface CdCourse {
   effectiveStartDate?: string;
   status?: string;
   attributes?: unknown;
+  credits?: { creditHours?: { min?: unknown; max?: unknown }; numberOfCredits?: unknown } | null;
 }
 
 interface Row {
@@ -97,7 +106,7 @@ async function cdPage(skip: number, refresh: boolean): Promise<{ total: number; 
   if (!refresh && existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
   const url =
     `${BASE}/courses/search/%24filters?limit=${PAGE}&skip=${skip}` +
-    "&columns=courseGroupId,deprecatedCourseGroupId,subjectCode,courseNumber,effectiveStartDate,status,attributes";
+    "&columns=courseGroupId,deprecatedCourseGroupId,subjectCode,courseNumber,effectiveStartDate,status,attributes,credits";
   for (let attempt = 1; ; attempt++) {
     await sleep(PAUSE_MS * attempt);
     const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(60_000) }).catch((e: unknown) => e as Error);
@@ -120,7 +129,19 @@ async function courseDog(refresh: boolean) {
   for (let p = 1; p < pages; p++) rest.push(await cdPage(p * PAGE, refresh));
   const rows = [first, ...rest].flatMap((p) => p.rows);
   if (rows.length < first.total) fail(`CourseDog returned ${rows.length} of ${first.total} course versions`);
-  return { rows, fetchedAt: first.fetchedAt };
+  // Pin (L14): the fetch date of the first page and a hash of every row, in the order CourseDog returned them.
+  const dataSha256 = createHash("sha256").update(JSON.stringify(rows)).digest("hex");
+  return { rows, fetchedAt: first.fetchedAt, dataSha256 };
+}
+
+const isCredit = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
+
+/** Credits of a CourseDog version: `creditHours` min/max, else `numberOfCredits` for both; undefined when it has none. */
+function creditsOf(v: CdCourse | undefined): { min: number; max: number } | undefined {
+  const h = v?.credits?.creditHours;
+  if (h && isCredit(h.min)) return { min: h.min, max: isCredit(h.max) ? h.max : h.min };
+  const n = v?.credits?.numberOfCredits;
+  return isCredit(n) ? { min: n, max: n } : undefined;
 }
 
 /** Same rule as `currentVersions` in src/server/libed/libEdIndex.ts: newest started version, else earliest future one. */
@@ -139,6 +160,15 @@ function currentVersions(rows: CdCourse[], today: string): Map<string, CdCourse>
     if (better) best.set(id, row);
   }
   return best;
+}
+
+function isJson(s: string): boolean {
+  try {
+    JSON.parse(s);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const fingerprint = (rows: Pick<Row, "id" | "campus" | "dept_abbr" | "course_num">[]) =>
@@ -193,7 +223,10 @@ async function main() {
     const code = `${v.subjectCode} ${v.courseNumber}`;
     groupsByCode.set(code, (groupsByCode.get(code) ?? new Set()).add(g));
   }
-  console.log(`CourseDog: ${cd.rows.length} course versions, ${current.size} groups (fetched ${cd.fetchedAt})`);
+  console.log(`CourseDog: ${cd.rows.length} course records, ${current.size} groups (fetched ${cd.fetchedAt}, sha256 ${cd.dataSha256.slice(0, 12)})`);
+  const pinned = existsSync(META) ? (JSON.parse(readFileSync(META, "utf8")) as { courseDog?: { fetchedAt?: string; sha256?: string } }).courseDog : undefined;
+  const drift = !pinned?.sha256 ? "no earlier pin" : pinned.sha256 === cd.dataSha256 ? "same as the pin" : `DIFFERS from the pin (${pinned.fetchedAt}, ${pinned.sha256.slice(0, 12)})`;
+  console.log(`  CourseDog data: ${drift}`);
 
   // --- copy the source and add courseGroupId
   const tmp = `${out}.tmp`;
@@ -250,6 +283,37 @@ async function main() {
   const update = db.prepare("UPDATE classdistribution SET courseGroupId = ? WHERE id = ?");
   db.exec("BEGIN");
   for (const [id, a] of assigned) update.run(a.g, id);
+  db.exec("COMMIT");
+
+  // L14: a bare `NaN` in srt_vals (Python's json.dumps) is not JSON; make it `null` so the other metrics parse.
+  const srtFixed: number[] = [];
+  const fixSrt = db.prepare("UPDATE classdistribution SET srt_vals = ? WHERE id = ?");
+  db.exec("BEGIN");
+  for (const r of db.prepare("SELECT id, srt_vals FROM classdistribution WHERE srt_vals LIKE '%NaN%' OR srt_vals LIKE '%Infinity%' ORDER BY id").all() as unknown as { id: number; srt_vals: string }[]) {
+    const fixed = sanitizeSrtJson(r.srt_vals);
+    if (fixed === r.srt_vals) continue;
+    JSON.parse(fixed); // a row still not JSON fails the build
+    fixSrt.run(fixed, r.id);
+    srtFixed.push(r.id);
+  }
+  db.exec("COMMIT");
+  const badSrt = (db.prepare("SELECT id, srt_vals FROM classdistribution WHERE srt_vals IS NOT NULL").all() as unknown as { id: number; srt_vals: string }[]).filter((r) => !isJson(r.srt_vals));
+  if (badSrt.length) fail(`${badSrt.length} rows have srt_vals that is not JSON, e.g. id ${badSrt[0].id}`);
+
+  // L14: Twin Cities rows with no credits at all (new rows GopherGrades has no data for) take them from CourseDog.
+  const creditsFilled: { id: number; code: string; min: number; max: number }[] = [];
+  const creditsUnknown: { id: number; code: string }[] = [];
+  const setCredits = db.prepare("UPDATE classdistribution SET cred_min = ?, cred_max = ? WHERE id = ?");
+  db.exec("BEGIN");
+  for (const r of db.prepare("SELECT id, dept_abbr, course_num FROM classdistribution WHERE campus = ? AND cred_min IS NULL AND cred_max IS NULL ORDER BY id").all(CAMPUS) as unknown as Row[]) {
+    const code = `${r.dept_abbr} ${r.course_num}`;
+    const g = assigned.get(r.id)?.g;
+    const c = creditsOf(g ? current.get(g) : undefined);
+    if (c) {
+      setCredits.run(c.min, c.max, r.id);
+      creditsFilled.push({ id: r.id, code, ...c });
+    } else creditsUnknown.push({ id: r.id, code });
+  }
   db.exec("COMMIT");
 
   // Check 2: mapping is equal or better, and every previously mapped row keeps its id (except `remapped`).
@@ -325,7 +389,9 @@ async function main() {
     builtBy: "scripts/build-catalog.ts (D1, #97)",
     builtOn: today,
     gophergrades: GOPHERGRADES,
-    courseDogFetchedAt: cd.fetchedAt,
+    courseDog: { fetchedAt: cd.fetchedAt, records: cd.rows.length, groups: current.size, sha256: cd.dataSha256 },
+    srtNaNFixed: srtFixed.length,
+    creditsFromCourseDog: { filled: creditsFilled.length, stillUnknown: creditsUnknown.length },
     grades: { firstTerm: String(terms.lo), lastTerm: String(terms.hi), dataThrough: termLabel(String(terms.hi)) },
     courses: { total: rows.length, twinCities: rows.filter((r) => r.campus === CAMPUS).length, previous: prevRows.length },
     previousIds: { count: prevRows.length, maxId: prevMax, fingerprint: fingerprint(prevRows), changed: changedIds.map((p) => p.id) },
@@ -335,7 +401,17 @@ async function main() {
   };
   db.close();
   renameSync(tmp, out);
-  if (out === path.resolve(PREVIOUS)) writeFileSync(META, `${JSON.stringify(meta, null, 2)}\n`);
+  if (out === path.resolve(PREVIOUS)) {
+    // A rebuild compares against the db it replaces, which is already a build, so its id/mapping/Lib Ed/title
+    // numbers would only say "unchanged". The first build's comparison with the 2025 db stays; a rebuild
+    // updates the data pins, counts and repairs (L14).
+    const { courseDogFetchedAt: _old, ...prior } = existsSync(META) ? JSON.parse(readFileSync(META, "utf8")) : ({} as Record<string, unknown>);
+    const { builtOn, courseDog, grades, courses, srtNaNFixed, creditsFromCourseDog } = meta;
+    const merged = prior.previousIds
+      ? { ...prior, rebuiltOn: builtOn, courseDog, grades, courses: { ...courses, previous: (prior.courses as { previous: number }).previous }, srtNaNFixed, creditsFromCourseDog }
+      : meta;
+    writeFileSync(META, `${JSON.stringify(merged, null, 2)}\n`);
+  }
 
   console.log(`\nWrote ${path.relative(ROOT, out)} (${(statSync(out).size / 1e6).toFixed(1)} MB)`);
   console.log(`Grades ${terms.lo}–${terms.hi} (through ${meta.grades.dataThrough}); ${rows.length} courses, ${prevRows.length} previous`);
@@ -350,6 +426,8 @@ async function main() {
   console.log(`  groups resolving to the same row as before: ${[...before].filter(([g, id]) => after.get(g) === id).length} of ${before.size}`);
   console.log(`Lib Ed: before ${prevLibEd.designations} / ${prevLibEd.associations}; GopherGrades ${ggDesignations} / ${ggTotal}; after ${libEd.designations} / ${libEd.associations}`);
   console.log(`  TC tags vs GopherGrades: ${JSON.stringify(compare)}`);
+  console.log(`SRT: ${srtFixed.length} rows had a bare NaN/Infinity, rewritten to null`);
+  console.log(`Credits: ${creditsFilled.length} Twin Cities rows filled from CourseDog (${creditsFilled.slice(0, 6).map((c) => `${c.code} ${c.min}${c.max !== c.min ? `-${c.max}` : ""}`).join(", ")}…); ${creditsUnknown.length} still have none`);
   console.log(`Title changes on previous ids: ${titleChanges.length}`);
   for (const t of titleChanges.slice(0, Number(arg("--titles") ?? 15))) console.log(`  ${t.id} ${t.code}: "${t.from}" → "${t.to}"`);
 }
