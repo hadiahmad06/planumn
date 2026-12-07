@@ -10,10 +10,13 @@ export const APAS_PROTOCOL = {
   START: "planumn:apas:start",
   STATUS: "planumn:apas:status",
   REPORT: "planumn:apas:report",
+  SEND_PLAN: "planumn:apas:send-plan",
+  PLAN_RESULT: "planumn:apas:plan-result",
   APAS_URL: "https://umn.uachieve.com/",
   APAS_ORIGIN: "https://umn.uachieve.com",
   PLANUMN_PATH_PREFIX: "/plan/",
   MAX_REPORT_BYTES: 5 * 1024 * 1024,
+  MAX_PLAN_COURSES: 400,
 } as const;
 
 /** The raw APAS page the student chose to send. Held in memory only; never stored or uploaded. */

@@ -7,6 +7,7 @@ import { SharePlanButton } from "@/features/sharing/SharePlanButton";
 import { AutofillButton } from "./AutofillButton";
 import { ProgressWidget } from "@/features/requirements/ProgressWidget";
 import { planActions } from "./store";
+import { SendPlanButton } from "@/features/apas/SendPlanButton";
 import { HealthPanel } from "./HealthPanel";
 import { ViewOptions } from "./ViewOptions";
 
@@ -57,6 +58,8 @@ export function PlanHeader({ plan }: { plan: Plan }) {
         <AutofillButton plan={plan} />
         <ProgressWidget plan={plan} />
         <HealthPanel plan={plan} />
+        {/* L21: opt-in APAS overlay (flag-gated, shown only with the extension installed). */}
+        <SendPlanButton plan={plan} />
         <ViewOptions />
       </div>
     </div>

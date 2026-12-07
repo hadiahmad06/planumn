@@ -136,6 +136,19 @@ Columns: **Rule** (what the code assumes) · **Why** · **How it fails** · **Sh
 | The new audit is the first row on *View Previous APAS* whose id **wasn't there before** we clicked Run Declared Programs (ids noted first, so no clock comparison). Among several, a **degree program** is sent first (APAS code `1 PPPP SS DDD` with a non-zero degree part), so honors or lower-division audits aren't picked over the major. Only one audit is sent per import for now. | Declared programs produce several audits at once; the major is what a plan needs. | A student with two majors gets the first one listed. If another audit finishes in the same moment (e.g. run from a second tab), it could be picked. | Yes: the bar says each step, and the planu.mn page shows which program the report is for. | `pickNewAudit`, `isDegreeProgram` in `extension/src/automation.js` |
 | The extension waits at most **4 minutes** for the audit, then falls back to the manual Send. It reloads the list every 15 s in case APAS stopped refreshing. | APAS usually finishes within a minute. | A slow APAS day times out early. | Yes: "APAS is taking longer than usual…". | `WAIT_MS`, `RELOAD_MS` |
 
+## 9. APAS injection (L21)
+
+> Written by **Hadi's Claude**, 2026-12-07. Hadi approved showing planu.mn information on APAS pages on 2026-10-27 (`docs/human/roadmap.md`).
+
+| Rule | Why | How it fails | Shown to the student? | Where |
+|---|---|---|---|---|
+| A "Select from" entry matches a planned course when the department (campus digit stripped, e.g. `1CSCI` to `CSCI`) is equal and the number is equal after dropping a trailing H, V or W from either side. | APAS lists base courses; plans often hold the honors or writing-intensive version. | An honors-only listing ("CSCI 1933H" listed, "CSCI 1933" planned) is also matched. | Yes: each label says "from planu.mn" and the term; the hover text says it is not part of the audit. | `matches` in `extension/src/inject-core.js` |
+| A wildcard entry (`CSCI 4***`, `EE *****`) matches planned courses of that department (any department for `*****`) whose number starts with the digits before the first `*`. | APAS prints patterns for open electives. | A pattern may carry exclusions APAS applies and we don't see (the audit may not count a matched course). | Yes: the label lists up to three matched courses; hover names the pattern. | `matches`, `decorate` |
+| A list entry is labelled once per list even if APAS prints it twice (full code, then bare number). | The report repeats entries. | None known; a list printed twice with different content is still labelled per list. | Yes. | `decorate` |
+| A sub-requirement that is not complete (status other than OK) gets one note listing the planned courses from its lists. Labels never say a requirement is satisfied. | The overlay shows where the plan schedules a course, APAS decides credit. | A planned course already used by another requirement still shows. | Yes: "APAS decides whether it counts." | `decorate` |
+| The plan sent leaves out "prior credit" terms and keeps only course code, term code and term label. | APAS already holds prior credit; less data leaves the page. | A course placed in a past term still shows its term. | The page says only codes and terms are sent. | `src/features/apas/sendPlan.ts` |
+| The plan is re-validated in the background (code, term and label formats, 400 courses at most) and held in `storage.session`. | The message crosses a web page. | A course code outside the pattern (very unusual subject) is dropped silently. | The popup shows how many courses it holds. | `sanitizePlan` |
+
 ## Open gaps to close
 
 1. ~~Autofill must list its rules in the dialog.~~ Done in #62.
