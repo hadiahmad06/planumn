@@ -198,3 +198,75 @@ describe("a part's counted sum never exceeds what it can hold under its own caps
     }
   });
 });
+
+// L18 (#126): the two gaps listed under "Known gaps" of the caps row in heuristics.md after #94.
+describe("a max line leaves out courses that count elsewhere (L18, bug 4)", () => {
+  const business = list("biz", "Business", [[1, "MGMT 3001"], [2, "MGMT 3002"]]);
+  const shared = list("other", "Other", [[1, "MGMT 3001"], [3, "ECON 3101"]]);
+  const planned = at4([1, "MGMT 3001"], [2, "MGMT 3002"]);
+
+  it("reads 4 of 'at most 4', not 8, when one of Business's courses also sits in an uncapped list", () => {
+    const r = one({ id: "r", name: "Electives", notes: null, rules: [business, shared], constraints: [text("max", 4, "Business"), text("total", 8)] }, planned);
+    expect(r.constraints?.map((p) => [p.planned, p.met])).toEqual([
+      [4, true],
+      [8, true],
+    ]);
+  });
+
+  it("still reads over the cap when the shared course has no uncapped list", () => {
+    const r = one({ id: "r", name: "Electives", notes: null, rules: [business], constraints: [text("max", 4, "Business")] }, planned);
+    expect(r.constraints?.[0]).toMatchObject({ planned: 8, met: false });
+  });
+});
+
+describe("a course listed only under two caps (L18, bug 5)", () => {
+  // X is in both capped lists; Y only in A, Z only in B. Cutting X (not Y or Z) keeps 8 credits, not 4.
+  const a = list("a", "List A", [[1, "MGMT 3001"], [2, "MGMT 3002"]], { constraints: [text("max", 4)] });
+  const b = list("b", "List B", [[1, "MGMT 3001"], [3, "MGMT 3003"]], { constraints: [text("max", 4)] });
+  const planned = at4([1, "MGMT 3001"], [2, "MGMT 3002"], [3, "MGMT 3003"]);
+  const requirement = (constraints: CreditConstraint[]): Requirement => ({ id: "r", name: "Electives", notes: null, rules: [a, b], constraints });
+
+  it("reads the best total the caps allow (8), whatever the plan order", () => {
+    for (const order of [planned, [...planned].reverse(), [planned[1], planned[0], planned[2]]]) {
+      expect(one(requirement([text("total", 8)]), order).constraints?.[0]).toMatchObject({ planned: 8, met: true });
+    }
+  });
+
+  it("reads each part's own best for a min on it (X counts toward A when asked about A)", () => {
+    const r = one(requirement([text("min", 4, "List A"), text("min", 4, "List B")]), planned);
+    expect(r.constraints?.map((p) => [p.planned, p.met])).toEqual([
+      [4, true],
+      [4, true],
+    ]);
+  });
+
+  it("never reads over the optimum (brute force over small overlapping caps, fixed seed)", () => {
+    let seed = 126;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const pick = (n: number) => Math.floor(random() * n);
+    for (let i = 0; i < 200; i++) {
+      const n = 3 + pick(3);
+      const items: [number, string][] = Array.from({ length: n }, (_, k) => [k + 1, `EE 4${k}01`]);
+      const credit = items.map(() => 1 + pick(4));
+      const caps = Array.from({ length: 2 }, () => ({ ids: items.map(([id]) => id).filter(() => random() < 0.6), limit: 1 + pick(6) })).filter((c) => c.ids.length);
+      const rules = caps.map((c, k) => list(`c${k}`, `Cap ${k}`, items.filter(([id]) => c.ids.includes(id)), { constraints: [text("max", c.limit)] }));
+      const covered = new Set(caps.flatMap((c) => c.ids));
+      const rest = items.filter(([id]) => !covered.has(id));
+      if (rest.length) rules.push(list("rest", "Rest", rest));
+      const plan = items.map(([courseId, code], k) => ({ courseId, code, credits: credit[k] }));
+      let best = 0;
+      const x = new Array(n).fill(0);
+      const go = (k: number) => {
+        if (k === n) {
+          if (caps.every((c) => c.ids.reduce((s, id) => s + x[id - 1], 0) <= c.limit)) best = Math.max(best, x.reduce((s, v) => s + v, 0));
+          return;
+        }
+        for (let v = 0; v <= credit[k]; v++) ((x[k] = v), go(k + 1));
+      };
+      go(0);
+      const read = one({ id: "r", name: "R", notes: null, rules, constraints: [text("total", 1)] }, plan).constraints![0].planned!;
+      expect(read, `case ${i}`).toBeLessThanOrEqual(best);
+      expect(read, `case ${i}`).toBe(best);
+    }
+  });
+});
