@@ -10,7 +10,7 @@ import type {
 } from "@/domain/apas";
 import { compareTerms, termLabel } from "@/domain/terms";
 import { cn } from "@/components/ui/cn";
-import { addImportedAudit, clearImportedAudits } from "./importedAudit";
+import { addImportedAudit } from "./importedAudit";
 import { parseApasHtml } from "./parseReport";
 
 const KIND_LABEL: Record<ApasCourseKind, string> = {
@@ -117,10 +117,9 @@ export function ParsedAudit({ html }: { html: string }) {
   const audit = useMemo(() => parseApasHtml(html), [html]);
   // C4 / B1 multi-audit: hold the parsed audit in this tab's memory (replacing any audit for the same
   // program) so the plan step can merge it and the rail can show "APAS says". A page that isn't an audit
-  // clears every held audit, so none is ever shown as current after it (review fix, #89).
+  // leaves the reports already held alone (L17).
   useEffect(() => {
     if (audit) addImportedAudit(audit);
-    else clearImportedAudits();
   }, [audit]);
   if (!audit) {
     return (
@@ -128,8 +127,7 @@ export function ParsedAudit({ html }: { html: string }) {
         <p>
           This page isn&apos;t an APAS audit report, so there&apos;s nothing to
           read. Open a completed audit (APAS → View Previous APAS → View APAS)
-          and send that page. Any reports imported before it were cleared too:
-          import them again.
+          and send that page. Reports you imported before it are still held.
         </p>
       </section>
     );

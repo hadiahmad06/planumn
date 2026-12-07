@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { programName } from "@/features/requirements/programOptions";
 import { ApasPlanStep } from "./ApasPlanStep";
 import { captureChecks, downloadReport } from "./capture";
-import { useImportedAudit, type ImportedAudit } from "./importedAudit";
+import { removeImportedAudit, useImportedAudit, type ImportedAudit } from "./importedAudit";
 import { useApasImport } from "./useApasImport";
 import { ParsedAudit } from "./ParsedAudit";
 
@@ -150,7 +150,15 @@ export function HeldReports({ held }: { held: readonly ImportedAudit[] }) {
             <span className="text-text-secondary">
               {" "}
               · {programId ? `planu.mn program: ${programName(programId)}` : "no matching planu.mn program"}
-            </span>
+            </span>{" "}
+            <button
+              type="button"
+              onClick={() => removeImportedAudit(key)}
+              aria-label={`Remove ${audit.program.title} report`}
+              className="text-accent underline"
+            >
+              Remove
+            </button>
           </li>
         ))}
       </ul>
