@@ -198,6 +198,26 @@ function CreditConstraints({ items, mode }: { items: ConstraintProgress[]; mode:
 }
 
 /**
+ * C5: a course count planu.mn read from the catalog's wording for a rule whose data requires nothing
+ * ("Students are required to take one upper division writing intensive course within the major").
+ * Counted, tentatively, only for APAS-checked programs (Hadi, 2026-11-04).
+ */
+function RequiredCoursesBox({ count, mode }: { count: number; mode: CatalogTextMode }) {
+  return (
+    <div className="rounded-row border border-dashed border-border px-2 py-1.5 text-micro">
+      <CatalogTextLabel
+        mode={mode}
+        what="this course count"
+        shownTitle="planu.mn read this course count from the catalog's wording, so it may be off. It isn't counted in your progress yet; APAS or your advisor has the final word."
+      />
+      <p className="text-text-secondary">
+        Catalog text says {count} {count === 1 ? "course is" : "courses are"} required from this list
+      </p>
+    </div>
+  );
+}
+
+/**
  * C3: a course pattern planu.mn read from the catalog's wording for a rule that lists no courses
  * ("4xxx/5xxx EE, excluding EE 4981H"). Matching planned courses are listed; they count toward the credit
  * limits around them, tentatively, only for APAS-checked programs (Hadi, 2026-11-04).
@@ -293,6 +313,7 @@ function RuleView({
       {apasPair && <ApasSaysLine pair={apasPair} />}
       {rule.description && <RuleDescription text={rule.description} />}
       {result.constraints?.length ? <CreditConstraints items={result.constraints} mode={mode} /> : null}
+      {rule.kind === "courses" && rule.textMinCourses ? <RequiredCoursesBox count={rule.textMinCourses} mode={mode} /> : null}
       {rule.pattern && <CoursePatternBox pattern={rule.pattern} matches={result.patternMatches ?? []} mode={mode} />}
       {rule.notes && <Notes text={rule.notes} />}
       {rule.kind === "numberOf" && (
