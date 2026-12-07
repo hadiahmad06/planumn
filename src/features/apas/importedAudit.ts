@@ -53,7 +53,7 @@ export function addImportedAudit(audit: ApasAudit) {
   });
 }
 
-/** Forget every held audit (Discard, a failed or non-audit import, another account). */
+/** Forget every held audit (Discard, another account). A failed or non-audit import keeps them. */
 export function clearImportedAudits() {
   if (useImportedAudit.getState().audits.length) useImportedAudit.setState({ audits: [] });
 }

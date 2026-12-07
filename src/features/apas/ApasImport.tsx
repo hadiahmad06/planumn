@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { programName } from "@/features/requirements/programOptions";
 import { ApasPlanStep } from "./ApasPlanStep";
 import { captureChecks, downloadReport } from "./capture";
-import { removeImportedAudit, useImportedAudit, type ImportedAudit } from "./importedAudit";
+import { importedAuditKey, removeImportedAudit, useImportedAudit, type ImportedAudit } from "./importedAudit";
 import { useApasImport } from "./useApasImport";
 import { ParsedAudit } from "./ParsedAudit";
+import { parseApasHtml } from "./parseReport";
 
 const kb = (s: string) => `${Math.max(1, Math.round(new Blob([s]).size / 1024))} KB`;
 
@@ -19,6 +20,15 @@ export function ApasImport() {
   const { state, start, discard } = useApasImport();
   const held = useImportedAudit((s) => s.audits);
   const audits = useMemo(() => held.map((h) => h.audit), [held]);
+  // L17: removing the report just received also hides its parsed panel (it would otherwise re-show a removed report).
+  const [hiddenHtml, setHiddenHtml] = useState<string | null>(null);
+  const remove = (key: string) => {
+    if (state.phase === "received") {
+      const parsed = parseApasHtml(state.report.html);
+      if (parsed && importedAuditKey(parsed).key === key) setHiddenHtml(state.report.html);
+    }
+    removeImportedAudit(key);
+  };
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-12">
@@ -102,10 +112,10 @@ export function ApasImport() {
           </div>
         )}
       </section>
-      {state.phase === "received" && <ParsedAudit html={state.report.html} />}
+      {state.phase === "received" && state.report.html !== hiddenHtml && <ParsedAudit html={state.report.html} />}
       {held.length > 0 && state.phase !== "waiting" && (
         <>
-          <HeldReports held={held} />
+          <HeldReports held={held} onRemove={remove} />
           <ApasPlanStep audits={audits} />
         </>
       )}
@@ -133,7 +143,13 @@ function MoreReports({ onAdd, onDiscard, count }: { onAdd: () => void; onDiscard
 }
 
 /** The reports held in this tab, one per program (B1 multi-audit). */
-export function HeldReports({ held }: { held: readonly ImportedAudit[] }) {
+export function HeldReports({
+  held,
+  onRemove = removeImportedAudit,
+}: {
+  held: readonly ImportedAudit[];
+  onRemove?: (key: string) => void;
+}) {
   return (
     <section
       className="my-8 space-y-3 rounded-card border border-border-strong bg-surface p-6"
@@ -153,7 +169,7 @@ export function HeldReports({ held }: { held: readonly ImportedAudit[] }) {
             </span>{" "}
             <button
               type="button"
-              onClick={() => removeImportedAudit(key)}
+              onClick={() => onRemove(key)}
               aria-label={`Remove ${audit.program.title} report`}
               className="text-accent underline"
             >
