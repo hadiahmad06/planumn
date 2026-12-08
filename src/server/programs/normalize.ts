@@ -1,7 +1,7 @@
 // Relative with extensions: scripts/requirement-coverage.ts runs this file in plain Node (C0).
 import { readCoursePattern } from "../../domain/coursePatterns.ts";
 import { readCreditConstraints, type CreditConstraint } from "../../domain/creditConstraints.ts";
-import type { CourseOption, Program, Requirement, RequirementLevel, Rule } from "@/domain/requirements";
+import type { CourseChoice, CourseOption, Program, Requirement, RequirementLevel, Rule } from "@/domain/requirements";
 import { readRequiredCourses } from "./requiredCourses.ts";
 import { CREDIT_OVERRIDES, type CreditOverride } from "./creditOverrides.ts";
 
@@ -187,9 +187,13 @@ function normalizeRuleShape(
   if (typeof r.value === "string" || r.condition === "freeformText") {
     return { ...base, kind: "text", text: htmlToText(typeof r.value === "string" ? r.value : "") ?? "" };
   }
-  const choices = (r.value?.values ?? []).map((v) => ({
-    options: [v.value ?? []].flat().filter((id): id is string => typeof id === "string").map(resolve),
-  }));
+  const choices = (r.value?.values ?? []).flatMap((v, k): CourseChoice[] => {
+    const ids = [v.value ?? []].flat().filter((id): id is string => typeof id === "string");
+    // `logic: "and"` on an entry with several courses means all of them ("both 2-credit UMTMP courses"),
+    // not any one. Each course becomes its own choice, tied by `group` (EE B.E.E. Multivariable Calculus, #179).
+    if (v.logic === "and" && ids.length > 1) return ids.map((id) => ({ options: [resolve(id)], group: `${path}.${k}` }));
+    return [{ options: ids.map(resolve) }];
+  });
   let minCourses: number;
   let minCredits: number;
   switch (r.condition) {

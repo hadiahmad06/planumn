@@ -122,7 +122,7 @@ function Check({ on }: { on: boolean }) {
   );
 }
 
-function ChoiceRow({ choice, match }: { choice: CourseChoice; match: number | null }) {
+function ChoiceRow({ choice, match, joined }: { choice: CourseChoice; match: number | null; joined?: boolean }) {
   // L11: an option counts for any row of its CourseDog group; show the row the student planned.
   const planned = match == null ? undefined : choice.options.find((o) => optionCourseIds(o).includes(match));
   const primary = (planned && optionAsRow(planned, match!)) ?? choice.options.find((o) => o.courseId != null) ?? choice.options[0];
@@ -130,6 +130,7 @@ function ChoiceRow({ choice, match }: { choice: CourseChoice; match: number | nu
   const alternatives = choice.options.filter((o) => o !== planned && o !== primary && (o.code || o.courseId != null));
   return (
     <li className="flex items-start gap-2 py-0.5">
+      {joined && <span className="-mr-1 text-micro text-text-tertiary">and</span>}
       <Check on={match != null} />
       <div className="flex min-w-0 flex-1 flex-col">
         <OptionChip option={primary} primary planned={match != null} />
@@ -197,7 +198,10 @@ function CreditConstraints({ items, mode }: { items: ConstraintProgress[]; mode:
               {describeConstraint(p.constraint)}
               {p.constraint.source === "override" ? " (corrected by planu.mn)" : ""}
             </span>
-            <span className="ml-auto shrink-0 text-text-tertiary">{p.planned == null ? "can't check" : `${p.planned} cr planned`}</span>
+            <span className="ml-auto shrink-0 text-text-tertiary">
+              {p.planned == null ? "can't check" : `${p.planned} cr planned`}
+              {p.constraint.kind === "max" && p.met === false && <span className="font-medium text-warning"> · over the {p.constraint.credits} cr limit</span>}
+            </span>
             {capNote(p, mode.counted) && (
               <InfoTip content={capNote(p, mode.counted)!} label="How these credits were counted" className="shrink-0 text-text-tertiary">
                 ⓘ
@@ -339,7 +343,7 @@ function RuleView({
       {rule.kind === "courses" && (
         <ul>
           {(showAll ? rule.choices : rule.choices.slice(0, MAX_CHOICES)).map((choice, i) => (
-            <ChoiceRow key={i} choice={choice} match={result.choiceMatches?.[i] ?? null} />
+            <ChoiceRow key={i} choice={choice} match={result.choiceMatches?.[i] ?? null} joined={!!choice.group && rule.choices[i - 1]?.group === choice.group} />
           ))}
           {rule.choices.length > MAX_CHOICES && (
             <li>
