@@ -83,6 +83,13 @@ export function suggestedCourseId(o: CourseOption, planned: ReadonlySet<CourseId
 
 export interface CourseChoice {
   options: CourseOption[];
+  /**
+   * An AND group (CourseDog `logic: "and"` on a multi-course entry: "both 2-credit UMTMP courses"): every
+   * course of the entry is required, so each becomes its own choice and they share this id. A group counts
+   * toward the rule's courses and credits only when all its choices are filled (`filledChoices`); a partly
+   * filled one still shows in the counts as progress but never satisfies. Absent = an ordinary choice.
+   */
+  group?: string;
 }
 
 interface RuleBase {
@@ -252,15 +259,25 @@ function matchChoices(choices: CourseChoice[], planned: PlannedForAudit[]): (Cou
   return holder;
 }
 
+/** The matches of choices that count: an AND-group choice only when every choice of its group is filled. */
+function filledChoices(choices: CourseChoice[], matches: (CourseId | null)[]): (CourseId | null)[] {
+  const open = new Set(choices.flatMap((c, i) => (c.group && matches[i] == null ? [c.group] : [])));
+  return matches.map((m, i) => (choices[i].group && open.has(choices[i].group!) ? null : m));
+}
+
 function evaluateCourses(rule: CoursesRule, planned: PlannedForAudit[], count: boolean): RuleResult {
   const choiceMatches = matchChoices(rule.choices, planned);
-  const used = new Set(choiceMatches.filter((id): id is CourseId => id != null));
-  const matched = planned.filter((p) => used.has(p.courseId));
-  const coursesCount = matched.length;
-  const credits = matched.reduce((sum, p) => sum + p.credits, 0);
+  const tally = (ids: (CourseId | null)[]) => {
+    const used = new Set(ids.filter((id): id is CourseId => id != null));
+    const matched = planned.filter((p) => used.has(p.courseId));
+    return { courses: matched.length, credits: matched.reduce((sum, p) => sum + p.credits, 0) };
+  };
+  // Shown counts include a partly filled AND group (progress); satisfaction counts only whole groups.
+  const { courses: coursesCount, credits } = tally(choiceMatches);
+  const whole = tally(filledChoices(rule.choices, choiceMatches));
   const minCourses = rule.minCourses || (count ? (rule.textMinCourses ?? 0) : 0);
   const required = minCourses > 0 || rule.minCredits > 0;
-  const satisfied = coursesCount >= minCourses && credits >= rule.minCredits;
+  const satisfied = whole.courses >= minCourses && whole.credits >= rule.minCredits;
   return {
     rule,
     satisfied,
