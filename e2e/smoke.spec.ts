@@ -54,6 +54,30 @@ test("search a course, then add it by drag and drop and with + on the selected s
   await expect(page.getByText("2 courses", { exact: true })).toBeVisible();
 });
 
+test("keyboard only: arrow to a result and add it with Enter, or Tab to its + menu", async ({ stubbed: page }) => {
+  await page.goto("/plan/new");
+  await page.getByRole("button", { name: `Select ${label(fall)}: + and Enter add courses here` }).click();
+  const search = page.getByRole("combobox", { name: "Search courses" });
+  await search.fill("CSCI");
+  const options = page.getByRole("option");
+  // Options hold no interactive controls (#143).
+  await expect(options.first()).toBeVisible();
+  await expect(options.locator("button, a, input, [tabindex]")).toHaveCount(0);
+  await search.press("ArrowDown");
+  await expect(search).toHaveAttribute("aria-activedescendant", (await options.nth(1).getAttribute("id"))!);
+  await search.press("Enter");
+  await expect(semester(page, fall).getByRole("button", { name: /^CSCI 1103,/ })).toHaveCount(1);
+
+  // Tab from the input (past the filter button) reaches the first row's + (outside the option); Enter activates it.
+  const add = page.getByRole("button", { name: `Add CSCI 1001 to ${label(fall)}`, exact: true });
+  await expect(add).toBeVisible();
+  await search.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(add).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(semester(page, fall).getByRole("button", { name: /^CSCI 1001,/ })).toHaveCount(1);
+});
+
 test("‹ › arrows snap a course to the next term it is offered", async ({ stubbed: page }) => {
   await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
   const code = COURSES.csci2041.code;

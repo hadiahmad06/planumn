@@ -37,40 +37,65 @@ function LimitedHistory({ terms }: { terms?: number }) {
 }
 
 /**
+ * Result options hold text only (#143, axe nested-interactive): an option may not contain a button.
+ * The combobox input keeps focus (aria-activedescendant); the per-row "+" buttons live in a sibling
+ * column (`ResultActions`) laid over the right edge of the list, so they stay tabbable and clickable.
+ * Rows have one fixed height so the column lines up with them.
+ */
+const ROW = "h-9";
+
+/**
  * Mobile tap-to-add (A32): tapping a result expands an inline "Add to which semester?" picker.
- * Inline rather than a popup menu, so focus stays in the search box and the dropdown stays open.
+ * The picker renders above the listbox (not inside the option), so focus stays in the search box
+ * and the dropdown stays open.
  */
 function MobileResultRow({ course, id, expanded, onToggle }: { course: CourseSummary; id: string; expanded: boolean; onToggle: () => void }) {
+  return (
+    <li
+      id={id}
+      role="option"
+      aria-selected={expanded}
+      onClick={onToggle}
+      className={cn("flex items-center gap-3 rounded-row px-3", ROW, expanded && "bg-sunken")}
+    >
+      <span className="w-24 shrink-0 font-semibold">{courseCode(course)}</span>
+      <span className="min-w-0 flex-1 truncate text-text-secondary">{course.title}</span>
+      <LimitedHistory terms={course.limitedHistory} />
+    </li>
+  );
+}
+
+function MobilePicker({ course }: { course: CourseSummary }) {
   const plan = usePlanStore((s) => s.plan);
   const hidden = useDisplaySettings((s) => s.hiddenSeasons);
   const [added, setAdded] = useState<string | null>(null);
   const actions = addCourseActions(course.id, plan, hidden);
+  const ref = useRef<HTMLDivElement>(null);
+  // The picker sits above the list; after scrolling to a low row it would open off-screen.
+  useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), []);
+  const name = courseCode(course) ?? "this course";
   return (
-    <li id={id} role="option" aria-selected={expanded} className="rounded-row">
-      <button type="button" onClick={onToggle} aria-expanded={expanded} className={cn("flex w-full items-baseline gap-3 rounded-row px-3 py-2 text-left", expanded && "bg-sunken")}>
-        <span className="w-24 shrink-0 font-semibold">{courseCode(course)}</span>
-        <span className="min-w-0 flex-1 truncate text-text-secondary">{course.title}</span>
-        <LimitedHistory terms={course.limitedHistory} />
-      </button>
-      {added && <p className="px-3 pb-1 text-micro text-success">Added to {added}</p>}
-      {expanded && (
-        <div className="flex flex-wrap gap-1.5 px-3 pt-1 pb-2" aria-label="Add to which semester?">
-          {actions.map((a) => (
-            <button
-              key={a.label}
-              type="button"
-              onClick={() => {
-                a.run();
-                if (a.label.startsWith("Add to ")) setAdded(a.label.slice(7));
-              }}
-              className="rounded-full border border-border bg-surface px-2.5 py-1 text-micro hover:border-accent hover:text-accent"
-            >
-              {a.label.replace(/^Add to /, "")}
-            </button>
-          ))}
-        </div>
-      )}
-    </li>
+    <div ref={ref} role="group" aria-label={`Add ${name} to which semester?`} className="px-3 pt-1 pb-2">
+      <p className="pb-1 text-micro text-text-secondary">Add {name} to…</p>
+      <div className="flex flex-wrap gap-1.5">
+        {actions.map((a) => (
+          <button
+            key={a.label}
+            type="button"
+            onClick={() => {
+              a.run();
+              if (a.label.startsWith("Add to ")) setAdded(a.label.slice(7));
+            }}
+            className="rounded-full border border-border bg-surface px-2.5 py-1 text-micro hover:border-accent hover:text-accent"
+          >
+            {a.label.replace(/^Add to /, "")}
+          </button>
+        ))}
+      </div>
+      <p className="pt-1 text-micro text-success" role="status">
+        {added ? `Added to ${added}` : ""}
+      </p>
+    </div>
   );
 }
 
@@ -78,21 +103,23 @@ function ResultRow({ course, active, id }: { course: CourseSummary; active: bool
   const openPreview = usePreviewStore((s) => s.openPreview);
   const data: DragData = { type: "external", source: "search", courseId: course.id };
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: externalId("search", course.id), data });
+  // dnd-kit's keyboard-drag announcements don't apply: rows aren't focusable, the combobox owns focus.
+  const { role: _role, tabIndex: _tab, "aria-roledescription": _rd, "aria-describedby": _db, ...rest } = attributes;
 
   return (
     <li
       id={id}
       ref={setNodeRef}
-      {...attributes}
+      {...rest}
       {...listeners}
       role="option"
       aria-selected={active}
-      tabIndex={-1}
       onClick={() => openPreview(course.id)}
       onMouseEnter={() => hoverCourse(course.id)}
       onMouseLeave={() => hoverCourse(null)}
       className={cn(
-        "flex cursor-grab items-baseline gap-3 rounded-row px-3 py-2 select-none",
+        "flex cursor-grab items-center gap-3 rounded-row pr-11 pl-3 select-none",
+        ROW,
         active ? "bg-sunken" : "hover:bg-sunken",
         isDragging && "opacity-40",
       )}
@@ -101,10 +128,20 @@ function ResultRow({ course, active, id }: { course: CourseSummary; active: bool
       <span className="min-w-0 flex-1 truncate text-text-secondary">{course.title}</span>
       <LimitedHistory terms={course.limitedHistory} />
       <span className="shrink-0 text-micro text-text-tertiary">{formatCredits(course.credits)} cr</span>
-      <span onClick={(e) => e.stopPropagation()} className="self-center">
-        <AddToSemesterButton courseId={course.id} code={courseCode(course)} />
-      </span>
     </li>
+  );
+}
+
+/** The "+" buttons, one per result, in the column over the right edge of the list (outside the options). */
+function ResultActions({ results }: { results: CourseSummary[] }) {
+  return (
+    <div className="absolute top-0 right-3 flex flex-col">
+      {results.map((c) => (
+        <div key={c.id} className={cn("flex items-center", ROW)}>
+          <AddToSemesterButton courseId={c.id} code={courseCode(c)} />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -277,21 +314,25 @@ export function SearchBox() {
           {!searching ? (
             <p className="px-3 py-2 text-text-tertiary">Pick a filter or type to search</p>
           ) : results.length > 0 ? (
-            <ul id={listId} role="listbox" aria-label="Search results">
-              {results.map((c, i) =>
-                mobile ? (
-                  <MobileResultRow
-                    key={c.id}
-                    course={c}
-                    id={`${listId}-${i}`}
-                    expanded={expanded === c.id}
-                    onToggle={() => setExpanded(expanded === c.id ? null : c.id)}
-                  />
-                ) : (
-                  <ResultRow key={c.id} course={c} active={i === activeIndex} id={`${listId}-${i}`} />
-                ),
-              )}
-            </ul>
+            <div className="relative">
+              {mobile && results.some((c) => c.id === expanded) && <MobilePicker key={expanded} course={results.find((c) => c.id === expanded)!} />}
+              <ul id={listId} role="listbox" aria-label="Search results">
+                {results.map((c, i) =>
+                  mobile ? (
+                    <MobileResultRow
+                      key={c.id}
+                      course={c}
+                      id={`${listId}-${i}`}
+                      expanded={expanded === c.id}
+                      onToggle={() => setExpanded(expanded === c.id ? null : c.id)}
+                    />
+                  ) : (
+                    <ResultRow key={c.id} course={c} active={i === activeIndex} id={`${listId}-${i}`} />
+                  ),
+                )}
+              </ul>
+              {!mobile && <ResultActions results={results} />}
+            </div>
           ) : (
             <p className="px-3 py-2 text-text-tertiary">
               {!settled ? "Searching…" : error ? error : filtered ? "No courses match these filters" : "No courses found"}
