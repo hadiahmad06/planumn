@@ -178,8 +178,8 @@ function RuleDescription({ text }: { text: string }) {
 /** Hadi's Claude, #153: what a counted program's "N cr planned" leaves out (caps only apply when counting). */
 function capNote(p: ConstraintProgress, counted: boolean): string | null {
   if (!counted || p.planned == null) return null;
-  if (p.constraint.kind === "max") return p.constraint.scope ? "Courses that another list here also lists aren't counted against this limit; they count in that list." : null;
-  return "Counted after the \"at most\" limits on lists inside it: credits over a limit don't count here.";
+  if (p.constraint.kind === "max") return p.constraint.scope ? "If another list here also lists a course, it isn't counted against this limit; it counts in that list." : null;
+  return "If a list inside it has an \"at most\" limit, credits over that limit don't count here.";
 }
 
 function CreditConstraints({ items, mode }: { items: ConstraintProgress[]; mode: CatalogTextMode }) {

@@ -88,7 +88,9 @@ export function PlanEditor({ initialPlan }: { initialPlan: Plan }) {
   const plan = usePlanStore((s) => s.plan);
   const [dragging, setDragging] = useState<CourseId | null>(null);
   const mobile = useIsMobile();
-  useEffect(() => loadPlan(initialPlan), [initialPlan, loadPlan]);
+  useEffect(() => {
+    loadPlan(initialPlan);
+  }, [initialPlan, loadPlan]);
   useCourses(plan ? plannedCourseIds(plan) : []);
 
   const sensors = useSensors(
