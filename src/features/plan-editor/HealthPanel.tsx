@@ -20,7 +20,7 @@ export function HealthPanel({ plan }: { plan: Plan }) {
     <Popover.Root>
       <Popover.Trigger
         className={cn(
-          "flex min-h-6 max-w-full items-center gap-1.5 rounded-2xl border bg-surface px-2.5 py-1 text-left",
+          "flex items-center gap-1.5 rounded-full border bg-surface px-2.5 py-1 max-md:min-h-6 max-md:max-w-full max-md:rounded-2xl max-md:text-left",
           warnings ? "border-warning/50 text-warning" : "border-border text-text-secondary",
         )}
       >
