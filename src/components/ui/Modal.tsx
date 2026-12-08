@@ -1,6 +1,6 @@
 "use client";
 import * as Dialog from "@radix-ui/react-dialog";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 /** Written by Michael's Codex. Shared focus-trapped modal. */
 export function Modal({
   open,
@@ -15,11 +15,25 @@ export function Modal({
   description: string;
   children: ReactNode;
 }) {
+  // Return focus to whatever opened the modal (Radix has no Dialog.Trigger to restore to). Captured in
+  // onOpenAutoFocus, before Radix moves focus into the dialog. Hadi's Claude, 2026-12-08 (#174).
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[200] bg-text-primary/30" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-[201] max-h-[90dvh] w-[min(460px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-modal border border-border bg-surface p-6 shadow-overlay">
+        <Dialog.Content
+          onOpenAutoFocus={() => {
+            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          }}
+          onCloseAutoFocus={(e) => {
+            const el = opener.current;
+            if (el?.isConnected && el !== document.body) {
+              e.preventDefault();
+              el.focus();
+            }
+          }}
+          className="fixed left-1/2 top-1/2 z-[201] max-h-[90dvh] w-[min(460px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-modal border border-border bg-surface p-6 shadow-overlay">
           <div className="flex items-start justify-between gap-4">
             <Dialog.Title className="text-xl font-semibold">
               {title}
