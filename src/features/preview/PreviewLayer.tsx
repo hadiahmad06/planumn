@@ -246,12 +246,14 @@ function PreviewPanel({
         <>
           {/* The heading is the drag handle (2025: the whole card dragged); the grip button moves it by keyboard. */}
           <div
-            className="flex shrink-0 cursor-grab touch-none items-start gap-1 px-5 pt-4 pb-2 active:cursor-grabbing"
+            className="flex shrink-0 cursor-grab touch-none select-none items-start gap-1 px-5 pt-4 pb-2 active:cursor-grabbing"
             onPointerDown={(event) => {
               // React bubbles portaled children (the "+" menu) here; capturing the pointer for them would
               // redirect their pointerup/click to this handle and swallow the click (#171).
               if (!event.currentTarget.contains(event.target as Node)) return;
               if ((event.target as Element).closest("button")) return;
+              // A leftover text selection makes the next press a native text drag, which cancels the pointer (#173).
+              window.getSelection()?.removeAllRanges();
               start(event);
             }}
             onPointerUp={() => {
