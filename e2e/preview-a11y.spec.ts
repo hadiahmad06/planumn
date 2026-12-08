@@ -1,3 +1,4 @@
+import type { Locator, Page } from "@playwright/test";
 import { card, COURSES, expect, freshTerms, openSeeded, seededPlan, test } from "./fixtures";
 
 /**
@@ -8,10 +9,16 @@ import { card, COURSES, expect, freshTerms, openSeeded, seededPlan, test } from 
 const [fall] = freshTerms();
 const course = COURSES.csci2041;
 
+/** Click a card, then park the pointer elsewhere so closing the pinned panel doesn't bring up the hover preview. */
+async function openByClick(page: Page, opener: Locator) {
+  await opener.click();
+  await page.mouse.move(1, 1);
+}
+
 test("opening a preview moves focus in, Close is reachable quickly, Escape returns focus to the card", async ({ stubbed: page }) => {
   await openSeeded(page, seededPlan({ [fall]: [course.id] }));
   const opener = card(page, fall, course);
-  await opener.click();
+  await openByClick(page, opener);
   const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
   await expect(dialog).toBeVisible();
   await expect(dialog).toBeFocused();
@@ -36,12 +43,12 @@ test("Close button returns focus to the card, and Escape works while focus is st
   const opener = card(page, fall, course);
   const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
 
-  await opener.click();
+  await openByClick(page, opener);
   await dialog.getByRole("button", { name: "Close preview" }).click();
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
 
-  await opener.click();
+  await openByClick(page, opener);
   await expect(dialog).toBeFocused();
   await opener.focus();
   await page.keyboard.press("Escape");
@@ -53,6 +60,7 @@ test("a preview opened from a search result returns focus to the search box", as
   await openSeeded(page, seededPlan({}));
   const search = page.getByRole("combobox", { name: "Search courses" });
   await search.fill(course.code);
+  await expect(page.getByRole("option").filter({ hasText: course.title })).toBeVisible();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
   await expect(dialog).toBeFocused();
@@ -63,7 +71,7 @@ test("a preview opened from a search result returns focus to the search box", as
 
 test("the preview layer is valid ARIA: labelled dialog, no aria-label on a generic div, one banner, one h1", async ({ stubbed: page }) => {
   await openSeeded(page, seededPlan({ [fall]: [course.id] }));
-  await card(page, fall, course).click();
+  await openByClick(page, card(page, fall, course));
   const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
   await expect(dialog).toBeVisible();
   expect(await dialog.evaluate((el) => [el.tagName, el.getAttribute("aria-modal")])).toEqual(["DIV", "false"]);
