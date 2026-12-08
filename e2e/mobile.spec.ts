@@ -54,3 +54,18 @@ test("mobile: a semester's workload tip opens on tap and closes on a second tap 
   await page.touchscreen.tap(2, 2);
   await expect(popup).toHaveCount(0);
 });
+
+test("mobile: tapping a low search result opens its semester picker in view", async ({ stubbed: page }) => {
+  await page.goto("/plan/new");
+  await page.getByRole("combobox", { name: "Search courses" }).fill("CSCI");
+  const options = page.getByRole("option");
+  await expect(options.first()).toBeVisible();
+  const last = options.last();
+  await last.scrollIntoViewIfNeeded();
+  const name = (await last.locator("span").first().textContent())!;
+  await last.tap();
+  const picker = page.getByRole("group", { name: `Add ${name} to which semester?` });
+  await expect(picker).toBeVisible();
+  await expect(picker).toBeInViewport({ ratio: 1 });
+  await expect(picker.getByText(`Add ${name} to…`)).toBeVisible();
+});
