@@ -210,7 +210,7 @@ export function semester(page: Page, term: TermCode) {
 
 /** A planned course card inside a semester. */
 export function card(page: Page, term: TermCode, course: (typeof COURSES)[keyof typeof COURSES]) {
-  return semester(page, term).getByRole("button", { name: `${course.code}, ${course.title}`, exact: true });
+  return semester(page, term).locator(`button[data-course-card="${term}:${course.id}"]`);
 }
 
 export const test = base.extend<{ stubbed: Page }, { noSupabaseProject: void }>({
