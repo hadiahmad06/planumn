@@ -220,9 +220,11 @@ export function SearchBox() {
         <SearchIcon className="shrink-0 text-text-tertiary" />
         <input
           ref={inputRef}
+          onClick={() => setFocused(true)}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
+            setFocused(true);
             setActive(0);
           }}
           onKeyDown={(e) => {
@@ -239,8 +241,10 @@ export function SearchBox() {
                 planActions.addCourse(selectedTerm, results[activeIndex].id);
               else openPreview(results[activeIndex].id);
             } else if (e.key === "Escape") {
+              // Keep focus in the box (#174); closing the dropdown is just "not focused" until the next keystroke/click.
               setQuery("");
-              inputRef.current?.blur();
+              setShowFilters(false);
+              setFocused(false);
             }
           }}
           placeholder={mobile ? "Search courses" : "Search courses: csci 2041, discrete structures…"}

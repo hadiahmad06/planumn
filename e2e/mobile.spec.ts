@@ -55,9 +55,10 @@ test("mobile: a semester's workload tip opens on tap and closes on a second tap 
   await expect(popup).toHaveCount(0);
 });
 
-for (const width of [320, 375, 414]) {
-  test(`mobile: every plan action fits at ${width}px without sideways scroll (#147)`, async ({ stubbed: page }) => {
-    await page.setViewportSize({ width, height: 812 });
+// 812x375 is phone landscape (#176): the desktop sidebar layout, so the toolbar wraps below `lg` too.
+for (const [width, height] of [[320, 812], [375, 812], [414, 812], [812, 375]]) {
+  test(`mobile: every plan action fits at ${width}x${height} without sideways scroll (#147, #176)`, async ({ stubbed: page }) => {
+    await page.setViewportSize({ width, height });
     await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
     const actions = page.getByRole("group", { name: "Plan actions" });
     await expect(actions).toBeVisible();
