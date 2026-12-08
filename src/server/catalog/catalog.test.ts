@@ -5,15 +5,24 @@ import { catalog } from "./db";
 import { sanitizeSrtJson } from "@/domain/srtJson";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
 import { termLabel } from "@/domain/terms";
-import { parseQuery, searchCourses } from "./search";
+import { buildSearchSql, escapeLike, parseQuery, searchCourses } from "./search";
 
 describe("parseQuery", () => {
   it("recognizes course codes, numbers, departments and title words", async () => {
     expect(parseQuery("csci 2041")).toEqual({ dept: "CSCI", number: "2041", words: [] });
     expect(parseQuery("csci2041h")).toEqual({ dept: "CSCI", number: "2041H", words: [] });
     expect(parseQuery("2041")).toEqual({ dept: null, number: "2041", words: [] });
-    expect(parseQuery("math")).toEqual({ dept: "MATH", number: null, words: ["MATH"] });
+    expect(parseQuery("math")).toEqual({ dept: null, number: null, words: ["MATH"] });
     expect(parseQuery("discrete structures")).toEqual({ dept: null, number: null, words: ["DISCRETE", "STRUCTURES"] });
+  });
+
+  it("reads separators and punctuation as spaces", () => {
+    for (const q of ["csci-2041", "csci_2041", "CSCI 2041", "csci2041", " csci / 2041 "]) {
+      expect(parseQuery(q)).toEqual({ dept: "CSCI", number: "2041", words: [] });
+    }
+    expect(parseQuery("calculus 1").words).toEqual(["CALCULUS", "1"]);
+    expect(parseQuery("_")).toEqual({ dept: null, number: null, words: [] });
+    expect(parseQuery("a b c d e f g h i j").words).toHaveLength(8);
   });
 });
 
@@ -112,5 +121,48 @@ describe("catalog (data/catalog.db)", () => {
   it("skips unknown ids and maps codes to ids", async () => {
     expect((await getCourses([999999999]))).toEqual([]);
     expect((await findCourseIdsByCode([{ dept: "csci", number: "1133" }])).get("CSCI 1133")).toBe(87);
+  });
+});
+
+describe("search SQL (node:sqlite and D1 share this text)", () => {
+  const codes = async (q: string) => (await searchCourses(q, 100)).map((r) => `${r.dept} ${r.number}`);
+
+  it("escapes LIKE metacharacters and always declares the ESCAPE clause", () => {
+    expect(escapeLike("50%_\\x")).toBe("50\\%\\_\\\\x");
+    for (const q of ["%", "100%", "a\\b", "csci 20%", "calculus 1", "csci programming 2041"]) {
+      const sql = buildSearchSql(parseQuery(q));
+      const text = [...sql.where, sql.priority].join(" ");
+      expect(text.match(/\bLIKE \?/g)?.length ?? 0).toBe(text.match(/ESCAPE '\\'/g)?.length ?? 0);
+      expect(sql.params.length + sql.priorityParams.length).toBeLessThan(60); // D1 allows 100 bound values
+      for (const p of [...sql.params, ...sql.priorityParams]) if (typeof p === "string" && /[%_]/.test(p)) expect(p).toMatch(/^(% |\s)?[A-Z0-9 ]*(\\[%_\\][A-Z0-9 ]*)*%? ?$/);
+    }
+  });
+
+  it("treats % and _ literally (#148)", async () => {
+    expect(await codes("%")).toEqual([]);
+    expect(await codes("_")).toEqual([]);
+    expect(await codes("\\")).toEqual([]);
+    expect(await codes("c%")).toEqual([]);
+    expect(await codes("csci 20%")).toEqual([]);
+  });
+
+  it("finds a code however it is written (#149)", async () => {
+    for (const q of ["csci-2041", "csci_2041", "CSCI 2041", "csci2041"]) expect((await codes(q))[0]).toBe("CSCI 2041");
+  });
+
+  it("matches title words by prefix in any order, with numerals (#149)", async () => {
+    expect(await codes("discrete structures")).toContain("CSCI 2011");
+    expect(await codes("structures discrete")).toContain("CSCI 2011");
+    expect(await codes("discrete struct")).toContain("CSCI 2011");
+    const calc = await codes("calculus 1");
+    expect(calc).toContain("MATH 1271");
+    expect(calc).not.toContain("MATH 1272");
+    expect(await codes("intro programming")).toContain("CSCI 1133");
+    expect(await codes("csci programming 2041")).toEqual(["CSCI 2041"]);
+    expect((await codes("math"))[0]).toMatch(/^MATH /);
+  });
+
+  it("the search box placeholder example returns results", async () => {
+    expect(await codes("discrete structures")).not.toEqual([]);
   });
 });

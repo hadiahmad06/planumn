@@ -243,3 +243,16 @@ test("program picker lists each program once and disables ones already added (#1
   await expect(added).toBeDisabled();
   await expect(added).toContainText("added");
 });
+
+test("the search placeholder example and a hyphenated code find courses", async ({ stubbed: page }) => {
+  await page.goto("/plan/new");
+  const search = page.getByRole("combobox", { name: "Search courses" });
+  const example = /csci 2041, (.+?)…/.exec((await search.getAttribute("placeholder")) ?? "")?.[1];
+  expect(example).toBeTruthy();
+  await search.fill(example!);
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await search.fill("csci-2041");
+  await expect(page.getByRole("option").first()).toContainText("CSCI 2041");
+  await search.fill("%");
+  await expect(page.getByRole("option")).toHaveCount(0);
+});

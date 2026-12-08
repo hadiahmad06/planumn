@@ -204,7 +204,7 @@ export function SearchBox() {
               inputRef.current?.blur();
             }
           }}
-          placeholder={mobile ? "Search courses" : "Search courses: csci 2041, discrete math…"}
+          placeholder={mobile ? "Search courses" : "Search courses: csci 2041, discrete structures…"}
           aria-label="Search courses"
           aria-keyshortcuts="Meta+K Control+K"
           role="combobox"
