@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { card, COURSES, expect, freshTerms, openSeeded, seededPlan, test } from "./fixtures";
+import { card, COURSES, expect, freshTerms, label, openSeeded, seededPlan, test } from "./fixtures";
 
 /**
  * Course preview keyboard behaviour (#141, #144). Written by Hadi's Claude (a11y worker, 2026-12-07).
@@ -93,7 +93,7 @@ test("Enter on a card opens its preview; Shift+Space starts a keyboard drag with
   await opener.focus();
   await page.keyboard.press("Shift+Space");
   const live = page.locator("[id^='DndLiveRegion']");
-  await expect(live).toContainText(`Picked up ${course.code}`);
+  await expect(live).toContainText(`${course.code} is over ${label(fall)}`);
   await expect(live).not.toContainText("pc:");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
