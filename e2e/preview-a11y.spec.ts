@@ -125,3 +125,17 @@ test("move arrows and remove button are at least 24x24 (desktop)", async ({ stub
     expect(box!.height).toBeGreaterThanOrEqual(24);
   }
 });
+
+// #171 (Hadi's Claude, 2026-12-08): a mouse click on "Add to <term>" in the preview's "+" menu must add the course.
+test("preview '+' menu: a mouse click on 'Add to <term>' adds the course and closes the menu", async ({ stubbed: page }) => {
+  await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2011.id] }));
+  const search = page.getByRole("combobox", { name: "Search courses" });
+  await search.fill(course.code);
+  await page.getByRole("option").filter({ hasText: course.title }).click();
+  const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: `Add ${course.code} to a semester` }).click();
+  await page.getByRole("menuitem", { name: `Add to ${label(fall)}` }).click();
+  await expect(page.getByRole("menu")).toBeHidden();
+  await expect(card(page, fall, course)).toBeVisible();
+});
