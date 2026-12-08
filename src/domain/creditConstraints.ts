@@ -332,6 +332,8 @@ export function constraintProgress(
     else if (constraint.kind === "max") {
       const part = constraint.scope ? findPart(constraint.scope, parts) : undefined;
       // A course an uncapped list in this scope also lists counts there, not against the cap (L18, #126).
+      // Max uses the scope's `free` (the whole rule or requirement) because it asks what counts against this
+      // cap; a min (below) uses the part's own `free` because it asks how much the part itself can hold.
       if (part) planned = sum((id) => part.courseIds.has(id) && !free.has(id), raw);
     } else if (constraint.kind === "min") {
       const part = constraint.scope ? findPart(constraint.scope, parts) : undefined;

@@ -270,3 +270,57 @@ describe("a course listed only under two caps (L18, bug 5)", () => {
     }
   });
 });
+
+// Follow-up to L18 (#153, Hadi's Claude): the brute force again with zero-credit courses, an uncapped list
+// overlapping the capped ones, and dept / min / max readings next to the total.
+describe("every reading matches brute force with zero-credit courses and an uncapped overlap (#153)", () => {
+  it("total, dept and min read the best the caps allow; max leaves out what counts elsewhere (fixed seed)", () => {
+    let seed = 153;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const pick = (n: number) => Math.floor(random() * n);
+    for (let i = 0; i < 200; i++) {
+      const n = 3 + pick(3);
+      const items: [number, string][] = Array.from({ length: n }, (_, k) => [k + 1, `${k % 2 ? "MATH" : "EE"} 4${k}01`]);
+      const credit = items.map(() => pick(5)); // 0 to 4: zero-credit courses are planned too
+      const caps = Array.from({ length: 2 }, () => ({ ids: items.map(([id]) => id).filter(() => random() < 0.6), limit: 1 + pick(6) })).filter((c) => c.ids.length);
+      const free = new Set(items.map(([id]) => id).filter(() => random() < 0.35)); // listed by an uncapped list too
+      const rules = caps.map((c, k) => list(`c${k}`, `Cap ${k}`, items.filter(([id]) => c.ids.includes(id)), { constraints: [text("max", c.limit)] }));
+      const covered = new Set([...caps.flatMap((c) => c.ids), ...free]);
+      const uncapped = items.filter(([id]) => free.has(id) || !covered.has(id));
+      if (uncapped.length) rules.push(list("rest", "Rest", uncapped));
+      const plan = items.map(([courseId, code], k) => ({ courseId, code, credits: credit[k] }));
+      // Brute force: every split of each course's credits; a course in an uncapped list escapes the caps.
+      const best = (aim: (id: number) => boolean, escape: Set<number>) => {
+        let top = 0;
+        const x = new Array(n).fill(0);
+        const go = (k: number) => {
+          if (k === n) {
+            if (caps.every((c) => c.ids.filter((id) => !escape.has(id)).reduce((s, id) => s + x[id - 1], 0) <= c.limit)) {
+              top = Math.max(top, x.reduce((s, v, j) => s + (aim(j + 1) ? v : 0), 0));
+            }
+            return;
+          }
+          for (let v = 0; v <= credit[k]; v++) ((x[k] = v), go(k + 1));
+        };
+        go(0);
+        return top;
+      };
+      const isEE = (id: number) => items[id - 1][1].startsWith("EE");
+      const inCap0 = (id: number) => caps[0].ids.includes(id);
+      const readings = (constraints: CreditConstraint[]) => one({ id: "r", name: "R", notes: null, rules, constraints }, plan).constraints!;
+      const read = readings([text("total", 1), text("dept", 1, "EE"), text("min", 1, "Cap 0")]);
+      // Total and dept see the whole requirement's uncapped lists: `free` is the whole scope's.
+      expect(read[0].planned, `case ${i}, total`).toBe(best(() => true, free));
+      expect(read[1].planned, `case ${i}, dept`).toBe(best(isEE, free));
+      // A min on Cap 0 uses the part's own `free` (uncapped lists inside Cap 0: none), so its sibling's list never frees its courses.
+      if (caps.length) {
+        expect(read[2].planned, `case ${i}, min`).toBe(best(inCap0, new Set()));
+        // A max line sums the part's planned credits, minus courses an uncapped list in scope also lists (stated
+        // alone: a max reading is itself a cap on its part). It uses the scope's `free` (the whole requirement's
+        // uncapped lists) because it asks which courses count against this cap; a min uses the part's own `free`
+        // because it asks how much the part can hold, and an uncapped list outside it frees nothing inside it.
+        expect(readings([text("max", 1, "Cap 0")])[0].planned, `case ${i}, max`).toBe(caps[0].ids.filter((id) => !free.has(id)).reduce((s, id) => s + credit[id - 1], 0));
+      }
+    }
+  });
+});
