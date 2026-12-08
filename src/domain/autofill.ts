@@ -64,8 +64,9 @@ function fillRule(r: RuleResult, reason: string, p: Picker): boolean {
       ? (r.children ?? []).map((c) => fillRule(c, reason, p)).every(Boolean)
       : (r.children ?? []).some((c) => c.rule.kind !== "text" && fillRule(c, reason, p));
 
-  let count = r.coursesCount ?? 0;
-  let credits = r.credits ?? 0;
+  // Whole-group tally (what `satisfied` uses): a half-filled AND group must not count as done.
+  let count = r.countedCourses ?? 0;
+  let credits = r.countedCredits ?? 0;
   const open = rule.choices
     .map((choice, i) => ({ choice, matched: r.choiceMatches?.[i] != null }))
     .filter((c) => !c.matched)

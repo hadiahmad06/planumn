@@ -201,6 +201,12 @@ export interface RuleResult {
   /** courses rules only */
   coursesCount?: number;
   credits?: number;
+  /**
+   * courses rules only: like `coursesCount`/`credits` but counting only whole AND groups (`filledChoices`),
+   * i.e. what `satisfied` is judged on. Use these, not the progress counts, to decide how much a rule still needs.
+   */
+  countedCourses?: number;
+  countedCredits?: number;
   /** courses rules only: for each choice, the planned course satisfying it (or null). */
   choiceMatches?: (CourseId | null)[];
   /** numberOf only: children covered, each by a different planned course. */
@@ -285,6 +291,8 @@ function evaluateCourses(rule: CoursesRule, planned: PlannedForAudit[], count: b
     filled: required && satisfied ? 1 : 0,
     coursesCount,
     credits,
+    countedCourses: whole.courses,
+    countedCredits: whole.credits,
     choiceMatches,
   };
 }
