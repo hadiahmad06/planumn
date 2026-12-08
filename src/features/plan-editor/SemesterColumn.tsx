@@ -1,6 +1,6 @@
 "use client";
 
-import { useDroppable } from "@dnd-kit/core";
+import { useDndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useState } from "react";
 import { formatCredits } from "@/domain/course";
@@ -16,7 +16,7 @@ import { PlaceholderCard } from "./PlaceholderCard";
 import { PlaceholderDialog } from "./PlaceholderDialog";
 import { RegistrationDialog } from "./RegistrationDialog";
 import { WorkloadBadge } from "./WorkloadBadge";
-import { cardIds, semesterId, type DropData } from "./dnd";
+import { cardIds, semesterId, type DragData, type DropData } from "./dnd";
 import { issueKey } from "./useHealth";
 import type { HealthIssue } from "@/domain/health";
 import { planActions, useEditorUi } from "./store";
@@ -25,7 +25,18 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 
 export function SemesterColumn({ semester, issues }: { semester: Semester; issues: Map<string, HealthIssue[]> }) {
   const data: DropData = { type: "semester", term: semester.index };
-  const { setNodeRef, isOver } = useDroppable({ id: semesterId(semester.index), data });
+  const { setNodeRef } = useDroppable({ id: semesterId(semester.index), data });
+  // Card droppables win collision detection over the semester, so `isOver` alone misses most of a populated
+  // semester (#187). The drop target is the semester when `over` is it or any card inside it. Hovering a card in
+  // the course's own semester is a reorder (the cards shift to show it), not a move into the term, so no highlight.
+  const { active, over } = useDndContext();
+  const overData = over?.data.current as DropData | undefined;
+  const activeData = active?.data.current as DragData | undefined;
+  const isOver =
+    !!overData &&
+    overData.type !== "cancel" &&
+    overData.term === semester.index &&
+    !(overData.type === "planned" && activeData?.type === "planned" && activeData.term === semester.index);
   const courseCredits = useCreditTotal(semester.courses.map((c) => c.id));
   // B2: placeholder slots count toward the semester's credits.
   const slots = semester.placeholders ?? [];
