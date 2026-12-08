@@ -8,6 +8,7 @@ import type { ApasPair } from "@/domain/apasCompare";
 import { catalogTextReadings } from "@/domain/catalogTextReadings";
 import { optionAsRow, optionCourseIds, type CourseChoice, type CourseOption, type RequirementResult, type RuleResult } from "@/domain/requirements";
 import { cn } from "@/components/ui/cn";
+import { InfoTip } from "@/components/ui/InfoTip";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { externalId, type DragData } from "@/features/plan-editor/dnd";
 import { usePreviewStore } from "@/features/preview/store";
@@ -174,6 +175,13 @@ function RuleDescription({ text }: { text: string }) {
  * C2: credit constraints planu.mn read from the catalog's wording. Hadi, 2026-11-04: they count toward
  * progress, tentatively, only for APAS-checked programs; elsewhere they're shown, as since 2026-10-28.
  */
+/** Hadi's Claude, #153: what a counted program's "N cr planned" leaves out (caps only apply when counting). */
+function capNote(p: ConstraintProgress, counted: boolean): string | null {
+  if (!counted || p.planned == null) return null;
+  if (p.constraint.kind === "max") return p.constraint.scope ? "Courses that another list here also lists aren't counted against this limit; they count in that list." : null;
+  return "Counted after the \"at most\" limits on lists inside it: credits over a limit don't count here.";
+}
+
 function CreditConstraints({ items, mode }: { items: ConstraintProgress[]; mode: CatalogTextMode }) {
   return (
     <div className="rounded-row border border-dashed border-border px-2 py-1.5 text-micro">
@@ -190,6 +198,11 @@ function CreditConstraints({ items, mode }: { items: ConstraintProgress[]; mode:
               {p.constraint.source === "override" ? " (corrected by planu.mn)" : ""}
             </span>
             <span className="ml-auto shrink-0 text-text-tertiary">{p.planned == null ? "can't check" : `${p.planned} cr planned`}</span>
+            {capNote(p, mode.counted) && (
+              <InfoTip content={capNote(p, mode.counted)!} label="How these credits were counted" className="shrink-0 text-text-tertiary">
+                ⓘ
+              </InfoTip>
+            )}
           </li>
         ))}
       </ul>
