@@ -8,6 +8,7 @@ import { CloseIcon, GripIcon } from "@/components/ui/icons";
 import { CourseDetails, PreviewHeading } from "./CourseDetails";
 import { AddToSemesterButton } from "@/features/plan-editor/AddToSemesterButton";
 import { previewAnchor, trackPreviewAnchor } from "./anchor";
+import { escapeClosesPreview, PANEL_ATTR, restoreOpener, takeOpener } from "./focus";
 import { clampPanel, farthestCorner } from "./geometry";
 import { usePreviewStore } from "./store";
 
@@ -24,7 +25,9 @@ function PreviewPanel({
   const course = useCourseCache((s) => s.courses[id]);
   const missing = useCourseCache((s) => s.missing[id]);
   const open = usePreviewStore((s) => s.openPreview);
-  const close = usePreviewStore((s) => s.closePreview);
+  const closeStore = usePreviewStore((s) => s.closePreview);
+  const raise = usePreviewStore((s) => s.raisePreview);
+  const focusRequest = usePreviewStore((s) => s.focusRequest);
   const hover = usePreviewStore((s) => s.hoverPreview);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -33,10 +36,45 @@ function PreviewPanel({
   const [placed, setPlaced] = useState(false);
   const [width, setWidth] = useState<number | null>(null);
   const anchor = useRef<ReturnType<typeof previewAnchor> | null>(null);
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(
     null,
   );
+
+  /** Close and hand focus back to the card, search result or chip that opened this preview. */
+  function close() {
+    const opener = takeOpener(id);
+    closeStore(id);
+    // After the panel unmounts, or the browser would drop focus to <body> first.
+    queueMicrotask(() => restoreOpener(opener));
+  }
+
+  // A fresh `openPreview` (also re-opening an already pinned panel) moves focus to the panel itself,
+  // which carries the dialog's name; the next Tab lands on "+", then Move, then Close. Waits for
+  // placement because the panel is visibility:hidden until then.
+  const handled = useRef(0);
+  useEffect(() => {
+    if (temporary && !placed) return;
+    if (!placed || !focusRequest || focusRequest.id !== id || focusRequest.n === handled.current) return;
+    handled.current = focusRequest.n;
+    panel.current?.focus({ preventScroll: true });
+  }, [focusRequest, placed, id, temporary]);
+
+  useEffect(() => {
+    if (temporary) return;
+    function onKey(event: KeyboardEvent) {
+      if (!escapeClosesPreview(event)) return;
+      const inside = event.target instanceof Element ? event.target.closest(`[${PANEL_ATTR}]`) : null;
+      const pinned = usePreviewStore.getState().pinned;
+      // Focus inside a panel closes that panel; elsewhere Escape closes the newest one.
+      if (inside ? inside !== panel.current : pinned[pinned.length - 1] !== id) return;
+      event.preventDefault();
+      close();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `close` only reads `id` and the stable store action
+  }, [id, temporary]);
 
   useEffect(() => {
     let active = true;
@@ -112,7 +150,7 @@ function PreviewPanel({
   }
   function start(event: PointerEvent<HTMLElement>) {
     if (event.button !== 0) return;
-    if (!temporary) open(id);
+    raise(id);
     drag.current = {
       x: event.clientX,
       y: event.clientY,
@@ -149,13 +187,15 @@ function PreviewPanel({
   );
 
   return (
-    <aside
+    <div
       ref={panel}
+      {...{ [PANEL_ATTR]: id }}
       role="dialog"
+      tabIndex={-1}
       aria-modal="false"
       aria-label={course ? `${courseCode(course)} preview` : "Course preview"}
       className={cn(
-        "pointer-events-auto fixed flex flex-col overflow-hidden rounded-modal border bg-surface shadow-overlay transition-shadow",
+        "pointer-events-auto fixed flex outline-none flex-col overflow-hidden rounded-modal border bg-surface shadow-overlay transition-shadow",
         temporary
           ? "w-[min(560px,calc(100vw-16px))] border-border-strong"
           : "w-[min(380px,calc(100vw-16px))] border-accent ring-4 ring-accent/20",
@@ -169,10 +209,10 @@ function PreviewPanel({
         ...(width !== null ? { width } : {}),
       }}
       onPointerDown={() => {
-        if (!temporary) open(id);
+        if (!temporary) raise(id);
       }}
       onFocus={() => {
-        if (!temporary) open(id);
+        if (!temporary) raise(id);
       }}
       onPointerEnter={() => {
         if (temporary) hover(id);
@@ -181,9 +221,9 @@ function PreviewPanel({
         if (temporary) hover(null);
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          if (temporary) hover(null);
-          else close(id);
+        // Pinned panels close from the document-level handler above, so Escape also works from the card.
+        if (event.key === "Escape" && temporary) {
+          hover(null);
           event.stopPropagation();
         }
       }}
@@ -205,7 +245,7 @@ function PreviewPanel({
       ) : (
         <>
           {/* The heading is the drag handle (2025: the whole card dragged); the grip button moves it by keyboard. */}
-          <header
+          <div
             className="flex shrink-0 cursor-grab touch-none items-start gap-1 px-5 pt-4 pb-2 active:cursor-grabbing"
             onPointerDown={(event) => {
               if ((event.target as Element).closest("button")) return;
@@ -249,15 +289,15 @@ function PreviewPanel({
               type="button"
               className="-mt-1 -mr-2 shrink-0 rounded-row p-1.5 text-text-secondary hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
               aria-label="Close preview"
-              onClick={() => close(id)}
+              onClick={close}
             >
               <CloseIcon />
             </button>
-          </header>
+          </div>
           <div className="min-h-0 overflow-y-auto overscroll-contain">{course ? <CourseDetails course={course} /> : status}</div>
         </>
       )}
-    </aside>
+    </div>
   );
 }
 
@@ -276,7 +316,6 @@ export function PreviewLayer() {
   return (
     <div
       className="pointer-events-none fixed inset-0 z-50"
-      aria-label="Course previews"
     >
       {pinned.map((id, index) => (
         <PreviewPanel key={id} id={id} index={index} temporary={false} />

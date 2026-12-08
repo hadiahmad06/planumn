@@ -101,6 +101,8 @@ export function PlanEditor({ initialPlan }: { initialPlan: Plan }) {
             )}
             <main className="min-h-0 overflow-y-auto p-4 md:p-6">
               <div className="mx-auto flex max-w-6xl flex-col gap-6">
+                {/* Page heading for screen readers; the visible title is the editable field below (#144). */}
+                <h1 className="sr-only">{plan.title.trim() || "Untitled plan"}</h1>
                 <PlanHeader plan={plan} />
                 {mobile && <MobileRailSection plan={plan} />}
                 <Schedule plan={plan} />
