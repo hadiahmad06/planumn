@@ -15,11 +15,12 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useEffect, useState } from "react";
-import type { CourseId } from "@/domain/course";
+import { courseCode, type CourseId } from "@/domain/course";
+import { termLabel, type TermCode } from "@/domain/terms";
 import { findSemester } from "@/domain/planOps";
 import type { Plan } from "@/domain/plan";
 import { plannedCourseIds } from "@/domain/plan";
-import { useCourseInfo, useCourses } from "@/features/catalog/courseCache";
+import { useCourseCache, useCourseInfo, useCourses } from "@/features/catalog/courseCache";
 import { PreviewLayer } from "@/features/preview/PreviewLayer";
 import { MobileRailSection } from "@/features/requirements/MobileRailSection";
 import { RequirementsRail } from "@/features/requirements/RequirementsRail";
@@ -53,6 +54,35 @@ function DragPreview({ id }: { id: CourseId }) {
  * The whole plan view: top bar, requirements rail, schedule. Owned by Hadi's Claude.
  * Route pages (owned by Michael's Codex) load a plan and render `<PlanEditor initialPlan={plan} />`.
  */
+const termOf = (d: unknown): string | null => {
+  const t = (d as { term?: TermCode } | undefined)?.term;
+  return t ? termLabel(t) : null;
+};
+const nameOf = (d: unknown): string => {
+  const id = (d as { courseId?: CourseId } | undefined)?.courseId;
+  const c = id == null ? undefined : useCourseCache.getState().courses[id];
+  return c ? courseCode(c) : "Course";
+};
+/** Live announcements with course codes and term names, never raw sortable ids (#145). */
+const a11yConfig = {
+  screenReaderInstructions: {
+    draggable:
+      "Press Enter to open the course preview. To move this course, press Shift+Space, then the arrow keys, then Space to drop or Escape to cancel. Alt+Left and Alt+Right move it to the previous or next offered term.",
+  },
+  announcements: {
+    onDragStart: ({ active }: { active: { data: { current?: unknown } } }) => `Picked up ${nameOf(active.data.current)}.`,
+    onDragOver: ({ active, over }: { active: { data: { current?: unknown } }; over: { data: { current?: unknown } } | null }) => {
+      const t = termOf(over?.data.current);
+      return t ? `${nameOf(active.data.current)} is over ${t}.` : `${nameOf(active.data.current)} is not over a semester.`;
+    },
+    onDragEnd: ({ active, over }: { active: { data: { current?: unknown } }; over: { data: { current?: unknown } } | null }) => {
+      const t = termOf(over?.data.current);
+      return t ? `${nameOf(active.data.current)} dropped in ${t}.` : `${nameOf(active.data.current)} dropped.`;
+    },
+    onDragCancel: ({ active }: { active: { data: { current?: unknown } } }) => `Move cancelled. ${nameOf(active.data.current)} stays where it was.`,
+  },
+};
+
 export function PlanEditor({ initialPlan }: { initialPlan: Plan }) {
   const loadPlan = usePlanStore((s) => s.loadPlan);
   const plan = usePlanStore((s) => s.plan);
@@ -86,7 +116,7 @@ export function PlanEditor({ initialPlan }: { initialPlan: Plan }) {
   };
 
   return (
-    <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => {
+    <DndContext sensors={sensors} accessibility={a11yConfig} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => {
         setDragging(null);
         useEditorUi.setState({ dragging: false });
       }}>

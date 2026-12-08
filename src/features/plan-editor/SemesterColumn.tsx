@@ -83,7 +83,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
         </span>
         <Menu
           trigger={
-            <button type="button" aria-label={`${label} options`} className="rounded-row p-0.5 text-text-tertiary hover:bg-surface hover:text-text-primary">
+            <button type="button" aria-label={`${label} options`} className="flex h-6 w-6 items-center justify-center rounded-row text-text-tertiary hover:bg-surface hover:text-text-primary">
               <DotsIcon />
             </button>
           }

@@ -130,7 +130,10 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
   });
   const hiddenSeasons = useDisplaySettings((s) => s.hiddenSeasons);
   const actions = courseActions(term, planned, course, hiddenSeasons);
-  const label = course ? `${courseCode(course)}, ${course.title}` : "Course";
+  // Label-in-name (WCAG 2.5.3): starts with the visible text, in visible order (code, Elective, credits, title).
+  const label = course
+    ? `${courseCode(course)}${elective ? ", Elective" : ""}, ${formatCredits(course.credits)} cr, ${course.title}${issues && issues.length > 0 ? `. Warning: ${issues.map((i) => i.message).join("; ")}` : ""}`
+    : "Course";
   const code = course ? courseCode(course) : "Course";
   // Re-render when the plan or this course's details change, so the arrows' targets stay current.
   usePlanStore((s) => s.plan);
@@ -167,7 +170,11 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
           type="button"
           {...attributes}
           {...listeners}
-          onClick={() => openPreview(planned.id)}
+          onClick={(e) => {
+            // The click a keyboard drag-start (Shift+Space) leaves behind on key-up is not an open request.
+            if (e.detail === 0 && e.shiftKey) return;
+            openPreview(planned.id);
+          }}
           onKeyDown={(e) => {
             // Alt+←/→: the keyboard version of the ‹ › arrows.
             if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
@@ -176,11 +183,12 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
               if (target) moveTo(term, planned.id, target, code);
               return;
             }
-            listeners?.onKeyDown?.(e);
+            // Enter and Space open the preview (native button click). A keyboard drag starts on Shift+Space only (#140).
+            if (e.shiftKey && e.code === "Space") listeners?.onKeyDown?.(e);
             if ((e.key === "Delete" || e.key === "Backspace") && !locked) planActions.removeCourse(term, planned.id);
           }}
           data-course-card={`${term}:${planned.id}`}
-          aria-keyshortcuts={locked ? undefined : "Alt+ArrowLeft Alt+ArrowRight"}
+          aria-keyshortcuts={locked ? undefined : "Alt+ArrowLeft Alt+ArrowRight Shift+Space"}
           aria-label={label}
           className={cn("block w-full rounded-card focus-visible:outline-2 focus-visible:outline-accent", locked ? "cursor-pointer" : "cursor-grab")}
         >
@@ -189,7 +197,7 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
         <CourseCardTips course={course} lock={planned.lock} issues={issues} elective={elective} />
         {!locked && (
           // ‹ › snap to the previous / next term the course is offered in (Hadi, 2026-10-27).
-          <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex">
+          <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex">
             {(["earlier", "later"] as const).map((dir) => {
               const target = targets[dir];
               return (
@@ -201,7 +209,7 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
                   onClick={() => target && moveTo(term, planned.id, target, code)}
                   aria-label={`${code}: ${moveFullLabel(dir, target)}`}
                   title={moveFullLabel(dir, target)}
-                  className="px-1.5 text-micro leading-5 text-text-secondary hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
+                  className="flex h-6 min-w-6 items-center justify-center px-1 text-micro text-text-secondary hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
                 >
                   {dir === "earlier" ? "‹" : "›"}
                 </button>
@@ -214,7 +222,7 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
             type="button"
             onClick={() => planActions.removeCourse(term, planned.id)}
             aria-label="Remove course"
-            className="absolute -top-1.5 -right-1.5 hidden rounded-full border border-border bg-surface p-0.5 text-text-secondary shadow-card group-hover:block hover:text-danger"
+            className="absolute -top-2 -right-2 hidden h-6 w-6 items-center justify-center rounded-full border border-border bg-surface text-text-secondary shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex hover:text-danger"
           >
             <CloseIcon size={12} />
           </button>
