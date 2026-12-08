@@ -53,7 +53,7 @@ function CourseCardTips({ course, lock, issues, elective }: { course: CourseSumm
           {lock === "locked" && <LockIcon className="invisible shrink-0" size={12} aria-hidden />}
           {hasIssues && (
             <span className="pointer-events-auto shrink-0">
-              <InfoTip content={issues!.map((i) => i.message).join("\n")} className={cn(hit, "text-transparent")}>
+              <InfoTip content={issues!.map((i) => i.message).join("\n")} className="-m-1.5 inline-flex size-6 items-center justify-center text-transparent">
                 <AlertIcon size={12} aria-hidden />
               </InfoTip>
             </span>

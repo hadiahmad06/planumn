@@ -122,3 +122,13 @@ for (const closeWith of ["Escape", "tap outside"] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+test("mobile: a course card's warning icon has a tap target of at least 24x24 (WCAG 2.5.8)", async ({ stubbed: page }) => {
+  // CSCI 2041 has a fall-only offering history in the stub, so a spring placement carries a warning.
+  await openSeeded(page, seededPlan({ [spring]: [COURSES.csci2041.id] }));
+  const tip = semester(page, spring).locator("[data-info-tip]").filter({ hasText: /hasn't run in Spring/ });
+  await expect(tip).toBeVisible();
+  const box = await tip.boundingBox();
+  expect(box!.width).toBeGreaterThanOrEqual(24);
+  expect(box!.height).toBeGreaterThanOrEqual(24);
+});
