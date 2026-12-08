@@ -92,7 +92,7 @@ test("Enter on a card opens its preview; Shift+Space starts a keyboard drag with
   await expect(dialog).toBeHidden();
   await opener.focus();
   await page.keyboard.press("Shift+Space");
-  const live = page.locator("[id^='DndLiveRegion']");
+  const live = page.locator("#planumn-announcer");
   await expect(live).toContainText(`${course.code} is over ${label(fall)}`);
   await expect(live).not.toContainText("pc:");
   await page.keyboard.press("Escape");
@@ -138,4 +138,44 @@ test("preview '+' menu: a mouse click on 'Add to <term>' adds the course and clo
   await page.getByRole("menuitem", { name: `Add to ${label(fall)}` }).click();
   await expect(page.getByRole("menu")).toBeHidden();
   await expect(card(page, fall, course)).toBeVisible();
+});
+
+// #173, #175 (Hadi's Claude, 2026-12-08): repeat header drags, keyboard-drop focus, Alt+Arrow announcement.
+test("the preview header can be dragged twice in a row", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openSeeded(page, seededPlan({ [fall]: [course.id] }));
+  await openByClick(page, card(page, fall, course));
+  const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
+  const heading = dialog.getByRole("heading").first();
+  const pos = async () => (await dialog.boundingBox())!;
+  for (const dx of [-120, 80]) {
+    const before = await pos();
+    const h = (await heading.boundingBox())!;
+    const x = h.x + 10, y = h.y + h.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx / 3, y, { steps: 4 });
+    await page.mouse.move(x + dx, y, { steps: 4 });
+    await page.mouse.up();
+    const after = await pos();
+    expect(Math.round(after.x - before.x)).toBe(dx);
+  }
+});
+
+test("a keyboard drop keeps focus on the moved card, and Alt+Arrow announces the move", async ({ stubbed: page }) => {
+  const [t1] = freshTerms();
+  await openSeeded(page, seededPlan({ [t1]: [course.id] }));
+  const opener = card(page, t1, course);
+  await opener.focus();
+  await page.keyboard.press("Shift+Space");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  const moved = page.locator(`[data-course-card$=":${course.id}"]`);
+  await expect(moved).toBeFocused();
+  await page.waitForTimeout(500);
+  await expect(moved).toBeFocused();
+  await expect(page.locator("#planumn-announcer")).toContainText(`${course.code} dropped in`);
+  await page.keyboard.press("Alt+ArrowRight");
+  await expect(page.locator("#planumn-announcer")).toContainText(new RegExp(`${course.code} moved to `));
+  await expect(page.locator("[id^='DndLiveRegion']")).not.toContainText("dropped");
 });

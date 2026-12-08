@@ -26,6 +26,7 @@ import { MobileRailSection } from "@/features/requirements/MobileRailSection";
 import { RequirementsRail } from "@/features/requirements/RequirementsRail";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { CourseCardFace } from "./CourseCard";
+import { announce } from "./moveCourse";
 import { CANCEL_DROP_ID, resolveDrop, type DragData, type DropData } from "./dnd";
 import { PlanHeader } from "./PlanHeader";
 import { Schedule } from "./Schedule";
@@ -69,17 +70,27 @@ const a11yConfig = {
     draggable:
       "Press Enter to open the course preview. To move this course, press Shift+Space, then the arrow keys, then Space to drop or Escape to cancel. Alt+Left and Alt+Right move it to the previous or next offered term.",
   },
+  // dnd-kit's own live region keeps its last text, so Alt+Arrow moves read stale drop messages (#175).
+  // Announce through the one shared region (`announce`) and return nothing so dnd-kit's stays empty.
   announcements: {
-    onDragStart: ({ active }: { active: { data: { current?: unknown } } }) => `Picked up ${nameOf(active.data.current)}.`,
+    onDragStart: ({ active }: { active: { data: { current?: unknown } } }) => {
+      announce(`Picked up ${nameOf(active.data.current)}.`);
+      return undefined;
+    },
     onDragOver: ({ active, over }: { active: { data: { current?: unknown } }; over: { data: { current?: unknown } } | null }) => {
       const t = termOf(over?.data.current);
-      return t ? `${nameOf(active.data.current)} is over ${t}.` : `${nameOf(active.data.current)} is not over a semester.`;
+      announce(t ? `${nameOf(active.data.current)} is over ${t}.` : `${nameOf(active.data.current)} is not over a semester.`);
+      return undefined;
     },
     onDragEnd: ({ active, over }: { active: { data: { current?: unknown } }; over: { data: { current?: unknown } } | null }) => {
       const t = termOf(over?.data.current);
-      return t ? `${nameOf(active.data.current)} dropped in ${t}.` : `${nameOf(active.data.current)} dropped.`;
+      announce(t ? `${nameOf(active.data.current)} dropped in ${t}.` : `${nameOf(active.data.current)} dropped.`);
+      return undefined;
     },
-    onDragCancel: ({ active }: { active: { data: { current?: unknown } } }) => `Move cancelled. ${nameOf(active.data.current)} stays where it was.`,
+    onDragCancel: ({ active }: { active: { data: { current?: unknown } } }) => {
+      announce(`Move cancelled. ${nameOf(active.data.current)} stays where it was.`);
+      return undefined;
+    },
   },
 };
 
@@ -114,6 +125,13 @@ export function PlanEditor({ initialPlan }: { initialPlan: Plan }) {
       (term) => findSemester(current, term)?.courses.length ?? 0,
     );
     if (action?.kind === "move") planActions.moveCourse(action.from, action.to);
+    // The card remounts in its new term; a keyboard drag must not drop focus to <body> (#175).
+    const id = (e.active.data.current as DragData | undefined)?.courseId;
+    const dest = action?.kind === "move" ? action.to.term : null;
+    if (e.activatorEvent instanceof KeyboardEvent && id != null && dest)
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-course-card="${dest}:${id}"]`)?.focus()),
+      );
     if (action?.kind === "add") planActions.addCourse(action.term, action.courseId, action.index);
   };
 
