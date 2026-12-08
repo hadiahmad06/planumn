@@ -54,3 +54,32 @@ test("mobile: a semester's workload tip opens on tap and closes on a second tap 
   await page.touchscreen.tap(2, 2);
   await expect(popup).toHaveCount(0);
 });
+
+for (const width of [320, 375, 414]) {
+  test(`mobile: every plan action fits at ${width}px without sideways scroll (#147)`, async ({ stubbed: page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+    const actions = page.getByRole("group", { name: "Plan actions" });
+    await expect(actions).toBeVisible();
+    const targets = [
+      actions.getByRole("button", { name: "Export PDF" }),
+      actions.getByRole("button", { name: "Catalog updates" }),
+      actions.getByRole("button", { name: "Share snapshot" }),
+      actions.getByRole("button", { name: "Autofill" }),
+      actions.getByRole("button", { name: /\/120 cr/ }),
+      actions.getByRole("button", { name: "View" }),
+    ];
+    for (const t of targets) {
+      await expect(t).toBeInViewport({ ratio: 1 });
+      const box = await t.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(24);
+    }
+    const m = await page.evaluate(() => ({
+      doc: document.documentElement.scrollWidth,
+      view: window.innerWidth,
+      main: document.querySelector("main")!.scrollWidth - document.querySelector("main")!.clientWidth,
+    }));
+    expect(m.doc).toBe(m.view);
+    expect(m.main).toBeLessThanOrEqual(0);
+  });
+}
