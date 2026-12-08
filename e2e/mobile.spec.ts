@@ -98,3 +98,27 @@ test("mobile: tapping a low search result opens its semester picker in view", as
   await expect(picker).toBeInViewport({ ratio: 1 });
   await expect(picker.getByText(`Add ${name} to…`)).toBeVisible();
 });
+
+for (const closeWith of ["Escape", "tap outside"] as const) {
+  test(`mobile: adding from the picker then closing the dropdown (${closeWith}) keeps the editor (#168)`, async ({ stubbed: page }) => {
+    // Hadi's Claude, 2026-12-08.
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/plan/new");
+    const search = page.getByRole("combobox", { name: "Search courses" });
+    await search.fill(COURSES.csci2041.code);
+    const option = page.getByRole("option").first();
+    await expect(option).toBeVisible();
+    await option.tap();
+    const picker = page.getByRole("group", { name: /^Add .* to which semester\?$/ });
+    await expect(picker).toBeVisible();
+    await picker.getByRole("button").first().tap();
+    await expect(picker.getByRole("status")).toContainText("Added to");
+    if (closeWith === "Escape") await page.keyboard.press("Escape");
+    else await page.touchscreen.tap(5, 600); // below the dropdown (max-h 60vh), over the editor
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(page.getByText("The plan could not be displayed")).toHaveCount(0);
+    await expect(search).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}

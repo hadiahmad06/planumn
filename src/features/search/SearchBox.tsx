@@ -72,7 +72,9 @@ function MobilePicker({ course }: { course: CourseSummary }) {
   const actions = addCourseActions(course.id, plan, hidden);
   const ref = useRef<HTMLDivElement>(null);
   // The picker sits above the list; after scrolling to a low row it would open off-screen.
-  useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), []);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   const name = courseCode(course) ?? "this course";
   return (
     <div ref={ref} role="group" aria-label={`Add ${name} to which semester?`} className="px-3 pt-1 pb-2">
