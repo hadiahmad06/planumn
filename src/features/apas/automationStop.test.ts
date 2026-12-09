@@ -24,18 +24,24 @@ function el(): FakeEl {
     replaceChildren(...kids: FakeEl[]) {
       e.children = kids;
     },
+    append() {},
+    setAttribute() {},
+    classList: { toggle() {} },
+    dataset: {},
     remove() {},
   };
   return e;
 }
 
 it("Stop cancels the waiting step: no later save, no navigation (review fix, #72)", async () => {
+  // The bar's title line and its row of buttons (visual rework by Hadi's Claude: the card has more parts, which only need to exist).
   const msg = el();
   const buttons = el();
+  const parts: Record<string, FakeEl> = { ".title": msg, ".actions": buttons };
   const host = el();
   host.attachShadow = () => ({
     set innerHTML(_: string) {},
-    querySelector: (sel: string) => (sel === ".msg" ? msg : buttons),
+    querySelector: (sel: string) => (parts[sel] ??= el()),
   });
   const rows: { id: string; program: string }[] = [];
   const saved: unknown[] = [];

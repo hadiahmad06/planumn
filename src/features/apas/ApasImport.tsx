@@ -3,15 +3,23 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { programName } from "@/features/requirements/programOptions";
+import { AlertIcon, CheckIcon } from "@/components/ui/icons";
+import { Spinner } from "@/components/ui/Spinner";
 import { ApasPlanStep } from "./ApasPlanStep";
 import { captureChecks, downloadReport } from "./capture";
-import { importedAuditKey, removeImportedAudit, useImportedAudit, type ImportedAudit } from "./importedAudit";
+import {
+  importedAuditKey,
+  removeImportedAudit,
+  useImportedAudit,
+  type ImportedAudit,
+} from "./importedAudit";
 import type { ApasReport } from "./protocol";
 import { useApasImport } from "./useApasImport";
 import { ParsedAudit } from "./ParsedAudit";
 import { parseApasHtml } from "./parseReport";
 
-const kb = (s: string) => `${Math.max(1, Math.round(new Blob([s]).size / 1024))} KB`;
+const kb = (s: string) =>
+  `${Math.max(1, Math.round(new Blob([s]).size / 1024))} KB`;
 
 /**
  * /plan/apas: import from APAS through the browser extension (B1 step 1). Written by Ishaan's Claude.
@@ -26,7 +34,8 @@ export function ApasImport() {
   const remove = (key: string) => {
     if (state.phase === "received") {
       const parsed = parseApasHtml(state.report.html);
-      if (parsed && importedAuditKey(parsed).key === key) setHidden(state.report);
+      if (parsed && importedAuditKey(parsed).key === key)
+        setHidden(state.report);
     }
     removeImportedAudit(key);
   };
@@ -38,48 +47,119 @@ export function ApasImport() {
       </Link>
       <h1 className="mt-8 text-title font-semibold">Import from APAS</h1>
       <p className="mt-4 leading-relaxed text-text-secondary">
-        The planu.mn extension opens APAS in a new tab. You sign in to UMN there yourself, so planu.mn never sees your
-        password or Duo. Open the report you want and click <strong>Send this report to planu.mn</strong>.
+        The planu.mn extension opens APAS in a new tab. You sign in to UMN there
+        yourself, so planu.mn never sees your password or Duo. Open the report
+        you want and click <strong>Send this report to planu.mn</strong>.
       </p>
       <p className="mt-3 text-sm text-text-secondary">
-        The report stays in this browser tab only. It isn&apos;t saved or uploaded, and it&apos;s gone when you close
-        the tab.
+        The report stays in this browser tab only. It isn&apos;t saved or
+        uploaded, and it&apos;s gone when you close the tab.
       </p>
 
-      <section className="my-8 space-y-4 rounded-card border border-border-strong bg-surface p-6" aria-live="polite">
-        {state.phase === "checking" && <p className="text-text-secondary">Looking for the planu.mn extension…</p>}
+      <section
+        className="my-8 space-y-4 rounded-card border border-border-strong bg-surface p-6 shadow-card"
+        aria-live="polite"
+      >
+        {state.phase === "checking" && (
+          <div className="flex items-center gap-3 text-text-secondary">
+            <Spinner />
+            <p>Looking for the planu.mn extension…</p>
+          </div>
+        )}
 
         {state.phase === "missing" && (
-          <p>
-            The planu.mn APAS extension isn&apos;t installed or doesn&apos;t have access yet. Install it, allow access
-            from its toolbar button, then reload this page.
-          </p>
+          <StatusRow
+            tone="warning"
+            icon={<AlertIcon size={18} />}
+            title="Extension not found"
+          >
+            <p className="text-text-secondary">
+              The planu.mn APAS extension isn&apos;t installed or doesn&apos;t
+              have access yet. Install it, allow access from its toolbar button,
+              then reload this page.
+            </p>
+            <Steps
+              items={[
+                "Install the planu.mn APAS extension.",
+                "Click its toolbar button and choose Allow access.",
+                "Reload this page.",
+              ]}
+            />
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-row border border-border-strong px-4 py-2"
+            >
+              Reload this page
+            </button>
+          </StatusRow>
         )}
 
         {state.phase === "ready" &&
           (held.length === 0 ? (
-            <button type="button" onClick={start} className="rounded-row bg-accent px-4 py-2 font-medium text-surface hover:bg-accent-hover">
+            <button
+              type="button"
+              onClick={start}
+              className="rounded-row bg-accent px-4 py-2 font-medium text-surface hover:bg-accent-hover"
+            >
               Import from APAS
             </button>
           ) : (
-            <MoreReports onAdd={start} onDiscard={discard} count={held.length} />
+            <MoreReports
+              onAdd={start}
+              onDiscard={discard}
+              count={held.length}
+            />
           ))}
 
         {state.phase === "waiting" && (
-          <p>
-            APAS is open in another tab. Sign in, open your report, and click <strong>Send</strong> in the planu.mn bar
-            at the bottom of the page.
-          </p>
+          <div className="flex gap-4">
+            <Spinner size={28} className="mt-0.5" />
+            <div className="min-w-0 space-y-3">
+              <div>
+                <p className="font-semibold">Waiting for APAS</p>
+                <p className="text-text-secondary">
+                  APAS is open in another tab. Do these there; this page updates
+                  when your report arrives.
+                </p>
+              </div>
+              <Steps
+                items={[
+                  "Sign in to UMN (with Duo). planu.mn never sees your password.",
+                  <>
+                    In the planu.mn bar at the bottom of the page, choose{" "}
+                    <strong>Run my audit automatically</strong>, or{" "}
+                    <strong>I&apos;ll pick a report</strong> and open the one
+                    you want.
+                  </>,
+                  <>
+                    Click <strong>Send</strong> in the bar. The report comes
+                    straight back to this tab.
+                  </>,
+                ]}
+              />
+              <p className="text-sm text-text-secondary">
+                Closed the APAS tab by mistake? This page will say so, and you
+                can start again.
+              </p>
+            </div>
+          </div>
         )}
 
         {state.phase === "received" && (
           <div className="space-y-3">
-            <p className="font-medium">Report received ({kb(state.report.html)}).</p>
-            <p className="text-sm text-text-secondary">
-              From {state.report.title || "APAS"}
-              {state.report.capturedAt && ` · ${new Date(state.report.capturedAt).toLocaleString()}`}. Nothing has been
-              saved or uploaded.
-            </p>
+            <StatusRow
+              tone="success"
+              icon={<CheckIcon size={18} />}
+              title={`Report received (${kb(state.report.html)})`}
+            >
+              <p className="text-sm text-text-secondary">
+                From {state.report.title || "APAS"}
+                {state.report.capturedAt &&
+                  ` · ${new Date(state.report.capturedAt).toLocaleString()}`}
+                . Nothing has been saved or uploaded.
+              </p>
+            </StatusRow>
             <CaptureSummary html={state.report.html} />
             <div className="flex flex-wrap gap-2">
               <button
@@ -90,30 +170,51 @@ export function ApasImport() {
                 Save a copy (.html)
               </button>
               {held.length > 0 && (
-                <button type="button" onClick={start} className="rounded-row border border-border-strong px-4 py-2">
+                <button
+                  type="button"
+                  onClick={start}
+                  className="rounded-row border border-border-strong px-4 py-2"
+                >
                   Add another report
                 </button>
               )}
-              <button type="button" onClick={discard} className="rounded-row border border-border-strong px-4 py-2">
+              <button
+                type="button"
+                onClick={discard}
+                className="rounded-row border border-border-strong px-4 py-2"
+              >
                 {held.length > 1 ? "Discard reports" : "Discard report"}
               </button>
             </div>
             <p className="text-sm text-text-secondary">
-              The copy goes to your Downloads folder only. It contains your academic record, so keep it private.
+              The copy goes to your Downloads folder only. It contains your
+              academic record, so keep it private.
             </p>
           </div>
         )}
 
         {state.phase === "error" && (
           <div className="space-y-3">
-            <p className="text-danger">{state.message}</p>
-            <button type="button" onClick={start} className="rounded-row bg-accent px-4 py-2 font-medium text-surface hover:bg-accent-hover">
+            <StatusRow
+              tone="danger"
+              icon={<AlertIcon size={18} />}
+              title="The import didn't finish"
+            >
+              <p className="text-danger">{state.message}</p>
+            </StatusRow>
+            <button
+              type="button"
+              onClick={start}
+              className="rounded-row bg-accent px-4 py-2 font-medium text-surface hover:bg-accent-hover"
+            >
               Try again
             </button>
           </div>
         )}
       </section>
-      {state.phase === "received" && state.report !== hidden && <ParsedAudit html={state.report.html} />}
+      {state.phase === "received" && state.report !== hidden && (
+        <ParsedAudit html={state.report.html} />
+      )}
       {held.length > 0 && state.phase !== "waiting" && (
         <>
           <HeldReports held={held} onRemove={remove} />
@@ -124,18 +225,88 @@ export function ApasImport() {
   );
 }
 
+type Tone = "success" | "warning" | "danger";
+const TONES: Record<Tone, string> = {
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger/15 text-danger",
+};
+
+/** An icon badge, a heading and some content: the done / not-found / error states of the import card. */
+function StatusRow({
+  tone,
+  icon,
+  title,
+  children,
+}: {
+  tone: Tone;
+  icon: React.ReactNode;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex gap-3">
+      <span
+        aria-hidden
+        className={`mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full ${TONES[tone]}`}
+      >
+        {icon}
+      </span>
+      <div className="min-w-0 space-y-2">
+        <p className="font-semibold">{title}</p>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Numbered steps. */
+function Steps({ items }: { items: React.ReactNode[] }) {
+  return (
+    <ol className="space-y-2 text-sm">
+      {items.map((item, i) => (
+        <li key={i} className="flex gap-3">
+          <span
+            aria-hidden
+            className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-micro font-semibold text-accent"
+          >
+            {i + 1}
+          </span>
+          <span className="min-w-0 text-text-secondary">{item}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const ADD_HINT =
   "For a minor or second major, add that program's report: in the planu.mn bar on APAS, choose “I'll pick a report”, open that program's audit and send it. A report for a program already here replaces the older one.";
 
 /** "Add another report" / "Discard reports", when reports are already held (B1 multi-audit). */
-function MoreReports({ onAdd, onDiscard, count }: { onAdd: () => void; onDiscard: () => void; count: number }) {
+function MoreReports({
+  onAdd,
+  onDiscard,
+  count,
+}: {
+  onAdd: () => void;
+  onDiscard: () => void;
+  count: number;
+}) {
   return (
     <div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onAdd} className="rounded-row bg-accent px-4 py-2 font-medium text-surface hover:bg-accent-hover">
+        <button
+          type="button"
+          onClick={onAdd}
+          className="rounded-row bg-accent px-4 py-2 font-medium text-surface hover:bg-accent-hover"
+        >
           Add another report
         </button>
-        <button type="button" onClick={onDiscard} className="rounded-row border border-border-strong px-4 py-2">
+        <button
+          type="button"
+          onClick={onDiscard}
+          className="rounded-row border border-border-strong px-4 py-2"
+        >
           {count > 1 ? "Discard reports" : "Discard report"}
         </button>
       </div>
@@ -157,7 +328,8 @@ export function HeldReports({
   const remove = (key: string, at: number) => {
     onRemove(key);
     requestAnimationFrame(() => {
-      const next = list.current?.querySelectorAll<HTMLButtonElement>("button")[at];
+      const next =
+        list.current?.querySelectorAll<HTMLButtonElement>("button")[at];
       (next ?? heading.current)?.focus();
     });
   };
@@ -166,17 +338,29 @@ export function HeldReports({
       className="my-8 space-y-3 rounded-card border border-border-strong bg-surface p-6"
       aria-label="Reports in this tab"
     >
-      <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="text-lg font-semibold outline-none"
+      >
         {held.length === 1 ? "1 report" : `${held.length} reports`} in this tab
       </h2>
       <ul ref={list} className="space-y-1 text-sm">
         {held.map(({ key, programId, audit }, at) => (
           <li key={key}>
             {audit.program.title} ({audit.program.code})
-            {audit.preparedOn && <span className="text-text-secondary"> · prepared {audit.preparedOn}</span>}
+            {audit.preparedOn && (
+              <span className="text-text-secondary">
+                {" "}
+                · prepared {audit.preparedOn}
+              </span>
+            )}
             <span className="text-text-secondary">
               {" "}
-              · {programId ? `planu.mn program: ${programName(programId)}` : "no matching planu.mn program"}
+              ·{" "}
+              {programId
+                ? `planu.mn program: ${programName(programId)}`
+                : "no matching planu.mn program"}
             </span>{" "}
             <button
               type="button"
@@ -206,8 +390,8 @@ function CaptureSummary({ html }: { html: string }) {
       </li>
       {c.frames > 0 && (
         <li className="text-danger">
-          This page has {c.frames} embedded frame{c.frames === 1 ? "" : "s"}, whose content isn&apos;t captured. Part of the
-          report may be missing.
+          This page has {c.frames} embedded frame{c.frames === 1 ? "" : "s"},
+          whose content isn&apos;t captured. Part of the report may be missing.
         </li>
       )}
     </ul>

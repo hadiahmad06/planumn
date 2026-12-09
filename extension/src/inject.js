@@ -22,13 +22,13 @@
     const chip = document.createElement("div");
     chip.setAttribute(I.MARK, "1");
     chip.style.cssText =
-      "position:fixed;z-index:2147483646;right:16px;top:16px;padding:6px 10px;border-radius:8px;border:1px solid #7a0019;background:#fff;color:#1a1a1a;font:13px/1.4 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)";
+      "position:fixed;z-index:2147483646;right:16px;top:16px;padding:6px 10px;border-radius:8px;border:1px solid #811331;background:#fff;color:#1a1a1a;font:13px/1.4 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)";
     const label = document.createElement("span");
     label.textContent = `planu.mn overlay: ${n} ${n === 1 ? "course" : "courses"} from your plan labelled. `;
     const hide = document.createElement("button");
     hide.type = "button";
     hide.textContent = "Turn off";
-    hide.style.cssText = "font:inherit;padding:1px 8px;border:1px solid #7a0019;border-radius:6px;background:#fff;color:#7a0019;cursor:pointer";
+    hide.style.cssText = "font:inherit;padding:1px 8px;border:1px solid #811331;border-radius:6px;background:#fff;color:#811331;cursor:pointer";
     hide.addEventListener("click", () => ext.storage.local.set({ [I.KEYS.ENABLED]: false }));
     chip.append(label, hide);
     document.documentElement.appendChild(chip);

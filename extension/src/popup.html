@@ -1,27 +1,68 @@
 <!doctype html>
-<!-- Toolbar popup. Written by Ishaan's Claude. Firefox MV3 host access is optional, so this is where the student grants it. -->
+<!-- Toolbar popup. Written by Ishaan's Claude; visual polish by Hadi's Claude. Firefox MV3 host access is optional, so this is where the student grants it.
+     Colours mirror src/app/globals.css (the extension can't load the site's CSS). No external fonts, images or requests. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
     <style>
-      body { width: 280px; margin: 0; padding: 14px; font: 14px/1.4 system-ui, sans-serif; color: #1a1a1a; }
-      h1 { font-size: 15px; margin: 0 0 8px; }
-      p { margin: 0 0 10px; color: #444; }
-      button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #7a0019; background: #7a0019; color: #fff; cursor: pointer; }
-      .row { display: flex; gap: 6px; align-items: center; margin: 0 0 4px; }
-      .hint { font-size: 12px; margin: 0 0 6px; }
-      .link { background: none; color: #7a0019; border: none; padding: 0; text-decoration: underline; margin-bottom: 10px; }
-      .ok { color: #1d6b2f; }
+      :root { --bg: #ffffff; --soft: #f3e4df; --text: #1a1414; --sub: #4f4747; --faint: #6b6363; --line: #e8dcd9; --line-strong: #d4c4c0;
+              --accent: #811331; --on-accent: #ffffff; --accent-soft: #f4dde3; --ok: #176b3a; --ok-soft: #e3f3e9; --warn: #8a5a12; --warn-soft: #fbf0dc; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #211b1e; --soft: #171316; --text: #f4eaee; --sub: #c8b8be; --faint: #b7a8ad; --line: #44343c; --line-strong: #68535c;
+                --accent: #f2a4b8; --on-accent: #211b1e; --accent-soft: #4b2937; --ok: #80cba3; --ok-soft: #203b2c; --warn: #e9b964; --warn-soft: #40341f; }
+      }
+      * { box-sizing: border-box; }
+      body { width: 320px; margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); border-top: 3px solid var(--accent); }
+      .mark { width: 28px; height: 28px; flex: none; }
+      h1 { font-size: 15px; font-weight: 650; margin: 0; line-height: 1.2; }
+      h1 small { display: block; font-size: 12px; font-weight: 400; color: var(--sub); }
+      main { padding: 14px 16px 16px; display: grid; gap: 14px; }
+      p { margin: 0; }
+      .status { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: var(--ok-soft); color: var(--text); }
+      .status.need { background: var(--warn-soft); }
+      .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); margin-top: 5px; flex: none; }
+      .status.need .dot { background: var(--warn); }
+      .status.wait .dot { background: var(--faint); }
+      button { font: inherit; font-weight: 600; min-height: 32px; padding: 4px 14px; border-radius: 6px; cursor: pointer; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); }
+      button:hover { background: var(--soft); }
+      button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+      button.primary:hover { filter: brightness(.92); }
+      button:focus-visible, .switch:has(input:focus-visible) .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+      button[hidden], p[hidden] { display: none; }
+      .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; }
+      .switch { display: flex; gap: 12px; align-items: center; justify-content: space-between; cursor: pointer; min-height: 32px; }
+      .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+      .track { flex: none; width: 40px; height: 24px; border-radius: 12px; background: var(--line-strong); position: relative; transition: background .15s; }
+      .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
+      .switch input:checked + .track { background: var(--ok); }
+      .switch input:checked + .track::after { transform: translateX(16px); }
+      @media (prefers-color-scheme: dark) { .switch input:checked + .track { background: var(--ok); } .track::after { background: #f4eaee; } .switch input:checked + .track::after { background: #171316; } }
+      @media (prefers-reduced-motion: reduce) { .track, .track::after { transition: none; } }
+      .hint { font-size: 12px; color: var(--sub); }
+      .foot { font-size: 12px; color: var(--faint); }
     </style>
   </head>
   <body>
-    <h1>planu.mn APAS import</h1>
-    <p id="status">Checking access…</p>
-    <button id="grant" type="button" hidden>Allow access to APAS and planu.mn</button>
-    <label class="row"><input id="inject" type="checkbox" /> Show my planu.mn plan on APAS audit pages</label>
-    <p id="plan" class="hint"></p>
-    <button id="forget" type="button" class="link" hidden>Forget the plan I sent</button>
-    <p>Start an import from planu.mn. You sign in to UMN yourself; this extension never sees your password.</p>
+    <header>
+      <svg class="mark" viewBox="0 0 22 22" aria-hidden="true"><rect width="22" height="22" rx="6" fill="#811331"/><path d="M8 16.5V6.5h3.6a3 3 0 0 1 0 6H8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1>planu.mn <small>APAS import</small></h1>
+    </header>
+    <main>
+      <p id="statusbox" class="status wait" role="status"><span class="dot" aria-hidden="true"></span><span id="status">Checking access…</span></p>
+      <button id="grant" type="button" class="primary" hidden>Allow access to APAS and planu.mn</button>
+      <div class="card">
+        <label class="switch">
+          <span>Show my planu.mn plan on APAS audit pages</span>
+          <input id="inject" type="checkbox" />
+          <span class="track" aria-hidden="true"></span>
+        </label>
+        <p id="plan" class="hint"></p>
+        <button id="forget" type="button" hidden>Forget the plan I sent</button>
+      </div>
+      <p class="foot">Start an import from planu.mn. You sign in to UMN yourself; this extension never sees your password.</p>
+    </main>
     <script src="inject-core.js"></script>
     <script src="popup.js"></script>
   </body>

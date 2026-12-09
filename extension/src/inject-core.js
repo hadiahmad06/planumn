@@ -97,9 +97,9 @@ var PLANUMN_INJECT = (() => {
 
   const WHY = "Added by the planu.mn extension from the plan you sent. It is not part of your APAS audit and APAS does not use it.";
   const BADGE_STYLE =
-    "display:inline-block;margin:0 4px;padding:0 6px;border:1px solid #7a0019;border-radius:10px;color:#7a0019;background:#fff;font:italic 12px/1.5 system-ui,sans-serif;white-space:nowrap";
+    "display:inline-block;margin:0 4px;padding:0 6px;border:1px solid #811331;border-radius:10px;color:#811331;background:#fff;font:italic 12px/1.5 system-ui,sans-serif;white-space:nowrap";
   const NOTE_STYLE =
-    "display:block;margin:6px 0 0;padding:4px 8px;border-left:3px solid #7a0019;background:#faf3f4;color:#1a1a1a;font:13px/1.4 system-ui,sans-serif";
+    "display:block;margin:6px 0 0;padding:4px 8px;border-left:3px solid #811331;background:#faf3f4;color:#1a1a1a;font:13px/1.4 system-ui,sans-serif";
 
   /** Remove everything this script added. Returns how many elements went. */
   function undecorate(doc) {
