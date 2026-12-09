@@ -62,7 +62,8 @@ function fillRule(r: RuleResult, reason: string, p: Picker): boolean {
   if (rule.kind !== "courses")
     return rule.kind === "allOf"
       ? (r.children ?? []).map((c) => fillRule(c, reason, p)).every(Boolean)
-      : (r.children ?? []).some((c) => c.rule.kind !== "text" && fillRule(c, reason, p));
+      : // An optional (0-unit) branch never satisfies the group (see evalRule), so it can't "win" here.
+        (r.children ?? []).some((c) => c.units > 0 && c.rule.kind !== "text" && fillRule(c, reason, p));
 
   // Whole-group tally (what `satisfied` uses): a half-filled AND group must not count as done.
   let count = r.countedCourses ?? 0;
@@ -93,8 +94,10 @@ export function pickCourses(results: ProgramResult[], planned: ReadonlySet<Cours
   for (const program of results)
     for (const req of program.requirements) {
       if (req.satisfied || req.units === 0) continue;
-      const ok = req.rules.map((r) => fillRule(r, req.requirement.name, p)).every(Boolean);
-      if (!ok) skipped.push(results.length > 1 ? `${program.program.name}: ${req.requirement.name}` : req.requirement.name);
+      // The program name is added when several are audited, for reasons and `skipped` alike (#185).
+      const label = results.length > 1 ? `${program.program.name}: ${req.requirement.name}` : req.requirement.name;
+      const ok = req.rules.map((r) => fillRule(r, label, p)).every(Boolean);
+      if (!ok) skipped.push(label);
     }
   return { picks: [...p.picks].map(([courseId, reasons]) => ({ courseId, reasons })), skipped };
 }
@@ -231,16 +234,14 @@ export function placeCourses({ plan, picks, course, hiddenSeasons = [], maxCredi
     let placed = false;
     const upper = holdUpperDivision && courseLevel(c.code.split(" ")[1] ?? "") >= 3000;
     let held = false;
+    // The first real semester's academic year; a prior-credit bucket sits before the plan (#183).
+    const firstYear = semesters.find((s) => s.kind !== "prior");
     // L12: a limited history prefers the seasons seen, then falls back to the rest (in term order).
     // Every term tried is before the earliest dependent that needs it (B1).
     const allowed = bound ? terms.filter((t) => compareTerms(t, bound.term) < 0) : terms;
     const seen = offering.limited ? offering.seasons : null;
     const tryTerms = seen ? [...allowed.filter((t) => seen.includes(seasonOf(t))), ...allowed.filter((t) => !seen.includes(seasonOf(t)))] : allowed;
     for (const t of tryTerms) {
-      if (upper && semesters.length && academicYear(t) === academicYear(semesters[0].index)) {
-        held = true;
-        continue;
-      }
       if (offering.known && !offering.seasons.includes(seasonOf(t))) {
         blocked = "Not historically offered in the remaining terms";
         continue;
@@ -255,6 +256,11 @@ export function placeCourses({ plan, picks, course, hiddenSeasons = [], maxCredi
         continue;
       }
       if ((load.get(t) ?? 0) + c.credits > maxCredits) continue;
+      // Last, so "held" means the rule alone moved it: every other check passed for this term (#182).
+      if (upper && firstYear && academicYear(t) === academicYear(firstYear.index)) {
+        held = true;
+        continue;
+      }
       load.set(t, (load.get(t) ?? 0) + c.credits);
       for (const code of equivalentCodes(c.code)) codeTerm.set(code, t);
       const strict = node ? checkPrereqs(node, (code) => (codeTerm.get(code) !== undefined ? compareTerms(codeTerm.get(code)!, t) < 0 : false)) : null;
