@@ -42,7 +42,7 @@ export function AdmissionChecklist({ plan, result }: { plan: Plan; result: Progr
 
   return (
     <div role="group" className="flex flex-col gap-2 rounded-row border border-border p-2.5" aria-label={`Admission to ${result.program.name}`}>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
         <h4 className="min-w-0 flex-1 text-micro font-semibold tracking-wide text-text-secondary uppercase">Admission to the major</h4>
         {items.length > 0 && (
           <span className="shrink-0 text-micro text-text-secondary">
@@ -70,7 +70,7 @@ export function AdmissionChecklist({ plan, result }: { plan: Plan; result: Progr
             grades, your GPA or application deadlines. Your college decides admission.
           </p>
           {notes && (
-            <button type="button" onClick={() => setShowText(!showText)} aria-expanded={showText} className="self-start text-micro text-accent underline">
+            <button type="button" onClick={() => setShowText(!showText)} aria-expanded={showText} className="self-start text-micro text-accent underline max-lg:min-h-6">
               {showText ? "Hide" : "Show"} what the catalog says
             </button>
           )}

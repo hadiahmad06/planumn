@@ -8,7 +8,7 @@ import type { ApasPair } from "@/domain/apasCompare";
 import { catalogTextReadings } from "@/domain/catalogTextReadings";
 import { optionAsRow, optionCourseIds, type CourseChoice, type CourseOption, type RequirementResult, type RuleResult } from "@/domain/requirements";
 import { cn } from "@/components/ui/cn";
-import { InfoTip } from "@/components/ui/InfoTip";
+import { InfoTip, TIP_HIT } from "@/components/ui/InfoTip";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { externalId, type DragData } from "@/features/plan-editor/dnd";
 import { usePreviewStore } from "@/features/preview/store";
@@ -56,7 +56,8 @@ export function OptionChip({ option, primary, planned }: { option: CourseOption;
     );
   }
   const className = cn(
-    "min-w-0 cursor-grab truncate rounded-row text-left hover:text-accent",
+    // Below lg every chip is a 24px-tall target (WCAG 2.5.8); the primary row gives up the li's padding for it.
+    "min-w-0 cursor-grab truncate rounded-row text-left hover:text-accent max-lg:min-h-6",
     primary ? "font-medium" : "text-micro text-text-secondary underline decoration-dotted underline-offset-2",
     planned && "text-success",
     isDragging && "opacity-40",
@@ -129,7 +130,7 @@ function ChoiceRow({ choice, match, joined }: { choice: CourseChoice; match: num
   if (!primary) return null;
   const alternatives = choice.options.filter((o) => o !== planned && o !== primary && (o.code || o.courseId != null));
   return (
-    <li className="py-0.5">
+    <li className="py-0.5 max-lg:py-0">
       {/* Its own line, so the checkbox column stays aligned with the other rows. */}
       {joined && <span className="block pl-0.5 text-micro leading-none text-text-tertiary">and</span>}
       <div className="flex items-start gap-2">
@@ -151,7 +152,7 @@ function Notes({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="text-micro text-text-tertiary">
-      <button type="button" onClick={() => setOpen(!open)} className="underline decoration-dotted underline-offset-2 hover:text-text-secondary">
+      <button type="button" onClick={() => setOpen(!open)} className="underline decoration-dotted underline-offset-2 hover:text-text-secondary max-lg:min-h-6">
         {open ? "Hide notes" : "Notes"}
       </button>
       {open && <p className="mt-1 whitespace-pre-line">{text}</p>}
@@ -167,7 +168,7 @@ function RuleDescription({ text }: { text: string }) {
     <div className="text-micro text-text-secondary">
       <p className={cn("whitespace-pre-line", long && !open && "line-clamp-3")}>{text}</p>
       {long && (
-        <button type="button" onClick={() => setOpen(!open)} className="text-accent hover:underline">
+        <button type="button" onClick={() => setOpen(!open)} className="text-accent hover:underline max-lg:min-h-6">
           {open ? "Less" : "More"}
         </button>
       )}
@@ -206,7 +207,7 @@ function CreditConstraints({ items, mode }: { items: ConstraintProgress[]; mode:
               {p.constraint.kind === "max" && p.met === false && <span className="block text-right font-medium text-warning">over the {p.constraint.credits} cr limit</span>}
             </span>
             {capNote(p, mode.counted) && (
-              <InfoTip content={capNote(p, mode.counted)!} label="How these credits were counted" className="shrink-0 text-text-tertiary">
+              <InfoTip content={capNote(p, mode.counted)!} label="How these credits were counted" className={cn("shrink-0 text-text-tertiary", TIP_HIT)}>
                 ⓘ
               </InfoTip>
             )}
@@ -268,7 +269,7 @@ function CoursePatternBox({ pattern, matches, mode }: { pattern: CoursePattern; 
               type="button"
               onClick={() => openSearchWith({ ...(s.dept ? { dept: s.dept } : {}), ...(s.level ? { level: s.level } : {}) })}
               title={`Open course search filtered to ${s.dept ?? "any department"}${s.level ? `, level ${s.level === 5000 ? "5xxx and up" : `${s.level / 1000}xxx`}` : ""}`}
-              className="text-accent hover:underline"
+              className="text-accent hover:underline max-lg:min-h-6"
             >
               {s.label}
             </button>
@@ -350,7 +351,7 @@ function RuleView({
           ))}
           {rule.choices.length > MAX_CHOICES && (
             <li>
-              <button type="button" onClick={() => setShowAll(!showAll)} className="text-micro text-accent hover:underline">
+              <button type="button" onClick={() => setShowAll(!showAll)} className="text-micro text-accent hover:underline max-lg:min-h-6">
                 {showAll ? "Show fewer" : `Show all ${rule.choices.length}`}
               </button>
             </li>

@@ -52,7 +52,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
           {plan.programs.map((id) => (
             <span key={id} className="flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pr-1 pl-2.5 text-micro text-accent">
               {programName(id)}
-              <button type="button" onClick={() => planActions.removeProgram(id)} aria-label={`Remove ${programName(id)}`} className="rounded-full p-0.5 hover:bg-surface">
+              <button type="button" onClick={() => planActions.removeProgram(id)} aria-label={`Remove ${programName(id)}`} className="rounded-full p-0.5 hover:bg-surface max-lg:relative max-lg:before:absolute max-lg:before:-inset-1.5 max-lg:before:content-['']">
                 <CloseIcon size={10} />
               </button>
             </span>
@@ -74,7 +74,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
             aria-label="Filter requirements"
             className="w-full rounded-full border border-border bg-surface px-3 py-1.5 outline-none placeholder:text-text-tertiary focus:border-accent"
           />
-          <label className="flex items-center gap-2 text-micro text-text-secondary">
+          <label className="flex items-center gap-2 text-micro text-text-secondary max-lg:min-h-6">
             <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} className="accent-accent" />
             Hide completed requirements
           </label>
