@@ -10,6 +10,10 @@ export const APAS_PROTOCOL = {
   START: "planumn:apas:start",
   STATUS: "planumn:apas:status",
   REPORT: "planumn:apas:report",
+  RECEIVED: "planumn:apas:received",
+  CANCEL: "planumn:apas:cancel",
+  CHECK: "planumn:apas:check",
+  UNAVAILABLE: "planumn:apas:unavailable",
   SEND_PLAN: "planumn:apas:send-plan",
   PLAN_RESULT: "planumn:apas:plan-result",
   APAS_URL: "https://umn.uachieve.com/",
@@ -17,6 +21,7 @@ export const APAS_PROTOCOL = {
   PLANUMN_PATH_PREFIX: "/plan/",
   MAX_REPORT_BYTES: 5 * 1024 * 1024,
   MAX_PLAN_COURSES: 400,
+  ACK_MS: 3000,
 } as const;
 
 /** The raw APAS page the student chose to send. Held in memory only; never stored or uploaded. */
@@ -27,9 +32,17 @@ export interface ApasReport {
   capturedAt: string;
 }
 
+/**
+ * What the extension can tell the page about an import (#195): "replaced" = another tab started an import,
+ * "lost" = the extension no longer has this import (storage.session was cleared, e.g. a browser restart).
+ */
+export type ImportStatus = "opened" | "cancelled" | "error" | "replaced" | "lost";
+const STATUSES: readonly string[] = ["opened", "cancelled", "error", "replaced", "lost"];
+
 export type ExtensionMessage =
   | { type: typeof APAS_PROTOCOL.READY; version: string }
-  | { type: typeof APAS_PROTOCOL.STATUS; nonce: string; status: "opened" | "cancelled" | "error" }
+  | { type: typeof APAS_PROTOCOL.UNAVAILABLE }
+  | { type: typeof APAS_PROTOCOL.STATUS; nonce: string; status: ImportStatus }
   | { type: typeof APAS_PROTOCOL.REPORT; nonce: string; report: ApasReport };
 
 const isString = (v: unknown): v is string => typeof v === "string";
@@ -48,10 +61,11 @@ export function readExtensionMessage(
   if (!d || typeof d !== "object" || d.source !== APAS_PROTOCOL.EXTENSION_SOURCE) return null;
 
   if (d.type === APAS_PROTOCOL.READY) return { type: APAS_PROTOCOL.READY, version: isString(d.version) ? d.version : "" };
+  if (d.type === APAS_PROTOCOL.UNAVAILABLE) return { type: APAS_PROTOCOL.UNAVAILABLE };
   if (!nonce || d.nonce !== nonce) return null;
 
-  if (d.type === APAS_PROTOCOL.STATUS && (d.status === "opened" || d.status === "cancelled" || d.status === "error"))
-    return { type: APAS_PROTOCOL.STATUS, nonce, status: d.status };
+  if (d.type === APAS_PROTOCOL.STATUS && isString(d.status) && STATUSES.includes(d.status))
+    return { type: APAS_PROTOCOL.STATUS, nonce, status: d.status as ImportStatus };
 
   if (d.type === APAS_PROTOCOL.REPORT) {
     const r = d.report as Record<string, unknown> | null;
@@ -79,6 +93,14 @@ export function newNonce(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function pageMessage(type: typeof APAS_PROTOCOL.HELLO | typeof APAS_PROTOCOL.START, nonce?: string) {
+export function pageMessage(
+  type:
+    | typeof APAS_PROTOCOL.HELLO
+    | typeof APAS_PROTOCOL.START
+    | typeof APAS_PROTOCOL.RECEIVED
+    | typeof APAS_PROTOCOL.CANCEL
+    | typeof APAS_PROTOCOL.CHECK,
+  nonce?: string,
+) {
   return { source: APAS_PROTOCOL.PAGE_SOURCE, type, ...(nonce ? { nonce } : {}) };
 }

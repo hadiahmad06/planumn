@@ -14,6 +14,13 @@ var PLANUMN_APAS = {
   START: "planumn:apas:start",
   STATUS: "planumn:apas:status",
   REPORT: "planumn:apas:report",
+  // Hand-off fixes (Hadi's Claude, #194-#196). RECEIVED: the page acknowledges a report for its nonce (page → bridge).
+  // CANCEL: the student left the waiting state. CHECK: "is my import still pending?" (both page → bridge).
+  // UNAVAILABLE: the bridge's extension context is gone (updated or reloaded); no nonce needed, it carries no data.
+  RECEIVED: "planumn:apas:received",
+  CANCEL: "planumn:apas:cancel",
+  CHECK: "planumn:apas:check",
+  UNAVAILABLE: "planumn:apas:unavailable",
   // L21 (Hadi's Claude): the student sends their plan to the extension, which may show it on APAS pages.
   SEND_PLAN: "planumn:apas:send-plan",
   PLAN_RESULT: "planumn:apas:plan-result",
@@ -24,4 +31,6 @@ var PLANUMN_APAS = {
   PLANUMN_PATH_PREFIX: "/plan/",
   MAX_REPORT_BYTES: 5 * 1024 * 1024,
   MAX_PLAN_COURSES: 400,
+  // How long the bridge waits for the page's RECEIVED before the background reports a failed delivery.
+  ACK_MS: 3000,
 };

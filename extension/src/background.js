@@ -41,9 +41,35 @@ function toPage(tabId, message) {
 
 async function start(nonce, sender) {
   if (typeof nonce !== "string" || nonce.length < 16) return { ok: false, error: "bad-nonce" };
+  const old = await getPending();
   const apasTab = await ext.tabs.create({ url: P.APAS_URL, active: true });
   await setPending({ nonce, planumnTabId: sender.tab.id, apasTabId: apasTab.id, startedAt: Date.now() });
+  // #195: there is one pending slot, so a new import replaces the old one. Tell the old planu.mn tab (if it is a
+  // different import) so it leaves "Waiting for APAS". The old APAS tab stays open; if the student sends from it
+  // anyway, deliver() says the import was closed or changed.
+  if (old && old.nonce !== nonce)
+    await toPage(old.planumnTabId, { type: P.STATUS, nonce: old.nonce, status: "replaced" }).catch(() => {});
   return { ok: true };
+}
+
+/**
+ * #195: the student pressed Cancel on planu.mn. Only the tab that started the import may cancel it. The
+ * pending state goes, and so does the APAS tab the extension opened for it: its bar could only offer a
+ * Send that would fail now, and closing it also stops a running automation. Reports already held on
+ * planu.mn are not touched (they live in that page, not here).
+ */
+async function cancel(nonce, sender) {
+  const pending = await getPending();
+  if (!pending || pending.nonce !== nonce || pending.planumnTabId !== sender.tab.id) return { ok: true, cancelled: false };
+  await clearPending(); // first, so closing the tab below doesn't send a "cancelled" status back
+  await ext.tabs.remove(pending.apasTabId).catch(() => {});
+  return { ok: true, cancelled: true };
+}
+
+/** #195: "is my import still pending?", asked by the page when it regains focus. storage.session may have been lost. */
+async function isPending(nonce, sender) {
+  const pending = await getPending();
+  return { ok: true, pending: Boolean(pending && pending.nonce === nonce && pending.planumnTabId === sender.tab.id) };
 }
 
 /** Is the planu.mn tab that started the import still open on the import route? */
@@ -65,12 +91,19 @@ async function deliver(report, sender) {
   }
   const html = typeof report?.html === "string" ? report.html : "";
   if (!html || html.length > P.MAX_REPORT_BYTES) return { ok: false, error: "bad-report" };
-  await toPage(pending.planumnTabId, {
-    type: P.REPORT,
-    nonce: pending.nonce,
-    report: { html, url: sender.url, title: String(report.title ?? ""), capturedAt: new Date().toISOString() },
-  });
+  // #194: success only when the page acknowledged this nonce (background → bridge → page → bridge → here).
+  // No listener (the page reloaded or navigated, so its in-memory nonce is gone), no ack within ACK_MS, or an
+  // invalid report all mean the report did not arrive. The import is over either way, so the pending state goes.
+  const ack = await Promise.race([
+    toPage(pending.planumnTabId, {
+      type: P.REPORT,
+      nonce: pending.nonce,
+      report: { html, url: sender.url, title: String(report.title ?? ""), capturedAt: new Date().toISOString() },
+    }).catch(() => null),
+    new Promise((resolve) => setTimeout(resolve, P.ACK_MS + 1000, null)),
+  ]);
   await clearPending();
+  if (!ack?.ok) return { ok: false, error: "page-not-listening" };
   await ext.tabs.update(pending.planumnTabId, { active: true }).catch(() => {});
   return { ok: true };
 }
@@ -100,6 +133,8 @@ async function handle(message, sender) {
   if (message?.kind === "setPlan" && isPlanumnImportUrl(sender.url)) return setPlan(message.plan);
   if (message?.kind === "injectState" && isApasUrl(sender.url)) return injectState();
   if (message?.kind === "start" && isPlanumnImportUrl(sender.url)) return start(message.nonce, sender);
+  if (message?.kind === "cancel" && isPlanumnImportUrl(sender.url)) return cancel(message.nonce, sender);
+  if (message?.kind === "isPending" && isPlanumnImportUrl(sender.url)) return isPending(message.nonce, sender);
   if (isApasUrl(sender.url)) {
     if (message?.kind === "isImportTab") {
       const pending = await getPending();

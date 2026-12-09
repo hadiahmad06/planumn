@@ -32,10 +32,10 @@ const shared = {
   host_permissions: [`${APAS}/*`, ...planumnMatches],
   action: { default_popup: "popup.html", default_title: "planu.mn APAS import" },
   content_scripts: [
-    { matches: planumnMatches, js: ["protocol.js", "bridge.js"], run_at: "document_idle" },
-    { matches: [`${APAS}/*`], js: ["protocol.js", "automation.js", "apas.js"], run_at: "document_idle" },
+    { matches: planumnMatches, js: ["protocol.js", "safe-send.js", "bridge.js"], run_at: "document_idle" },
+    { matches: [`${APAS}/*`], js: ["protocol.js", "safe-send.js", "automation.js", "apas.js"], run_at: "document_idle" },
     // L21 (Hadi's Claude): opt-in, read-only labels from the student's plan on audit pages.
-    { matches: [`${APAS}/*`], js: ["inject-core.js", "inject.js"], run_at: "document_idle" },
+    { matches: [`${APAS}/*`], js: ["inject-core.js", "safe-send.js", "inject.js"], run_at: "document_idle" },
   ],
 };
 

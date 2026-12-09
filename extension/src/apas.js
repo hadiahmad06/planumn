@@ -5,13 +5,16 @@
  * In the tab the extension opened, it shows a bar. The student chooses: run a new audit automatically
  * (request it, wait for it, open it and send it), or open a report and click Send themselves.
  */
-/* global PLANUMN_APAS, PLANUMN_AUTO */
+/* global PLANUMN_APAS, PLANUMN_AUTO, PLANUMN_SAFE */
 (async () => {
   const ext = globalThis.browser ?? globalThis.chrome;
   const P = PLANUMN_APAS;
   const A = PLANUMN_AUTO;
+  // #196: every message goes through this. It never throws (runtime.sendMessage throws synchronously once the
+  // extension was updated or reloaded) and answers { ok: false, error: "invalidated" | "failed" } instead.
+  const sendToExtension = (message) => PLANUMN_SAFE.send(ext, message);
 
-  const status = await ext.runtime.sendMessage({ kind: "isImportTab" }).catch(() => null);
+  const status = await sendToExtension({ kind: "isImportTab" });
   if (!status?.importing) return; // an APAS tab the student opened themselves: do nothing
 
   const host = document.createElement("div");
@@ -201,7 +204,31 @@
     live.textContent = detail ? `${title}. ${detail}` : title;
   }
 
-  const setAuto = (auto) => ext.runtime.sendMessage({ kind: "autoState", auto }).catch(() => null);
+  // #196: the extension was updated or reloaded under this tab. Nothing here can reach it any more, so stop
+  // the run and say what to do. Returns true if that was the cause.
+  let dead = false;
+  function invalidated(res, steps = null) {
+    if (res?.error !== "invalidated") return false;
+    dead = true;
+    stopped = true;
+    for (const t of timers) {
+      clearTimeout(t);
+      clearInterval(t);
+    }
+    timers.clear();
+    show("planu.mn's extension was updated or reloaded", [{ label: "Not now", onClick: () => host.remove() }], {
+      tone: "error",
+      detail: "Close this tab and start the import again from planu.mn.",
+      steps,
+    });
+    return true;
+  }
+
+  const setAuto = async (auto) => {
+    const res = await sendToExtension({ kind: "autoState", auto });
+    invalidated(res);
+    return res;
+  };
 
   // Stop must cancel whatever step is running: its timers, navigations and saved state (review fix
   // from Michael's Codex on #72). Every automation timer, navigation and state write goes through these.
@@ -254,12 +281,11 @@
       });
       return;
     }
-    const res = await ext.runtime
-      .sendMessage({ kind: "report", report: { html, title: document.title } })
-      .catch(() => ({ ok: false, error: "failed" }));
+    const res = await sendToExtension({ kind: "report", report: { html, title: document.title } });
+    if (invalidated(res, stepsAt(4, { bad: true }))) return;
     if (res?.ok) forgetMin();
     if (res?.ok) show("Sent to planu.mn", [], { tone: "ok", detail: "You can close this tab.", steps: autoMode ? { at: 0, all: true } : null });
-    else if (res?.error === "stale-tab" || res?.error === "no-import")
+    else if (res?.error === "stale-tab" || res?.error === "no-import" || res?.error === "page-not-listening")
       show("The planu.mn import page was closed or changed", [], {
         tone: "error",
         detail: "Reopen the import on planu.mn, then start again.",
@@ -291,6 +317,7 @@
     }
     timers.clear();
     await setAuto(null);
+    if (dead) return;
     show(text ?? "Stopped", [
       { label: "Send this page", kind: "primary", onClick: send },
       { label: "Not now", onClick: () => host.remove() },
