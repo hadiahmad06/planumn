@@ -129,16 +129,19 @@ function ChoiceRow({ choice, match, joined }: { choice: CourseChoice; match: num
   if (!primary) return null;
   const alternatives = choice.options.filter((o) => o !== planned && o !== primary && (o.code || o.courseId != null));
   return (
-    <li className="flex items-start gap-2 py-0.5">
-      {joined && <span className="-mr-1 text-micro text-text-tertiary">and</span>}
-      <Check on={match != null} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <OptionChip option={primary} primary planned={match != null} />
-        {alternatives.length > 0 && (
-          <span className="flex flex-wrap items-baseline gap-x-1.5 text-micro text-text-tertiary">
-            or {alternatives.map((o) => <OptionChip key={o.groupId} option={o} />)}
-          </span>
-        )}
+    <li className="py-0.5">
+      {/* Its own line, so the checkbox column stays aligned with the other rows. */}
+      {joined && <span className="block pl-0.5 text-micro leading-none text-text-tertiary">and</span>}
+      <div className="flex items-start gap-2">
+        <Check on={match != null} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <OptionChip option={primary} primary planned={match != null} />
+          {alternatives.length > 0 && (
+            <span className="flex flex-wrap items-baseline gap-x-1.5 text-micro text-text-tertiary">
+              or {alternatives.map((o) => <OptionChip key={o.groupId} option={o} />)}
+            </span>
+          )}
+        </div>
       </div>
     </li>
   );
@@ -200,7 +203,7 @@ function CreditConstraints({ items, mode }: { items: ConstraintProgress[]; mode:
             </span>
             <span className="ml-auto shrink-0 text-text-tertiary">
               {p.planned == null ? "can't check" : `${p.planned} cr planned`}
-              {p.constraint.kind === "max" && p.met === false && <span className="font-medium text-warning"> · over the {p.constraint.credits} cr limit</span>}
+              {p.constraint.kind === "max" && p.met === false && <span className="block text-right font-medium text-warning">over the {p.constraint.credits} cr limit</span>}
             </span>
             {capNote(p, mode.counted) && (
               <InfoTip content={capNote(p, mode.counted)!} label="How these credits were counted" className="shrink-0 text-text-tertiary">

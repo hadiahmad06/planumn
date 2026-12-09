@@ -62,6 +62,19 @@ describe("autofill (B24)", () => {
     expect(skipped).toEqual([]);
   });
 
+  it("does not count a half-filled AND group toward the course minimum", () => {
+    const rule: CoursesRule = {
+      ...courses("both", [[1], [2]], 1),
+      choices: [{ options: [opt(1)], group: "g" }, { options: [opt(2)], group: "g" }],
+    };
+    const p = program([["both", rule]]);
+    const result = evaluateProgram(p, [{ courseId: 1, credits: 4 }]);
+    expect(result.requirements[0].rules[0].satisfied).toBe(false);
+    const { picks, skipped } = pickCourses([result], new Set([1]));
+    expect(skipped).toEqual([]);
+    expect(picks.map((x) => x.courseId)).toEqual([2]);
+  });
+
   it("places in prerequisite order, in offered seasons, under the credit cap", () => {
     const plan = createEmptyPlan(NOW);
     const picks = [3, 2, 1, 4].map((courseId) => ({ courseId, reasons: ["core"] }));
