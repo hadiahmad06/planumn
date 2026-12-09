@@ -11,6 +11,12 @@ var PLANUMN_AUTO = {
   WAIT_MS: 4 * 60 * 1000,
   /** Reload the list ourselves this often if the page hasn't. */
   RELOAD_MS: 5000,
+  /** #201 (Hadi's Claude): how long to wait for the element a step expects (a page may render late) before judging the page wrong. */
+  EXPECT_MS: 10000,
+  /** #201: how many times a step may navigate again after the page wasn't what it expected, before falling back to the manual Send. */
+  MAX_TRIES: 2,
+  /** #201: the pause before such a retry, so the tab can never reload faster than this. */
+  NAV_GAP_MS: 4000,
 
   /** Which APAS page this is: "create", "list", "audit" or "other". */
   pageKind(pathname, hasAudit) {

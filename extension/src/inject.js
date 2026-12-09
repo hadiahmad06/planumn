@@ -45,4 +45,22 @@
     if (area === "local" && (I.KEYS.ENABLED in changes || I.KEYS.REVISION in changes)) refresh();
   });
   await refresh();
+  // #201 (Hadi's Claude): an audit that renders after the page loaded gets its labels too. Watches for at most 10 s, draws once when
+  // #audit .requirement appears, then stops watching. Nothing is observed on a page that already has the audit.
+  if (!isAudit()) {
+    let watching = true;
+    const stopWatching = () => {
+      watching = false;
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+    const observer = new MutationObserver(() => {
+      if (watching && isAudit()) {
+        stopWatching();
+        void refresh();
+      }
+    });
+    const timer = setTimeout(stopWatching, 10000);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  }
 })();

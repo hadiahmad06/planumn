@@ -119,6 +119,7 @@
   const timerEl = $(".timer");
   const stepsEl = $(".steps");
   const buttons = $(".actions");
+  const textEl = $(".text");
   const live = $(".sr");
   const minBtn = $(".min-btn");
   // Minimized stays minimized across the page loads of the automatic run: kept in this tab's sessionStorage (APAS origin only).
@@ -148,12 +149,29 @@
   const STEPS = ["Signed in", "Request", "Wait", "Open", "Send"];
   const TONE_ICON = { info: ICON.info, work: ICON.spin, ok: ICON.check, error: ICON.alert, warn: ICON.alert };
   let ticker = null;
+  // #200: keyboard focus. show() replaces the buttons, so a focused button would vanish and focus would drop to the page.
+  // A navigation made while focus was in the bar leaves a flag, so the next page's first state takes focus back.
+  const FOCUS_KEY = "planumn-bar-focus";
+  let refocus = store((s) => {
+    const was = s.getItem(FOCUS_KEY) === "1";
+    s.removeItem(FOCUS_KEY);
+    return was;
+  }) === true;
+  const focusInBar = () => {
+    const a = root.activeElement;
+    return Boolean(a && (a === textEl || buttons.contains(a)));
+  };
+  const markFocus = () => {
+    if (focusInBar()) store((s) => s.setItem(FOCUS_KEY, "1"));
+  };
 
   /**
    * One state of the bar. tone: info | work | ok | error | warn. steps: {at, bad?, all?} shows the stepper.
    * timerFrom: a start time (ms) to show elapsed time from; it is not announced.
    */
   function show(title, actions = [], { tone = "info", detail = "", steps = null, timerFrom = null } = {}) {
+    const hadFocus = focusInBar() || refocus;
+    refocus = false;
     if (ticker) clearInterval(ticker);
     ticker = null;
     card.dataset.tone = tone === "work" ? "info" : tone;
@@ -200,6 +218,12 @@
         return b;
       }),
     );
+    // Only if focus was in the bar: the new primary button, else the first (Stop while automating), else the message itself.
+    if (hadFocus) {
+      const target = buttons.querySelector("button.primary") ?? buttons.querySelector("button") ?? textEl;
+      if (target === textEl) textEl.setAttribute("tabindex", "-1");
+      target.focus();
+    }
     // One announcement per state change; the elapsed timer above is deliberately outside the live region.
     live.textContent = detail ? `${title}. ${detail}` : title;
   }
@@ -262,7 +286,9 @@
     return true;
   }
   const navigate = (url) => {
-    if (!stopped) window.location.assign(url);
+    if (stopped) return;
+    markFocus();
+    window.location.assign(url);
   };
   const go = (path) => navigate(new URL(path, window.location.origin).href);
 
@@ -334,24 +360,70 @@
     });
   }
 
+  /**
+   * #201 (Hadi's Claude): resolves true once test() holds, false after ms or when Stop was pressed. A poll, so a page that
+   * renders late still counts; it is counted in ticks as well as clock time, so a throttled background tab can't shorten it.
+   */
+  function waitFor(test, ms) {
+    return new Promise((resolve) => {
+      if (test()) return resolve(true);
+      const end = Date.now() + ms;
+      let ticks = 0;
+      const cancel = every(() => {
+        ticks++;
+        const ok = !stopped && test();
+        if (ok || stopped || ticks * 250 >= ms || Date.now() >= end) {
+          cancel();
+          resolve(ok);
+        }
+      }, 250);
+    });
+  }
+
+  /**
+   * #201: the page wasn't what this step expects. The first correction is a normal move (the run starts on whatever APAS page
+   * the student landed on, so it goes to the list) and happens at once. Every further one waits A.NAV_GAP_MS, so the tab can never
+   * reload faster than that, and a step gets at most A.MAX_TRIES corrections (the count lives in the saved state, so it survives the
+   * page loads). After that it falls back to the manual Send. what names the missing page for the messages.
+   */
+  async function retryStep(auto, at, what, again) {
+    const tries = (auto.tries ?? 0) + 1;
+    if (tries > A.MAX_TRIES)
+      return stop("APAS didn't show the audit as expected", "error", `${what[0].toUpperCase()}${what.slice(1)} didn't appear. Open the report yourself, then click Send.`);
+    const first = tries === 1;
+    show(first ? `Opening ${what}` : "Trying again", [stopButton], {
+      tone: "work",
+      detail: first ? "" : `APAS didn't show ${what} yet. Trying again in a few seconds.`,
+      steps: stepsAt(at),
+    });
+    if (!(await save({ ...auto, tries }))) return;
+    if (first) again();
+    else later(again, A.NAV_GAP_MS);
+  }
+
   async function automate(auto) {
     autoMode = true;
     const kind = A.pageKind(window.location.pathname, Boolean(document.querySelector("#audit")));
 
     // 1. Note the audits that already exist, so the new one can be told apart without trusting clocks.
     if (auto.phase === "baseline") {
-      if (kind !== "list") return go(A.LIST_PATH);
-      if (!(await save({ phase: "run", baseline: completedAudits().map((r) => r.id) }))) return;
+      if (kind !== "list") return retryStep(auto, 1, "the list of your audits", () => go(A.LIST_PATH));
+      show("Starting", [stopButton], { tone: "work", detail: "Checking your existing audits first.", steps: stepsAt(1) });
+      if (!(await save({ phase: "run", baseline: completedAudits().map((r) => r.id), tries: 0 }))) return;
       return go(A.CREATE_PATH);
     }
 
     // 2. Request New APAS → Run Declared Programs.
     if (auto.phase === "run") {
-      if (kind !== "create") return go(A.CREATE_PATH);
-      const run = document.querySelector("#runAudit");
-      if (!run) return stop("Couldn't find APAS's Run Declared Programs button", "error", "Run it yourself, open the audit, then click Send.");
+      if (kind !== "create") return retryStep(auto, 1, "the request page", () => go(A.CREATE_PATH));
       show("Requesting your audit", [stopButton], { tone: "work", detail: "Running Run Declared Programs for you.", steps: stepsAt(1) });
-      if (!(await save({ ...auto, phase: "wait", startedAt: Date.now() }))) return;
+      if (!(await waitFor(() => document.querySelector("#runAudit"), A.EXPECT_MS))) {
+        if (stopped) return;
+        return stop("Couldn't find APAS's Run Declared Programs button", "error", "Run it yourself, open the audit, then click Send.");
+      }
+      const run = document.querySelector("#runAudit");
+      if (!(await save({ ...auto, phase: "wait", startedAt: Date.now(), tries: 0 }))) return;
+      markFocus(); // APAS navigates on its own after this click
       run.click();
       // If APAS doesn't move on by itself, go to the list where finished audits appear.
       later(() => go(`${A.LIST_PATH}?autoPoll=true`), 10000);
@@ -360,7 +432,7 @@
 
     // 3. Wait on the list until an audit we haven't seen appears, then open it.
     if (auto.phase === "wait") {
-      if (kind !== "list") return go(`${A.LIST_PATH}?autoPoll=true`);
+      if (kind !== "list") return retryStep(auto, 2, "the list of your audits", () => go(`${A.LIST_PATH}?autoPoll=true`));
       let busy = false;
       const check = async () => {
         if (stopped || busy) return stopped;
@@ -375,7 +447,7 @@
         const pick = A.pickNewAudit(completedAudits(), auto.baseline);
         if (pick) {
           show("Your audit is ready", [stopButton], { tone: "work", detail: "Opening it now.", steps: stepsAt(3) });
-          if (await save({ ...auto, phase: "open", target: pick.href })) navigate(pick.href);
+          if (await save({ ...auto, phase: "open", target: pick.href, tries: 0 })) navigate(pick.href);
           return true;
         }
         if (Date.now() - (auto.startedAt ?? Date.now()) > A.WAIT_MS) {
@@ -395,13 +467,21 @@
         if (await check()) cancel();
       }, 2000);
       // The list refreshes itself; reload anyway in case it stopped polling.
-      later(() => window.location.reload(), A.RELOAD_MS * 3);
+      later(() => {
+        markFocus();
+        window.location.reload();
+      }, A.RELOAD_MS * 3);
       return;
     }
 
-    // 4. On the new audit: send it.
+    // 4. On the new audit: send it. The audit may render after the page loads, so give it a moment before judging the page.
     if (auto.phase === "open") {
-      if (kind !== "audit") return auto.target ? navigate(auto.target) : stop();
+      if (!auto.target) return stop();
+      show("Opening your audit", [stopButton], { tone: "work", detail: "Waiting for APAS to show it.", steps: stepsAt(3) });
+      if (!(await waitFor(() => document.querySelector("#audit"), A.EXPECT_MS))) {
+        if (stopped) return;
+        return retryStep(auto, 3, "the audit", () => navigate(auto.target));
+      }
       if (!(await save(null))) return;
       return send();
     }
