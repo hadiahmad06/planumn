@@ -30,6 +30,7 @@ function loadBackground() {
   const tabs = new Map<number, string>([[1, `${SITE}/plan/apas`]]);
   let nextTab = 100;
   const bridge = { reply: (_m: Msg): unknown => ({ ok: true }) };
+  const gate = { create: null as Promise<void> | null, get: null as (() => Promise<unknown>) | null }; // hold tabs.create / run code during tabs.get
   let onMessage!: Listener;
   const ctx = {
     URL,
@@ -49,10 +50,12 @@ function loadBackground() {
       tabs: {
         create: async () => {
           const id = nextTab++;
+          if (gate.create) await gate.create;
           tabs.set(id, `${APAS}/`);
           return { id };
         },
         get: async (id: number) => {
+          await gate.get?.();
           if (!tabs.has(id)) throw new Error("No tab");
           return { id, url: tabs.get(id) };
         },
@@ -75,7 +78,7 @@ function loadBackground() {
     new Promise<Record<string, unknown>>((resolve) => onMessage(message, sender, resolve as (r: unknown) => void));
   const fromSite = (tab = 1): Sender => ({ tab: { id: tab }, url: `${SITE}/plan/apas` });
   const fromApas = (tab: number): Sender => ({ tab: { id: tab }, url: `${APAS}/selfservice/audit/read.html` });
-  return { call, store, sent, removed, timers, tabs, bridge, fromSite, fromApas };
+  return { call, store, sent, removed, timers, tabs, bridge, gate, fromSite, fromApas };
 }
 const report = { html: "<html>APAS</html>", title: "t" };
 
@@ -218,6 +221,65 @@ function loadBridge(opts: { manifestThrows?: boolean } = {}) {
   return { posted, timers, asked, api, fromPage, fromBackground };
 }
 const types = (msgs: Msg[]) => msgs.map((m) => m.type);
+
+describe("background: the pending import survives races (#198)", () => {
+  it("an import replaced while a delivery awaits the ack keeps its pending state", async () => {
+    const b = loadBackground();
+    b.tabs.set(2, `${SITE}/plan/apas`);
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite(1));
+    b.bridge.reply = (m) => (m.type === P.REPORT ? new Promise(() => {}) : { ok: true }); // A's page is slow to acknowledge
+    const delivery = b.call({ kind: "report", report }, b.fromApas(100));
+    await flush();
+    await b.call({ kind: "start", nonce: NONCE2 }, b.fromSite(2)); // B replaces A mid-delivery
+    b.timers.at(-1)!(); // A's ack wait times out
+    expect(await delivery).toEqual({ ok: false, error: "page-not-listening" });
+    expect(b.store.pendingImport).toMatchObject({ nonce: NONCE2, planumnTabId: 2, apasTabId: 101 });
+    expect(await b.call({ kind: "isPending", nonce: NONCE2 }, b.fromSite(2))).toEqual({ ok: true, pending: true });
+  });
+
+  it("the stale-tab branch clears only its own import", async () => {
+    const b = loadBackground();
+    b.tabs.set(2, `${SITE}/plan/apas`);
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite(1));
+    b.tabs.set(1, `${SITE}/somewhere-else`);
+    // B replaces A while the stale-tab check is looking at A's planu.mn tab.
+    b.gate.get = async () => {
+      b.gate.get = null;
+      await b.call({ kind: "start", nonce: NONCE2 }, b.fromSite(2));
+    };
+    expect(await b.call({ kind: "report", report }, b.fromApas(100))).toEqual({ ok: false, error: "stale-tab" });
+    await flush();
+    expect(b.store.pendingImport).toMatchObject({ nonce: NONCE2 });
+  });
+
+  it("a Cancel that arrives while start awaits tabs.create closes the opened tab and leaves no pending import", async () => {
+    const b = loadBackground();
+    let open!: () => void;
+    b.gate.create = new Promise<void>((r) => (open = r));
+    const starting = b.call({ kind: "start", nonce: NONCE }, b.fromSite(1));
+    await flush();
+    expect(await b.call({ kind: "cancel", nonce: NONCE }, b.fromSite(1))).toEqual({ ok: true, cancelled: true });
+    open();
+    expect(await starting).toEqual({ ok: true });
+    expect(b.removed).toEqual([100]);
+    expect(b.store.pendingImport).toBeUndefined();
+    expect(await b.call({ kind: "report", report }, b.fromApas(100))).toEqual({ ok: false, error: "no-import" });
+  });
+
+  it("only the starting tab can cancel an import that is still opening", async () => {
+    const b = loadBackground();
+    b.tabs.set(2, `${SITE}/plan/apas`);
+    let open!: () => void;
+    b.gate.create = new Promise<void>((r) => (open = r));
+    const starting = b.call({ kind: "start", nonce: NONCE }, b.fromSite(1));
+    await flush();
+    expect(await b.call({ kind: "cancel", nonce: NONCE }, b.fromSite(2))).toEqual({ ok: true, cancelled: false });
+    open();
+    await starting;
+    expect(b.store.pendingImport).toMatchObject({ nonce: NONCE });
+    expect(b.removed).toEqual([]);
+  });
+});
 
 describe("bridge: acknowledgement relay (#194)", () => {
   it("posts the report to the page and answers the background only when the page acknowledges that nonce", async () => {
