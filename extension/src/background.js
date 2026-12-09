@@ -34,6 +34,14 @@ function isApasUrl(url) {
 const getPending = async () => (await ext.storage.session.get(PENDING_KEY))[PENDING_KEY] ?? null;
 const setPending = (pending) => ext.storage.session.set({ [PENDING_KEY]: pending });
 const clearPending = () => ext.storage.session.remove(PENDING_KEY);
+// Clear only the import we were working on: another planu.mn tab may have replaced it while we awaited something.
+async function clearPendingIf(nonce) {
+  if ((await getPending())?.nonce === nonce) await clearPending();
+}
+
+// Imports whose APAS tab is still being opened (nonce -> entry). A Cancel in that window marks the entry, and
+// start() then closes the tab it just opened instead of saving pending state the page no longer holds.
+const starting = new Map();
 
 function toPage(tabId, message) {
   return ext.tabs.sendMessage(tabId, { ...message, source: P.EXTENSION_SOURCE });
@@ -42,7 +50,15 @@ function toPage(tabId, message) {
 async function start(nonce, sender) {
   if (typeof nonce !== "string" || nonce.length < 16) return { ok: false, error: "bad-nonce" };
   const old = await getPending();
-  const apasTab = await ext.tabs.create({ url: P.APAS_URL, active: true });
+  const entry = { planumnTabId: sender.tab.id, cancelled: false };
+  starting.set(nonce, entry);
+  const apasTab = await ext.tabs.create({ url: P.APAS_URL, active: true }).finally(() => {
+    if (starting.get(nonce) === entry) starting.delete(nonce);
+  });
+  if (entry.cancelled) {
+    await ext.tabs.remove(apasTab.id).catch(() => {}); // cancelled while the tab was opening: leave nothing behind
+    return { ok: true };
+  }
   await setPending({ nonce, planumnTabId: sender.tab.id, apasTabId: apasTab.id, startedAt: Date.now() });
   // #195: there is one pending slot, so a new import replaces the old one. Tell the old planu.mn tab (if it is a
   // different import) so it leaves "Waiting for APAS". The old APAS tab stays open; if the student sends from it
@@ -60,6 +76,11 @@ async function start(nonce, sender) {
  */
 async function cancel(nonce, sender) {
   const pending = await getPending();
+  const opening = starting.get(nonce);
+  if (opening && opening.planumnTabId === sender.tab.id) {
+    opening.cancelled = true; // start() is still awaiting tabs.create; it will close the new tab
+    return { ok: true, cancelled: true };
+  }
   if (!pending || pending.nonce !== nonce || pending.planumnTabId !== sender.tab.id) return { ok: true, cancelled: false };
   await clearPending(); // first, so closing the tab below doesn't send a "cancelled" status back
   await ext.tabs.remove(pending.apasTabId).catch(() => {});
@@ -86,14 +107,15 @@ async function deliver(report, sender) {
   const pending = await getPending();
   if (!pending || sender.tab.id !== pending.apasTabId) return { ok: false, error: "no-import" };
   if (!(await planumnTabStillThere(pending.planumnTabId))) {
-    await clearPending();
+    await clearPendingIf(pending.nonce);
     return { ok: false, error: "stale-tab" };
   }
   const html = typeof report?.html === "string" ? report.html : "";
   if (!html || html.length > P.MAX_REPORT_BYTES) return { ok: false, error: "bad-report" };
   // #194: success only when the page acknowledged this nonce (background → bridge → page → bridge → here).
   // No listener (the page reloaded or navigated, so its in-memory nonce is gone), no ack within ACK_MS, or an
-  // invalid report all mean the report did not arrive. The import is over either way, so the pending state goes.
+  // invalid report all mean the report did not arrive. The import is over either way, so its pending state goes,
+  // unless a newer import replaced it during the wait.
   const ack = await Promise.race([
     toPage(pending.planumnTabId, {
       type: P.REPORT,
@@ -102,7 +124,7 @@ async function deliver(report, sender) {
     }).catch(() => null),
     new Promise((resolve) => setTimeout(resolve, P.ACK_MS + 1000, null)),
   ]);
-  await clearPending();
+  await clearPendingIf(pending.nonce);
   if (!ack?.ok) return { ok: false, error: "page-not-listening" };
   await ext.tabs.update(pending.planumnTabId, { active: true }).catch(() => {});
   return { ok: true };
