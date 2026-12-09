@@ -23,6 +23,8 @@ const planumnOrigins = ["https://planu.mn", ...(dev ? [`http://localhost:${port}
 // origin (planumnOrigins) before it accepts a start request.
 const planumnMatches = ["https://planu.mn/plan/*", ...(dev ? ["http://localhost/plan/*"] : [])];
 
+const ICONS = Object.fromEntries([16, 32, 48, 128].map((n) => [n, `icons/${n}.png`]));
+
 const shared = {
   manifest_version: 3,
   name: dev ? "planu.mn APAS import (dev)" : "planu.mn APAS import",
@@ -30,10 +32,12 @@ const shared = {
   description: "Bring your UMN APAS report into planu.mn. You sign in to UMN yourself; the report goes only to your planu.mn tab.",
   permissions: ["storage"],
   host_permissions: [`${APAS}/*`, ...planumnMatches],
-  action: { default_popup: "popup.html", default_title: "planu.mn APAS import" },
+  // Generated from public/brand/logo.png by icons/make-icons.py; copied to dist/<browser>/icons below.
+  icons: ICONS,
+  action: { default_popup: "popup.html", default_title: "planu.mn APAS import", default_icon: ICONS },
   content_scripts: [
     { matches: planumnMatches, js: ["protocol.js", "safe-send.js", "bridge.js"], run_at: "document_idle" },
-    { matches: [`${APAS}/*`], js: ["protocol.js", "safe-send.js", "automation.js", "apas.js"], run_at: "document_idle" },
+    { matches: [`${APAS}/*`], js: ["protocol.js", "safe-send.js", "logo-data.js", "automation.js", "apas.js"], run_at: "document_idle" },
     // L21 (Hadi's Claude): opt-in, read-only labels from the student's plan on audit pages.
     { matches: [`${APAS}/*`], js: ["inject-core.js", "safe-send.js", "inject.js"], run_at: "document_idle" },
   ],
@@ -62,6 +66,7 @@ for (const [browser, manifest] of Object.entries(manifests)) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   cpSync(path.join(here, "src"), out, { recursive: true });
+  cpSync(path.join(here, "icons"), path.join(out, "icons"), { recursive: true, filter: (f) => !f.endsWith(".py") });
   const bg = path.join(out, "background.js");
   writeFileSync(bg, readFileSync(bg, "utf8").replace("__PLANUMN_ORIGINS__", JSON.stringify(planumnOrigins)));
   writeFileSync(path.join(out, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
