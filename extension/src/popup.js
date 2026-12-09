@@ -6,15 +6,26 @@
   const status = document.getElementById("status");
   const grant = document.getElementById("grant");
 
+  // #200: the grant button disappears once access is granted. If it held focus (or was just clicked), move focus to the status
+  // box so keyboard users don't land on the page's start.
+  let grantUsed = false;
   const render = async () => {
     const has = await ext.permissions.contains({ origins });
+    const hadFocus = grantUsed || document.activeElement === grant;
     status.textContent = has ? "Access granted. Go to planu.mn and choose Import from APAS." : "Access needed for APAS and planu.mn.";
     document.getElementById("statusbox").className = has ? "status" : "status need";
     grant.hidden = has;
+    if (has && hadFocus) {
+      grantUsed = false;
+      const box = document.getElementById("statusbox");
+      box.setAttribute("tabindex", "-1");
+      box.focus();
+    }
   };
 
   // permissions.request must run directly from a user action, so it's called in the click handler.
   grant.addEventListener("click", () => {
+    grantUsed = true;
     ext.permissions.request({ origins }).then(render, render);
   });
   await render();
