@@ -17,27 +17,176 @@
   const host = document.createElement("div");
   host.id = "planumn-apas-bar";
   const root = host.attachShadow({ mode: "closed" });
+  // Palette mirrors src/app/globals.css (the extension can't load the site's CSS). Visual polish by Hadi's Claude.
+  const ICON = {
+    check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    alert: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v6M8 12v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    info: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 7.5V12M8 4.5v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    spin: '<svg class="spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle class="still" cx="8" cy="8" r="2" fill="currentColor"/></svg>',
+    chevron: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
   root.innerHTML = `
     <style>
-      .bar { position: fixed; z-index: 2147483647; left: 16px; right: 16px; bottom: 16px; display: flex; gap: 12px;
-             align-items: center; padding: 12px 16px; border-radius: 10px; background: #fff; color: #1a1a1a;
-             font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 6px 24px rgba(0,0,0,.18); border: 1px solid #ddd; flex-wrap: wrap; }
-      .msg { flex: 1; min-width: 240px; }
-      button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid #7a0019; cursor: pointer; }
-      .primary { background: #7a0019; color: #fff; }
-      .secondary { background: #fff; color: #7a0019; }
-      button[disabled] { opacity: .6; cursor: default; }
+      :host { all: initial; }
+      * { box-sizing: border-box; }
+      .card { --bg: #ffffff; --soft: #f3e4df; --text: #1a1414; --sub: #4f4747; --line: #d4c4c0; --step: #8a7e7e; --accent: #811331; --on-accent: #ffffff;
+              --accent-soft: #f4dde3; --ok: #176b3a; --ok-soft: #e3f3e9; --bad: #a82e22; --warn: #8a5a12; --tone: var(--accent);
+              position: fixed; z-index: 2147483647; right: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px));
+              background: var(--bg); color: var(--text); border: 1px solid var(--line); border-top: 3px solid var(--tone);
+              border-radius: 12px; box-shadow: 0 12px 32px rgba(26,20,20,.28), 0 2px 6px rgba(26,20,20,.16);
+              font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: left; }
+      @media (prefers-color-scheme: dark) {
+        .card { --bg: #211b1e; --soft: #171316; --text: #f4eaee; --sub: #c8b8be; --line: #68535c; --step: #8a7a82; --accent: #f2a4b8; --on-accent: #211b1e;
+                --accent-soft: #4b2937; --ok: #80cba3; --ok-soft: #203b2c; --bad: #f1a19b; --warn: #e9b964;
+                box-shadow: 0 12px 32px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.4); }
+      }
+      .card[data-tone="ok"] { --tone: var(--ok); }
+      .card[data-tone="error"] { --tone: var(--bad); }
+      .card[data-tone="warn"] { --tone: var(--warn); }
+      @media (max-width: 480px) { .card { left: 8px; right: 8px; bottom: 8px; width: auto; } }
+      .head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 0 12px; }
+      .mark { width: 22px; height: 22px; flex: none; }
+      .brand { font-weight: 650; letter-spacing: .01em; flex: 1; }
+      .brand span { color: var(--accent); }
+      .body { padding: 6px 14px 12px; }
+      .row { display: flex; gap: 10px; align-items: flex-start; }
+      .ind { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--tone); margin-top: 1px; }
+      .ind svg { width: 20px; height: 20px; }
+      .card[data-tone="info"] .ind.static { background: var(--accent-soft); color: var(--accent); }
+      .card[data-tone="info"] .ind.static svg { width: 14px; height: 14px; }
+      .card[data-tone="ok"] .ind, .card[data-tone="error"] .ind, .card[data-tone="warn"] .ind { background: var(--tone); color: var(--bg); }
+      .card[data-tone="ok"] .ind svg, .card[data-tone="error"] .ind svg, .card[data-tone="warn"] .ind svg { width: 14px; height: 14px; }
+      .text { flex: 1; min-width: 0; }
+      .title { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+      .detail { margin: 2px 0 0; color: var(--sub); overflow-wrap: anywhere; }
+      .detail:empty, .timer:empty { display: none; }
+      .timer { margin: 6px 0 0; font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
+      .steps { list-style: none; margin: 12px 0 0; padding: 0; display: flex; }
+      .steps[hidden] { display: none; }
+      .steps li { flex: 1; min-width: 0; text-align: center; position: relative; font-size: 11px; color: var(--sub); padding-top: 24px; }
+      .steps li::before { content: ""; position: absolute; top: 9px; left: -50%; width: 100%; height: 2px; background: var(--step); }
+      .steps li:first-child::before { display: none; }
+      .steps li.done::before, .steps li.now::before { background: var(--ok); }
+      .steps .dot { position: absolute; top: 0; left: 50%; margin-left: -10px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+                    background: var(--bg); border: 2px solid var(--step); color: var(--sub); }
+      .steps .dot svg { width: 14px; height: 14px; }
+      .steps li.done .dot { background: var(--ok); border-color: var(--ok); color: var(--bg); }
+      .steps li.now .dot { border-color: var(--accent); color: var(--accent); }
+      .steps li.now { color: var(--text); font-weight: 600; }
+      .steps li.bad .dot { background: var(--bad); border-color: var(--bad); color: var(--bg); }
+      .steps li.bad { color: var(--bad); font-weight: 600; }
+      .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+      .actions:empty { display: none; }
+      button { font: inherit; font-weight: 600; min-height: 32px; min-width: 32px; padding: 4px 14px; border-radius: 6px; cursor: pointer;
+               border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+      button:hover { background: var(--soft); }
+      button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+      button.primary:hover { filter: brightness(.9); }
+      @media (prefers-color-scheme: dark) { button.primary:hover { filter: brightness(1.1); } }
+      button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .min-btn { border: none; background: none; padding: 0; width: 32px; height: 32px; display: grid; place-items: center; color: var(--sub); }
+      .min-btn svg { width: 18px; height: 18px; transition: transform .15s; }
+      .card.min .min-btn svg { transform: rotate(180deg); }
+      .card.min .steps, .card.min .detail, .card.min .timer { display: none; }
+      .card.min .body { padding-top: 2px; }
+      .spin { animation: spin 0.9s linear infinite; }
+      .still { display: none; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .still { display: block; } .min-btn svg { transition: none; } }
     </style>
-    <div class="bar" role="region" aria-label="planu.mn import" aria-live="polite">
-      <span class="msg"></span>
-      <span class="buttons"></span>
+    <div class="card" role="region" aria-label="planu.mn import" data-tone="info">
+      <div class="head">
+        <svg class="mark" viewBox="0 0 22 22" aria-hidden="true"><rect width="22" height="22" rx="6" fill="#811331"/><path d="M8 16.5V6.5h3.6a3 3 0 0 1 0 6H8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="brand">planu<span>.mn</span></span>
+        <button type="button" class="min-btn" aria-expanded="true" aria-label="Minimize planu.mn panel">${ICON.chevron}</button>
+      </div>
+      <div class="body">
+        <div class="row"><span class="ind"></span><div class="text"><div class="title"></div><p class="detail"></p><p class="timer"></p></div></div>
+        <ol class="steps" aria-label="Import steps"></ol>
+        <div class="actions"></div>
+      </div>
+      <div class="sr" role="status" aria-live="polite"></div>
     </div>`;
-  const msg = root.querySelector(".msg");
-  const buttons = root.querySelector(".buttons");
+  const $ = (sel) => root.querySelector(sel);
+  const card = $(".card");
+  const indEl = $(".ind");
+  const titleEl = $(".title");
+  const detailEl = $(".detail");
+  const timerEl = $(".timer");
+  const stepsEl = $(".steps");
+  const buttons = $(".actions");
+  const live = $(".sr");
+  const minBtn = $(".min-btn");
+  // Minimized stays minimized across the page loads of the automatic run: kept in this tab's sessionStorage (APAS origin only).
+  const MIN_KEY = "planumn-bar-min";
+  const store = (fn) => {
+    try {
+      return fn(window.sessionStorage);
+    } catch {
+      return null;
+    }
+  };
+  const setMin = (min) => {
+    card.classList.toggle("min", min);
+    minBtn.setAttribute("aria-expanded", String(!min));
+    minBtn.setAttribute("aria-label", min ? "Expand planu.mn panel" : "Minimize planu.mn panel");
+  };
+  const forgetMin = () => store((s) => s.removeItem(MIN_KEY));
+  minBtn.addEventListener("click", () => {
+    const min = !card.classList.contains("min");
+    setMin(min);
+    store((s) => (min ? s.setItem(MIN_KEY, "1") : s.removeItem(MIN_KEY)));
+  });
+  if (store((s) => s.getItem(MIN_KEY)) === "1") setMin(true);
   document.documentElement.appendChild(host);
 
-  function show(text, actions = []) {
-    msg.textContent = text;
+  // The steps of the automatic run, in order. "Signed in" is always done: this script only runs after SSO.
+  const STEPS = ["Signed in", "Request", "Wait", "Open", "Send"];
+  const TONE_ICON = { info: ICON.info, work: ICON.spin, ok: ICON.check, error: ICON.alert, warn: ICON.alert };
+  let ticker = null;
+
+  /**
+   * One state of the bar. tone: info | work | ok | error | warn. steps: {at, bad?, all?} shows the stepper.
+   * timerFrom: a start time (ms) to show elapsed time from; it is not announced.
+   */
+  function show(title, actions = [], { tone = "info", detail = "", steps = null, timerFrom = null } = {}) {
+    if (ticker) clearInterval(ticker);
+    ticker = null;
+    card.dataset.tone = tone === "work" ? "info" : tone;
+    indEl.innerHTML = TONE_ICON[tone];
+    indEl.classList.toggle("static", tone === "info");
+    titleEl.textContent = title;
+    detailEl.textContent = detail;
+    stepsEl.hidden = !steps;
+    stepsEl.replaceChildren();
+    if (steps) {
+      STEPS.forEach((label, i) => {
+        const at = steps.all ? STEPS.length : steps.at;
+        const li = document.createElement("li");
+        li.className = i < at ? "done" : i === at ? (steps.bad ? "bad" : "now") : "";
+        if (i === at) li.setAttribute("aria-current", "step");
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        dot.innerHTML = i < at ? ICON.check : i === at ? (steps.bad ? ICON.alert : ICON.spin) : "";
+        const text = document.createElement("span");
+        text.textContent = label;
+        const state = document.createElement("span");
+        state.className = "sr";
+        state.textContent = i < at ? " (done)" : i === at ? (steps.bad ? " (problem)" : " (in progress)") : " (to do)";
+        li.append(dot, text, state);
+        stepsEl.append(li);
+      });
+    }
+    if (timerFrom) {
+      const tick = () => {
+        const s = Math.max(0, Math.floor((Date.now() - timerFrom) / 1000));
+        const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+        timerEl.textContent = `Elapsed ${mmss(s)} · we stop looking after ${mmss(Math.round(A.WAIT_MS / 1000))}`;
+      };
+      tick();
+      ticker = setInterval(tick, 1000);
+    } else timerEl.textContent = "";
     buttons.replaceChildren(
       ...actions.map(({ label, kind = "secondary", onClick }) => {
         const b = document.createElement("button");
@@ -48,6 +197,8 @@
         return b;
       }),
     );
+    // One announcement per state change; the elapsed timer above is deliberately outside the live region.
+    live.textContent = detail ? `${title}. ${detail}` : title;
   }
 
   const setAuto = (auto) => ext.runtime.sendMessage({ kind: "autoState", auto }).catch(() => null);
@@ -88,41 +239,62 @@
   };
   const go = (path) => navigate(new URL(path, window.location.origin).href);
 
+  // True while the automatic run drives the bar: then every state shows the step indicator.
+  let autoMode = false;
+  const stepsAt = (at, extra = {}) => (autoMode ? { at, ...extra } : null);
+
   async function send() {
-    show("Sending to planu.mn…");
+    show("Sending to planu.mn…", [], { tone: "work", detail: "Your report goes to your planu.mn tab only.", steps: stepsAt(4) });
     const html = document.documentElement.outerHTML;
     if (html.length > P.MAX_REPORT_BYTES) {
-      show("This page is too large to send. Open a single APAS report and try again.", [{ label: "Send again", kind: "primary", onClick: send }]);
+      show("This page is too large to send", [{ label: "Send again", kind: "primary", onClick: send }], {
+        tone: "error",
+        detail: "Open a single APAS report and try again.",
+        steps: stepsAt(4, { bad: true }),
+      });
       return;
     }
     const res = await ext.runtime
       .sendMessage({ kind: "report", report: { html, title: document.title } })
       .catch(() => ({ ok: false, error: "failed" }));
-    if (res?.ok) show("Sent. You can close this tab and go back to planu.mn.");
+    if (res?.ok) forgetMin();
+    if (res?.ok) show("Sent to planu.mn", [], { tone: "ok", detail: "You can close this tab.", steps: autoMode ? { at: 0, all: true } : null });
     else if (res?.error === "stale-tab" || res?.error === "no-import")
-      show("The planu.mn import page was closed or changed. Reopen the import on planu.mn.");
-    else show("Couldn't send the report.", [{ label: "Try again", kind: "primary", onClick: send }]);
+      show("The planu.mn import page was closed or changed", [], {
+        tone: "error",
+        detail: "Reopen the import on planu.mn, then start again.",
+        steps: stepsAt(4, { bad: true }),
+      });
+    else
+      show("Couldn't send the report", [{ label: "Try again", kind: "primary", onClick: send }], {
+        tone: "error",
+        detail: "Nothing was sent. Check that your planu.mn tab is still open, then try again.",
+        steps: stepsAt(4, { bad: true }),
+      });
   }
 
   function manual() {
-    show("planu.mn import: open the APAS report you want, then send this page to planu.mn. Nothing is sent until you click Send.", [
-      { label: "Send this report to planu.mn", kind: "primary", onClick: send },
+    autoMode = false;
+    show("Open the report you want, then send it", [
+      { label: "Send this report", kind: "primary", onClick: send },
       { label: "Not now", onClick: () => host.remove() },
-    ]);
+    ], { detail: "Nothing is sent to planu.mn until you click Send." });
   }
 
-  async function stop(text) {
+  async function stop(text, tone = "info", detail) {
     stopped = true;
+    autoMode = false;
+    forgetMin();
     for (const t of timers) {
       clearTimeout(t);
       clearInterval(t);
     }
     timers.clear();
     await setAuto(null);
-    show(text ?? "Stopped. Open a report and send it yourself, or close this tab.", [
+    show(text ?? "Stopped", [
       { label: "Send this page", kind: "primary", onClick: send },
       { label: "Not now", onClick: () => host.remove() },
-    ]);
+    ], { tone, detail: detail ?? "Open the report you want, then send it yourself, or close this tab." });
   }
   const stopButton = { label: "Stop", onClick: () => void stop() };
 
@@ -136,6 +308,7 @@
   }
 
   async function automate(auto) {
+    autoMode = true;
     const kind = A.pageKind(window.location.pathname, Boolean(document.querySelector("#audit")));
 
     // 1. Note the audits that already exist, so the new one can be told apart without trusting clocks.
@@ -149,8 +322,8 @@
     if (auto.phase === "run") {
       if (kind !== "create") return go(A.CREATE_PATH);
       const run = document.querySelector("#runAudit");
-      if (!run) return stop("Couldn't find APAS's Run Declared Programs button. Run it yourself, open the audit, and click Send.");
-      show("Running your audit (Run Declared Programs)…", [stopButton]);
+      if (!run) return stop("Couldn't find APAS's Run Declared Programs button", "error", "Run it yourself, open the audit, then click Send.");
+      show("Requesting your audit", [stopButton], { tone: "work", detail: "Running Run Declared Programs for you.", steps: stepsAt(1) });
       if (!(await save({ ...auto, phase: "wait", startedAt: Date.now() }))) return;
       run.click();
       // If APAS doesn't move on by itself, go to the list where finished audits appear.
@@ -174,18 +347,23 @@
       const checkOnce = async () => {
         const pick = A.pickNewAudit(completedAudits(), auto.baseline);
         if (pick) {
-          show("Your audit is ready. Opening it…", [stopButton]);
+          show("Your audit is ready", [stopButton], { tone: "work", detail: "Opening it now.", steps: stepsAt(3) });
           if (await save({ ...auto, phase: "open", target: pick.href })) navigate(pick.href);
           return true;
         }
         if (Date.now() - (auto.startedAt ?? Date.now()) > A.WAIT_MS) {
-          await stop("APAS is taking longer than usual. When your audit finishes, open it and click Send.");
+          await stop("APAS is taking longer than usual", "warn", "When your audit finishes, open it and click Send.");
           return true;
         }
         return false;
       };
       if (await check()) return;
-      show("Waiting for APAS to finish your audit. This usually takes under a minute.", [stopButton]);
+      show("Waiting for APAS to finish your audit", [stopButton], {
+        tone: "work",
+        detail: "This can take a few minutes. We check APAS's list every couple of seconds.",
+        steps: stepsAt(2),
+        timerFrom: auto.startedAt ?? Date.now(),
+      });
       const cancel = every(async () => {
         if (await check()) cancel();
       }, 2000);
@@ -207,16 +385,17 @@
     void automate(status.auto);
     return;
   }
-  show("planu.mn import: run a fresh audit and send it automatically, or open a report yourself and send it.", [
+  show("Send your APAS audit to planu.mn", [
     {
       label: "Run my audit automatically",
       kind: "primary",
       onClick: async () => {
-        show("Starting…", [stopButton]);
+        autoMode = true;
+        show("Starting", [stopButton], { tone: "work", detail: "Checking your existing audits first.", steps: stepsAt(1) });
         const auto = { phase: "baseline" };
         if (await save(auto)) void automate(auto);
       },
     },
     { label: "I'll pick a report", onClick: manual },
-  ]);
+  ], { detail: "Run a fresh audit and send it automatically, or open a report yourself and send it." });
 })();

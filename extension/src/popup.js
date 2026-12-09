@@ -8,8 +8,8 @@
 
   const render = async () => {
     const has = await ext.permissions.contains({ origins });
-    status.textContent = has ? "Ready. Go to planu.mn and choose Import from APAS." : "This extension needs access to APAS and planu.mn.";
-    status.className = has ? "ok" : "";
+    status.textContent = has ? "Access granted. Go to planu.mn and choose Import from APAS." : "Access needed for APAS and planu.mn.";
+    document.getElementById("statusbox").className = has ? "status" : "status need";
     grant.hidden = has;
   };
 
