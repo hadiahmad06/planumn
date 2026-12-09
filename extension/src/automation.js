@@ -9,7 +9,7 @@ var PLANUMN_AUTO = {
   LIST_PATH: "/selfservice/audit/list.html",
   /** Give up waiting for the new audit after this long (the list page refreshes itself every few seconds). */
   WAIT_MS: 4 * 60 * 1000,
-  /** Reload the list ourselves this often if the page hasn't. */
+  /** The wait step reloads the list after 3 x this (15 s) if the page hasn't refreshed itself; apas.js quotes that number to the student. */
   RELOAD_MS: 5000,
   /** #201 (Hadi's Claude): how long to wait for the element a step expects (a page may render late) before judging the page wrong. */
   EXPECT_MS: 10000,

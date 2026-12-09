@@ -5,7 +5,7 @@
  * In the tab the extension opened, it shows a bar. The student chooses: run a new audit automatically
  * (request it, wait for it, open it and send it), or open a report and click Send themselves.
  */
-/* global PLANUMN_APAS, PLANUMN_AUTO, PLANUMN_SAFE */
+/* global PLANUMN_APAS, PLANUMN_AUTO, PLANUMN_SAFE, PLANUMN_LOGO */
 (async () => {
   const ext = globalThis.browser ?? globalThis.chrome;
   const P = PLANUMN_APAS;
@@ -22,10 +22,12 @@
   const root = host.attachShadow({ mode: "closed" });
   // Palette mirrors src/app/globals.css (the extension can't load the site's CSS). Visual polish by Hadi's Claude.
   const ICON = {
-    check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    alert: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v6M8 12v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.3l2.8 2.8L12 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    alert: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.3v5M8 12.7v.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     info: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 7.5V12M8 4.5v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     spin: '<svg class="spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle class="still" cx="8" cy="8" r="2" fill="currentColor"/></svg>',
+    // Step indicator: the ring fills the whole 20px circle (viewBox 20, r 9 + 2px stroke), so it sits on the circle's border.
+    stepSpin: '<svg class="spin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="var(--step)" stroke-width="2"/><path d="M10 1a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle class="still" cx="10" cy="10" r="3" fill="currentColor"/></svg>',
     chevron: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
   root.innerHTML = `
@@ -48,8 +50,8 @@
       .card[data-tone="warn"] { --tone: var(--warn); }
       @media (max-width: 480px) { .card { left: 8px; right: 8px; bottom: 8px; width: auto; } }
       .head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 0 12px; }
-      .mark { width: 22px; height: 22px; flex: none; }
-      .brand { font-weight: 650; letter-spacing: .01em; flex: 1; }
+      .mark { width: 24px; height: 24px; flex: none; display: block; border-radius: 50%; }
+      .brand { font-weight: 650; letter-spacing: .01em; flex: 1; line-height: 1; }
       .brand span { color: var(--accent); }
       .body { padding: 6px 14px 12px; }
       .row { display: flex; gap: 10px; align-items: flex-start; }
@@ -67,16 +69,18 @@
       .steps { list-style: none; margin: 12px 0 0; padding: 0; display: flex; }
       .steps[hidden] { display: none; }
       .steps li { flex: 1; min-width: 0; text-align: center; position: relative; font-size: 11px; color: var(--sub); padding-top: 24px; }
-      .steps li::before { content: ""; position: absolute; top: 9px; left: -50%; width: 100%; height: 2px; background: var(--step); }
+      .steps li::before { content: ""; position: absolute; top: 9px; left: calc(-50% + 12px); width: calc(100% - 24px); height: 2px; background: var(--step); }
       .steps li:first-child::before { display: none; }
       .steps li.done::before, .steps li.now::before { background: var(--ok); }
-      .steps .dot { position: absolute; top: 0; left: 50%; margin-left: -10px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+      .steps .dot { position: absolute; z-index: 1; top: 0; left: calc(50% - 10px); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
                     background: var(--bg); border: 2px solid var(--step); color: var(--sub); }
-      .steps .dot svg { width: 14px; height: 14px; }
+      .steps .dot svg { display: block; width: 14px; height: 14px; }
       .steps li.done .dot { background: var(--ok); border-color: var(--ok); color: var(--bg); }
-      .steps li.now .dot { border-color: var(--accent); color: var(--accent); }
+      .steps li.now .dot { border-color: transparent; color: var(--accent); }
+      .steps li.now .dot svg { position: absolute; inset: -2px; width: 20px; height: 20px; }
       .steps li.now { color: var(--text); font-weight: 600; }
       .steps li.bad .dot { background: var(--bad); border-color: var(--bad); color: var(--bg); }
+      .steps li.bad .dot svg { position: static; width: 14px; height: 14px; }
       .steps li.bad { color: var(--bad); font-weight: 600; }
       .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
@@ -100,7 +104,7 @@
     </style>
     <div class="card" role="region" aria-label="planu.mn import" data-tone="info">
       <div class="head">
-        <svg class="mark" viewBox="0 0 22 22" aria-hidden="true"><rect width="22" height="22" rx="6" fill="#811331"/><path d="M8 16.5V6.5h3.6a3 3 0 0 1 0 6H8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <img class="mark" width="24" height="24" alt="" />
         <span class="brand">planu<span>.mn</span></span>
         <button type="button" class="min-btn" aria-expanded="true" aria-label="Minimize planu.mn panel">${ICON.chevron}</button>
       </div>
@@ -112,6 +116,9 @@
       <div class="sr" role="status" aria-live="polite"></div>
     </div>`;
   const $ = (sel) => root.querySelector(sel);
+  // The logo is a data: URI from logo-data.js (made by extension/icons/make-icons.py), so no web_accessible_resources are needed.
+  if (typeof PLANUMN_LOGO === "string") $(".mark").src = PLANUMN_LOGO;
+  else $(".mark").hidden = true;
   const card = $(".card");
   const indEl = $(".ind");
   const titleEl = $(".title");
@@ -189,7 +196,7 @@
         if (i === at) li.setAttribute("aria-current", "step");
         const dot = document.createElement("span");
         dot.className = "dot";
-        dot.innerHTML = i < at ? ICON.check : i === at ? (steps.bad ? ICON.alert : ICON.spin) : "";
+        dot.innerHTML = i < at ? ICON.check : i === at ? (steps.bad ? ICON.alert : ICON.stepSpin) : "";
         const text = document.createElement("span");
         text.textContent = label;
         const state = document.createElement("span");
@@ -459,7 +466,7 @@
       if (await check()) return;
       show("Waiting for APAS to finish your audit", [stopButton], {
         tone: "work",
-        detail: "This can take a few minutes. We check APAS's list every couple of seconds.",
+        detail: `This can take a few minutes. We reload APAS's list every ${(A.RELOAD_MS * 3) / 1000}\u00a0seconds.`,
         steps: stepsAt(2),
         timerFrom: auto.startedAt ?? Date.now(),
       });
