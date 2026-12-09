@@ -133,3 +133,50 @@ test("mobile: a course card's warning icon has a tap target of at least 24x24 (W
   expect(box!.width).toBeGreaterThanOrEqual(24);
   expect(box!.height).toBeGreaterThanOrEqual(24);
 });
+
+test("mobile: every control in the requirements rail passes WCAG 2.5.8 target size (size, or spacing) (#188)", async ({ stubbed: page }) => {
+  await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+  await page.getByRole("button", { name: /^Requirements/ }).click();
+  const rail = page.locator("main section").first();
+  for (const toggle of await rail.locator('button[aria-expanded="false"]').all()) if (await toggle.isVisible()) await toggle.click();
+
+  const failures = await page.evaluate(() => {
+    const root = document.querySelector("main section")!;
+    const controls = [...root.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea")].filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && e.getAttribute("aria-hidden") !== "true" && e.tabIndex >= 0;
+    });
+    // The tappable box: where elementFromPoint says this control (or its label) answers, around its own box. Includes ::before hit areas.
+    const hitBox = (e: HTMLElement) => {
+      const r = e.getBoundingClientRect();
+      const label = e.closest("label");
+      let l = 1e9, t = 1e9, rt = -1e9, b = -1e9;
+      for (let y = Math.floor(r.top) - 14; y <= Math.ceil(r.bottom) + 14; y++)
+        for (let x = Math.floor(r.left) - 14; x <= Math.ceil(r.right) + 14; x++) {
+          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+          const hit = document.elementFromPoint(x + 0.5, y + 0.5);
+          if (hit && (e.contains(hit) || label?.contains(hit))) [l, t, rt, b] = [Math.min(l, x), Math.min(t, y), Math.max(rt, x + 1), Math.max(b, y + 1)];
+        }
+      return { l: l + scrollX, t: t + scrollY, r: rt + scrollX, b: b + scrollY };
+    };
+    const boxes = controls.map((e) => {
+      e.scrollIntoView({ block: "center" });
+      return { name: (e.getAttribute("aria-label") ?? e.textContent ?? "").trim().slice(0, 40), ...hitBox(e) };
+    });
+    const small = (x: (typeof boxes)[number]) => x.r - x.l < 24 || x.b - x.t < 24;
+    const centre = (x: (typeof boxes)[number]) => ({ x: (x.l + x.r) / 2, y: (x.t + x.b) / 2 });
+    return boxes
+      .filter((x) => {
+        if (x.r < x.l || !small(x)) return false; // not probed, or big enough
+        const c = centre(x);
+        // Spacing exception: a 24px circle on it touches no other target (or, for an undersized one, its circle).
+        return boxes.some((o) => {
+          if (o === x || o.r < o.l) return false;
+          if (small(o)) return Math.hypot(centre(o).x - c.x, centre(o).y - c.y) < 24;
+          return Math.hypot(Math.max(o.l - c.x, 0, c.x - o.r), Math.max(o.t - c.y, 0, c.y - o.b)) < 12;
+        });
+      })
+      .map((x) => `${x.name}: ${Math.round(x.r - x.l)}x${Math.round(x.b - x.t)}`);
+  });
+  expect(failures).toEqual([]);
+});

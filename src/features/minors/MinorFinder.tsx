@@ -54,7 +54,7 @@ export function MinorFinder({ plan }: { plan: Plan }) {
 
   return (
     <section className="flex flex-col gap-2 border-t border-border pt-4" aria-label="Minor finder">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Minor finder</h3>
         {state.phase === "done" && !stale && <span className="shrink-0 text-micro text-text-secondary">{state.minors.length} with overlap</span>}
         <span aria-hidden className={cn("text-micro text-text-tertiary transition-transform", open && "rotate-90")}>▶</span>

@@ -5,6 +5,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "./cn";
 
 /**
+ * Hit area for a small trigger below 24px (WCAG 2.5.8): below `lg` a transparent ::before extends the
+ * tap area 8px each way without moving anything. Same trick as the card warning (`CourseCard`).
+ */
+export const TIP_HIT = "max-lg:relative max-lg:before:absolute max-lg:before:-inset-2 max-lg:before:content-['']";
+
+/**
  * A toggletip: a small info/warning trigger whose text opens on hover (mouse), on tap/click (touch
  * and mouse: stays open until tapped again, Escape, or a tap outside) and on keyboard focus. Replaces
  * hover-only `title=` tooltips, which never show on touch screens (L16, Hadi's Claude, 2026-12-07).

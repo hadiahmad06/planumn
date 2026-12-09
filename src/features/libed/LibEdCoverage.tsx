@@ -60,7 +60,7 @@ export function LibEdCoverage({ plan }: { plan: Plan }) {
 
   return (
     <section className="flex flex-col gap-2 border-t border-border pt-4" aria-label="Liberal Education coverage">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Liberal Education (Twin Cities)</h3>
         <span className="shrink-0 text-micro text-text-secondary">
           {covered}/{result.coverage.length} in plan

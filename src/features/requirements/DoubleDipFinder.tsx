@@ -54,7 +54,7 @@ export function DoubleDipFinder({ plan, results }: { plan: Plan; results: Progra
 
   return (
     <section className="flex flex-col gap-2 border-t border-border pt-4" aria-label="Double-dip finder">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Double-dip finder</h3>
         <span className="shrink-0 text-micro text-text-secondary">{dips.length} found</span>
         <span aria-hidden className={cn("text-micro text-text-tertiary transition-transform", open && "rotate-90")}>▶</span>
