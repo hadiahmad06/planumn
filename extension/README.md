@@ -18,10 +18,21 @@ planu.mn /plan/apas  ──postMessage──▶  bridge.js (content script, /pla
 bridge.js ──postMessage {report, nonce}──▶ planu.mn page (keeps it in memory only)
 ```
 
-- **Files:** `src/protocol.js` (constants shared with `src/features/apas/protocol.ts`; a test keeps them in sync), `src/background.js`, `src/bridge.js`, `src/apas.js`, `src/popup.html` and `src/popup.js` (lets you grant site access, which Firefox requires).
+- **Files:** `src/protocol.js` (constants shared with `src/features/apas/protocol.ts`; a test keeps them in sync), `src/background.js`, `src/bridge.js`, `src/apas.js`, `src/safe-send.js` (never-throwing `sendMessage`, #196), `src/popup.html` and `src/popup.js` (lets you grant site access, which Firefox requires).
 - **Stored:** only the pending import (`nonce`, two tab ids, start time, and during audit automation the step plus the ids of audits that already existed) in `storage.session`. Never the report.
 - **Audit automation** (Hadi's Claude, Hadi's decision 2026-10-27; `src/automation.js`): after sign-in, the bar offers **Run my audit automatically** or **I'll pick a report**. Automatic: note the existing audits on *View Previous APAS*, open *Request New APAS*, click **Run Declared Programs**, wait on the list for an audit that wasn't there before (a degree program first), open it, and send it. **Stop** is always shown; giving up after 4 minutes falls back to the manual Send.
 - **Permissions:** `storage`, plus host access to `https://umn.uachieve.com/*` and `https://planu.mn/plan/*`. No `tabs`, `cookies`, `scripting` or `<all_urls>`.
+
+## Hand-off guarantees (#194, #195, #196)
+
+> Written by **Hadi's Claude**, 2026-12-09.
+
+- **Acknowledged delivery:** the background answers APAS "Sent" only after the page acknowledges the report. Background → bridge (`tabs.sendMessage`) → page (`REPORT`) → page posts `RECEIVED` with the nonce → bridge answers the background. The page only acknowledges a report whose nonce it still holds in memory, so a reload or navigation (nonce gone) or no answer within `ACK_MS` (3 s) means `page-not-listening`, and the bar shows "The planu.mn import page was closed or changed". The nonce is not persisted (a reloaded page can't resume; persisting it would only add a place the capability lives), and the report is still never stored.
+- **Replaced imports:** one pending slot. A new import tells the old planu.mn tab (`STATUS replaced`) so it leaves "Waiting for APAS". The old APAS tab stays open; sending from it says the import was closed or changed.
+- **Cancel:** the waiting state has a Cancel button (`CANCEL` → background `cancel`). It clears the pending import and closes the APAS tab the extension opened for it (its bar could only offer a Send that fails, and closing stops a running automation). Reports already held on planu.mn stay; Discard still clears everything.
+- **Lost `storage.session`** (browser restart, extension reload): when the planu.mn tab regains focus or visibility while waiting, the page sends `CHECK`; the background answers `isPending`, and if it isn't pending the page shows the didn't-finish state (`STATUS lost`).
+- **Invalidated context:** all content-script `runtime.sendMessage` calls go through `src/safe-send.js` (never throws; sync throws and rejections become `{ ok: false, error }`). APAS bar: "planu.mn's extension was updated or reloaded. Close this tab and start the import again from planu.mn." The bridge posts `UNAVAILABLE` and the page shows its error (while waiting) or not-installed state.
+- **New window messages** (both `protocol.js` and `protocol.ts`): `RECEIVED`, `CANCEL`, `CHECK` (page → bridge), `UNAVAILABLE` (bridge → page), `STATUS` values `replaced` and `lost`, and `ACK_MS`. New background kinds: `cancel`, `isPending`. No new permissions.
 
 ## Build and load
 

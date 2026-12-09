@@ -91,7 +91,7 @@ it("Stop cancels the waiting step: no later save, no navigation (review fix, #72
     for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
   };
 
-  runInNewContext(`${src("protocol.js")}\n${src("automation.js")}\n${src("apas.js")}`, ctx);
+  runInNewContext(`${src("protocol.js")}\n${src("safe-send.js")}\n${src("automation.js")}\n${src("apas.js")}`, ctx);
   await flush();
   expect(msg.textContent).toMatch(/Waiting for APAS/);
 

@@ -57,6 +57,14 @@ describe("readExtensionMessage", () => {
     expect(bad({ ...report, html: "x".repeat(APAS_PROTOCOL.MAX_REPORT_BYTES + 1) })).toBeNull();
   });
 
+  it("accepts replaced and lost statuses, and unavailable without a nonce", () => {
+    for (const status of ["replaced", "lost"])
+      expect(readExtensionMessage(fromExt({ type: APAS_PROTOCOL.STATUS, nonce, status }), self, nonce)).toMatchObject({ status });
+    expect(readExtensionMessage(fromExt({ type: APAS_PROTOCOL.STATUS, nonce: "f".repeat(32), status: "replaced" }), self, nonce)).toBeNull();
+    expect(readExtensionMessage(fromExt({ type: APAS_PROTOCOL.UNAVAILABLE }), self, null)).toEqual({ type: APAS_PROTOCOL.UNAVAILABLE });
+    expect(readExtensionMessage(fromExt({ type: APAS_PROTOCOL.UNAVAILABLE }, { origin: "https://evil.example" }), self, null)).toBeNull();
+  });
+
   it("only passes known statuses", () => {
     expect(readExtensionMessage(fromExt({ type: APAS_PROTOCOL.STATUS, nonce, status: "cancelled" }), self, nonce)).toMatchObject({ status: "cancelled" });
     expect(readExtensionMessage(fromExt({ type: APAS_PROTOCOL.STATUS, nonce, status: "pwned" }), self, nonce)).toBeNull();

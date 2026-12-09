@@ -26,7 +26,7 @@ const kb = (s: string) =>
  * B1 multi-audit (Hadi's Claude): several reports, one per program, merge into one plan.
  */
 export function ApasImport() {
-  const { state, start, discard } = useApasImport();
+  const { state, start, cancel, discard } = useApasImport();
   const held = useImportedAudit((s) => s.audits);
   const audits = useMemo(() => held.map((h) => h.audit), [held]);
   // L17: removing the report just received also hides its parsed panel (it would otherwise re-show a removed report).
@@ -142,6 +142,13 @@ export function ApasImport() {
                 Closed the APAS tab by mistake? This page will say so, and you
                 can start again.
               </p>
+              <button
+                type="button"
+                onClick={cancel}
+                className="rounded-row border border-border-strong px-4 py-2"
+              >
+                Cancel
+              </button>
             </div>
           </div>
         )}

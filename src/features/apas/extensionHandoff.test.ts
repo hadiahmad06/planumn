@@ -1,0 +1,408 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { runInNewContext } from "node:vm";
+import { describe, expect, it } from "vitest";
+import { APAS_PROTOCOL as P } from "./protocol";
+
+// Runs the real extension scripts (background.js, bridge.js, apas.js) in VMs with a fake browser API, to test
+// the hand-off fixes of #194 (acknowledged delivery), #195 (replaced and cancelled imports) and #196
+// (invalidated extension context). Hadi's Claude.
+const src = (f: string) => readFileSync(path.resolve(__dirname, "../../../extension/src", f), "utf8");
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+};
+
+const NONCE = "a".repeat(32);
+const NONCE2 = "b".repeat(32);
+const SITE = "http://localhost:3350";
+const APAS = "https://umn.uachieve.com";
+
+type Msg = Record<string, unknown>;
+type Sender = { tab?: { id: number }; url?: string };
+type Listener = (m: Msg, s: Sender, respond: (r: unknown) => void) => unknown;
+
+/** background.js with an in-memory storage.session, tabs, and a programmable planu.mn bridge. */
+function loadBackground() {
+  const store: Record<string, unknown> = {};
+  const sent: { tabId: number; message: Msg }[] = [];
+  const removed: number[] = [];
+  const timers: (() => void)[] = [];
+  const tabs = new Map<number, string>([[1, `${SITE}/plan/apas`]]);
+  let nextTab = 100;
+  const bridge = { reply: (_m: Msg): unknown => ({ ok: true }) };
+  let onMessage!: Listener;
+  const ctx = {
+    URL,
+    Promise,
+    Date,
+    setTimeout: (fn: (...a: unknown[]) => void, _ms?: number, ...args: unknown[]) => (timers.push(() => fn(...args)), timers.length),
+    chrome: {
+      runtime: { onMessage: { addListener: (l: Listener) => (onMessage = l) } },
+      storage: {
+        session: {
+          get: async (k: string) => (k in store ? { [k]: store[k] } : {}),
+          set: async (o: Record<string, unknown>) => void Object.assign(store, o),
+          remove: async (k: string) => void delete store[k],
+        },
+        local: { get: async () => ({}), set: async () => {} },
+      },
+      tabs: {
+        create: async () => {
+          const id = nextTab++;
+          tabs.set(id, `${APAS}/`);
+          return { id };
+        },
+        get: async (id: number) => {
+          if (!tabs.has(id)) throw new Error("No tab");
+          return { id, url: tabs.get(id) };
+        },
+        update: async () => {},
+        remove: async (id: number) => {
+          removed.push(id);
+          tabs.delete(id);
+        },
+        sendMessage: async (tabId: number, message: Msg) => {
+          sent.push({ tabId, message });
+          return bridge.reply(message);
+        },
+        onRemoved: { addListener: (_l: unknown) => {} },
+      },
+    },
+  };
+  const bg = src("background.js").replace("__PLANUMN_ORIGINS__", JSON.stringify(["https://planu.mn", SITE]));
+  runInNewContext(`${src("protocol.js")}\n${src("inject-core.js")}\n${bg}`, ctx);
+  const call = (message: Msg, sender: Sender) =>
+    new Promise<Record<string, unknown>>((resolve) => onMessage(message, sender, resolve as (r: unknown) => void));
+  const fromSite = (tab = 1): Sender => ({ tab: { id: tab }, url: `${SITE}/plan/apas` });
+  const fromApas = (tab: number): Sender => ({ tab: { id: tab }, url: `${APAS}/selfservice/audit/read.html` });
+  return { call, store, sent, removed, timers, tabs, bridge, fromSite, fromApas };
+}
+const report = { html: "<html>APAS</html>", title: "t" };
+
+describe("background: delivery needs the page's acknowledgement (#194)", () => {
+  it("answers ok only when the bridge relays the page's ack, and sends the report to the planu.mn tab", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    const res = await b.call({ kind: "report", report }, b.fromApas(100));
+    expect(res).toEqual({ ok: true });
+    expect(b.sent).toHaveLength(1);
+    expect(b.sent[0]).toMatchObject({ tabId: 1, message: { type: P.REPORT, nonce: NONCE } });
+    expect(b.store.pendingImport).toBeUndefined(); // done: pending is cleared
+  });
+
+  it("reports page-not-listening when the page never acknowledges (reloaded: the nonce is gone)", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    b.bridge.reply = () => ({ ok: false, error: "no-ack" });
+    expect(await b.call({ kind: "report", report }, b.fromApas(100))).toEqual({ ok: false, error: "page-not-listening" });
+    expect(b.store.pendingImport).toBeUndefined();
+  });
+
+  it("reports page-not-listening when there is no bridge at all (tabs.sendMessage rejects)", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    b.bridge.reply = () => Promise.reject(new Error("Could not establish connection. Receiving end does not exist."));
+    expect(await b.call({ kind: "report", report }, b.fromApas(100))).toEqual({ ok: false, error: "page-not-listening" });
+  });
+
+  it("gives up after ACK_MS + 1 s if the bridge never answers", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    b.bridge.reply = () => new Promise(() => {});
+    const pending = b.call({ kind: "report", report }, b.fromApas(100));
+    await flush();
+    b.timers.at(-1)!(); // the race timer fires
+    expect(await pending).toEqual({ ok: false, error: "page-not-listening" });
+  });
+
+  it("keeps the existing checks: sender must be the import's APAS tab, the planu.mn tab must still be on /plan/*", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    expect(await b.call({ kind: "report", report }, b.fromApas(555))).toEqual({ ok: false, error: "no-import" });
+    expect(await b.call({ kind: "report", report }, { tab: { id: 100 }, url: "https://evil.example/" })).toEqual({ ok: false, error: "rejected" });
+    b.tabs.set(1, `${SITE}/somewhere-else`);
+    expect(await b.call({ kind: "report", report }, b.fromApas(100))).toEqual({ ok: false, error: "stale-tab" });
+    expect(b.sent).toEqual([]);
+  });
+
+  it("never stores the report", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    await b.call({ kind: "report", report: { html: "<html>SECRET-REPORT</html>", title: "t" } }, b.fromApas(100));
+    expect(JSON.stringify(b.store)).not.toContain("SECRET-REPORT");
+  });
+});
+
+describe("background: replaced and cancelled imports (#195)", () => {
+  it("a second import tells the first planu.mn tab it was replaced", async () => {
+    const b = loadBackground();
+    b.tabs.set(2, `${SITE}/plan/apas`);
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite(1));
+    await b.call({ kind: "start", nonce: NONCE2 }, b.fromSite(2));
+    expect(b.sent).toEqual([{ tabId: 1, message: { type: P.STATUS, nonce: NONCE, status: "replaced", source: P.EXTENSION_SOURCE } }]);
+    expect((b.store.pendingImport as { nonce: string }).nonce).toBe(NONCE2);
+  });
+
+  it("a failed notification doesn't break the new import", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite(1));
+    b.bridge.reply = () => Promise.reject(new Error("gone"));
+    expect(await b.call({ kind: "start", nonce: NONCE2 }, b.fromSite(1))).toEqual({ ok: true });
+  });
+
+  it("cancel clears the pending import and closes the APAS tab it opened; nobody else can cancel", async () => {
+    const b = loadBackground();
+    b.tabs.set(2, `${SITE}/plan/apas`);
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite(1));
+    expect(await b.call({ kind: "cancel", nonce: NONCE }, b.fromSite(2))).toEqual({ ok: true, cancelled: false }); // wrong tab
+    expect(await b.call({ kind: "cancel", nonce: NONCE2 }, b.fromSite(1))).toEqual({ ok: true, cancelled: false }); // wrong nonce
+    expect(await b.call({ kind: "cancel", nonce: NONCE }, b.fromApas(100))).toEqual({ ok: false, error: "rejected" }); // APAS can't cancel
+    expect(b.store.pendingImport).toBeDefined();
+    expect(await b.call({ kind: "cancel", nonce: NONCE }, b.fromSite(1))).toEqual({ ok: true, cancelled: true });
+    expect(b.store.pendingImport).toBeUndefined();
+    expect(b.removed).toEqual([100]);
+    expect(b.sent).toEqual([]); // no "cancelled" status bounced back to the page that cancelled
+  });
+
+  it("isPending says whether the extension still holds this tab's import (storage.session may be lost)", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite(1));
+    expect(await b.call({ kind: "isPending", nonce: NONCE }, b.fromSite(1))).toEqual({ ok: true, pending: true });
+    expect(await b.call({ kind: "isPending", nonce: NONCE2 }, b.fromSite(1))).toEqual({ ok: true, pending: false });
+    delete b.store.pendingImport; // storage.session lost
+    expect(await b.call({ kind: "isPending", nonce: NONCE }, b.fromSite(1))).toEqual({ ok: true, pending: false });
+  });
+});
+
+/** bridge.js in a fake window. `page.post` plays the page; `toPage` collects what the bridge posted. */
+function loadBridge(opts: { manifestThrows?: boolean } = {}) {
+  const posted: Msg[] = [];
+  const timers: (() => void)[] = [];
+  const winListeners: ((e: unknown) => void)[] = [];
+  let onMessage!: (m: Msg, s: unknown, respond: (r: unknown) => void) => unknown;
+  const win: Record<string, unknown> = {
+    location: { origin: SITE },
+    addEventListener: (_t: string, l: (e: unknown) => void) => winListeners.push(l),
+    postMessage: (data: Msg) => posted.push(data),
+  };
+  const asked: Msg[] = [];
+  const api = { reply: (_m: Msg): unknown => ({ ok: true }) };
+  const ctx = {
+    window: win,
+    Promise,
+    clearTimeout: () => {},
+    setTimeout: (fn: () => void) => (timers.push(fn), timers.length),
+    chrome: {
+      runtime: {
+        getManifest: () => {
+          if (opts.manifestThrows) throw new Error("Extension context invalidated.");
+          return { version: "9.9.9" };
+        },
+        sendMessage: (m: Msg) => {
+          asked.push(m);
+          const r = api.reply(m);
+          if (r instanceof Error) throw r; // synchronous throw, like a real invalidated context
+          return Promise.resolve(r);
+        },
+        onMessage: { addListener: (l: typeof onMessage) => (onMessage = l) },
+      },
+    },
+  };
+  runInNewContext(`${src("protocol.js")}\n${src("safe-send.js")}\n${src("bridge.js")}`, ctx);
+  const fromPage = (data: Msg) => winListeners.forEach((l) => l({ source: win, origin: SITE, data: { source: P.PAGE_SOURCE, ...data } }));
+  const fromBackground = (m: Msg) => {
+    const replies: unknown[] = [];
+    const ret = onMessage({ source: P.EXTENSION_SOURCE, ...m }, {}, (r) => replies.push(r));
+    return { replies, async: ret === true };
+  };
+  return { posted, timers, asked, api, fromPage, fromBackground };
+}
+const types = (msgs: Msg[]) => msgs.map((m) => m.type);
+
+describe("bridge: acknowledgement relay (#194)", () => {
+  it("posts the report to the page and answers the background only when the page acknowledges that nonce", async () => {
+    const br = loadBridge();
+    const { replies, async } = br.fromBackground({ type: P.REPORT, nonce: NONCE, report: {} });
+    expect(async).toBe(true);
+    expect(br.posted.at(-1)).toMatchObject({ type: P.REPORT, nonce: NONCE });
+    br.fromPage({ type: P.RECEIVED, nonce: NONCE2 }); // someone else's nonce
+    expect(replies).toEqual([]);
+    br.fromPage({ type: P.RECEIVED, nonce: NONCE });
+    expect(replies).toEqual([{ ok: true }]);
+  });
+
+  it("answers no-ack when the page says nothing for ACK_MS", () => {
+    const br = loadBridge();
+    const { replies } = br.fromBackground({ type: P.REPORT, nonce: NONCE, report: {} });
+    br.timers.at(-1)!();
+    expect(replies).toEqual([{ ok: false, error: "no-ack" }]);
+    br.fromPage({ type: P.RECEIVED, nonce: NONCE }); // too late: answered once only
+    expect(replies).toHaveLength(1);
+  });
+
+  it("forwards status updates without waiting", () => {
+    const br = loadBridge();
+    const { async } = br.fromBackground({ type: P.STATUS, nonce: NONCE, status: "replaced" });
+    expect(async).toBe(false);
+    expect(br.posted.at(-1)).toMatchObject({ type: P.STATUS, nonce: NONCE, status: "replaced" });
+  });
+});
+
+describe("bridge: cancel, check and invalidated context (#195, #196)", () => {
+  it("relays Cancel to the background", () => {
+    const br = loadBridge();
+    br.fromPage({ type: P.CANCEL, nonce: NONCE });
+    expect(br.asked).toEqual([{ kind: "cancel", nonce: NONCE }]);
+  });
+
+  it("answers a check with status lost only when the background says it isn't pending", async () => {
+    const br = loadBridge();
+    br.api.reply = () => ({ ok: true, pending: true });
+    br.fromPage({ type: P.CHECK, nonce: NONCE });
+    await flush();
+    expect(br.posted.filter((m) => m.type === P.STATUS)).toEqual([]);
+    br.api.reply = () => ({ ok: true, pending: false });
+    br.fromPage({ type: P.CHECK, nonce: NONCE });
+    await flush();
+    expect(br.posted.at(-1)).toMatchObject({ type: P.STATUS, nonce: NONCE, status: "lost" });
+  });
+
+  it("tells the page the extension is unavailable when sendMessage throws synchronously", async () => {
+    const br = loadBridge();
+    br.api.reply = () => new Error("Extension context invalidated.");
+    br.fromPage({ type: P.START, nonce: NONCE });
+    await flush();
+    // unavailable comes before the generic error status, so the page shows the update message
+    const kinds = types(br.posted.slice(1));
+    expect(kinds[0]).toBe(P.UNAVAILABLE);
+    expect(br.posted.at(-1)).toMatchObject({ type: P.STATUS, status: "error" });
+  });
+
+  it("an orphaned bridge answers hello with unavailable instead of throwing", () => {
+    const br = loadBridge({ manifestThrows: true });
+    expect(types(br.posted)).toEqual([P.UNAVAILABLE]);
+    br.fromPage({ type: P.HELLO });
+    expect(types(br.posted)).toEqual([P.UNAVAILABLE, P.UNAVAILABLE]);
+  });
+
+  it("still announces the version when healthy", () => {
+    expect(loadBridge().posted[0]).toMatchObject({ type: P.READY, version: "9.9.9" });
+  });
+});
+
+// ---- the APAS bar (#196, #194) ----
+interface El {
+  textContent: string;
+  children: El[];
+  listeners: Record<string, () => unknown>;
+  [k: string]: unknown;
+}
+const el = (): El => {
+  const e: El = {
+    textContent: "",
+    children: [],
+    listeners: {},
+    addEventListener(t: string, fn: () => unknown) {
+      e.listeners[t] = fn;
+    },
+    replaceChildren(...kids: El[]) {
+      e.children = kids;
+    },
+    append() {},
+    setAttribute() {},
+    classList: { toggle() {} },
+    dataset: {},
+    remove() {},
+  };
+  return e;
+};
+
+async function loadBar(sendMessage: (m: Msg) => unknown) {
+  const title = el();
+  const detail = el();
+  const buttons = el();
+  const parts: Record<string, El> = { ".title": title, ".detail": detail, ".actions": buttons };
+  const host = el();
+  host.attachShadow = () => ({ set innerHTML(_: string) {}, querySelector: (sel: string) => (parts[sel] ??= el()) });
+  const ctx = {
+    URL,
+    Promise,
+    chrome: { runtime: { sendMessage } },
+    document: {
+      createElement: (tag: string) => (tag === "div" ? host : el()),
+      documentElement: { appendChild() {}, outerHTML: "<html></html>" },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      title: "APAS",
+    },
+    window: { location: { pathname: "/selfservice/audit/read.html", origin: APAS, assign() {}, reload() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} } },
+    setTimeout: () => 1,
+    setInterval: () => 1,
+    clearTimeout() {},
+    clearInterval() {},
+  };
+  runInNewContext(`${src("protocol.js")}\n${src("safe-send.js")}\n${src("automation.js")}\n${src("apas.js")}`, ctx);
+  await flush();
+  const click = async (label: string) => {
+    await buttons.children.find((b) => b.textContent === label)!.listeners.click();
+    await flush();
+  };
+  return { title, detail, buttons, click };
+}
+const importing = (m: Msg, report?: () => unknown) => (m.kind === "isImportTab" ? { ok: true, importing: true, auto: null } : report?.() ?? { ok: true });
+
+describe("APAS bar: invalidated extension context (#196)", () => {
+  it("a synchronous throw from runtime.sendMessage no longer leaves the bar on Sending", async () => {
+    const bar = await loadBar((m) => {
+      if (m.kind === "report") throw new Error("Extension context invalidated.");
+      return Promise.resolve(importing(m));
+    });
+    await bar.click("I'll pick a report");
+    await bar.click("Send this report");
+    expect(bar.title.textContent).toBe("planu.mn's extension was updated or reloaded");
+    expect(bar.detail.textContent).toBe("Close this tab and start the import again from planu.mn.");
+    expect(bar.buttons.children.map((b) => b.textContent)).toEqual(["Not now"]);
+  });
+
+  it("an async rejection with the same error gets the same state", async () => {
+    const bar = await loadBar((m) => (m.kind === "report" ? Promise.reject(new Error("Extension context invalidated.")) : Promise.resolve(importing(m))));
+    await bar.click("I'll pick a report");
+    await bar.click("Send this report");
+    expect(bar.title.textContent).toBe("planu.mn's extension was updated or reloaded");
+  });
+
+  it("other failures still offer Try again", async () => {
+    const bar = await loadBar((m) => (m.kind === "report" ? Promise.reject(new Error("boom")) : Promise.resolve(importing(m))));
+    await bar.click("I'll pick a report");
+    await bar.click("Send this report");
+    expect(bar.title.textContent).toBe("Couldn't send the report");
+    expect(bar.buttons.children.map((b) => b.textContent)).toEqual(["Try again"]);
+  });
+
+  it("an invalidated context during the automatic run stops it and says so (setAuto)", async () => {
+    let calls = 0;
+    const bar = await loadBar((m) => {
+      if (m.kind === "autoState" && ++calls >= 1) throw new Error("Extension context invalidated.");
+      return Promise.resolve(importing(m));
+    });
+    await bar.click("Run my audit automatically");
+    expect(bar.title.textContent).toBe("planu.mn's extension was updated or reloaded");
+  });
+});
+
+describe("APAS bar: delivery result (#194)", () => {
+  const send = async (reply: unknown) => {
+    const bar = await loadBar((m) => Promise.resolve(importing(m, () => reply)));
+    await bar.click("I'll pick a report");
+    await bar.click("Send this report");
+    return bar;
+  };
+  it("says Sent only when the background confirmed delivery", async () => {
+    expect((await send({ ok: true })).title.textContent).toBe("Sent to planu.mn");
+  });
+  it("shows the closed-or-changed state when the page did not acknowledge", async () => {
+    const bar = await send({ ok: false, error: "page-not-listening" });
+    expect(bar.title.textContent).toBe("The planu.mn import page was closed or changed");
+    expect(bar.detail.textContent).toBe("Reopen the import on planu.mn, then start again.");
+  });
+});

@@ -5,7 +5,7 @@
  * sent a plan from planu.mn. It then adds small labels "from planu.mn" next to course lists on an audit page,
  * and a chip with a Hide button. No network requests, no form submissions, no changes to APAS's own content.
  */
-/* global PLANUMN_INJECT */
+/* global PLANUMN_INJECT, PLANUMN_SAFE */
 (async () => {
   const ext = globalThis.browser ?? globalThis.chrome;
   const I = PLANUMN_INJECT;
@@ -16,7 +16,7 @@
   const removeAll = () => I.undecorate(document);
 
   async function refresh() {
-    const state = await ext.runtime.sendMessage({ kind: "injectState" }).catch(() => null);
+    const state = await PLANUMN_SAFE.send(ext, { kind: "injectState" }); // never throws, even once the extension was reloaded (#196)
     if (!state?.enabled || !state.plan || !isAudit()) return removeAll();
     const n = I.decorate(document, state.plan);
     const chip = document.createElement("div");
@@ -29,7 +29,13 @@
     hide.type = "button";
     hide.textContent = "Turn off";
     hide.style.cssText = "font:inherit;padding:1px 8px;border:1px solid #811331;border-radius:6px;background:#fff;color:#811331;cursor:pointer";
-    hide.addEventListener("click", () => ext.storage.local.set({ [I.KEYS.ENABLED]: false }));
+    hide.addEventListener("click", () => {
+      try {
+        void ext.storage.local.set({ [I.KEYS.ENABLED]: false });
+      } catch {
+        removeAll(); // extension context gone: the overlay can no longer be switched through storage, so just take it down
+      }
+    });
     chip.append(label, hide);
     document.documentElement.appendChild(chip);
   }
