@@ -34,11 +34,11 @@
       .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; }
       .switch { display: flex; gap: 12px; align-items: center; justify-content: space-between; cursor: pointer; min-height: 32px; }
       .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
-      .track { flex: none; width: 40px; height: 24px; border-radius: 12px; background: var(--line-strong); position: relative; transition: background .15s; }
-      .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
+      .track { flex: none; width: 40px; height: 24px; border-radius: 12px; background: var(--faint); position: relative; transition: background .15s; }
+      .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
       .switch input:checked + .track { background: var(--ok); }
       .switch input:checked + .track::after { transform: translateX(16px); }
-      @media (prefers-color-scheme: dark) { .switch input:checked + .track { background: var(--ok); } .track::after { background: #f4eaee; } .switch input:checked + .track::after { background: #171316; } }
+      @media (prefers-color-scheme: dark) { .switch input:checked + .track { background: var(--ok); } .track::after { background: #171316; } }
       @media (prefers-reduced-motion: reduce) { .track, .track::after { transition: none; } }
       .hint { font-size: 12px; color: var(--sub); }
       .foot { font-size: 12px; color: var(--faint); }

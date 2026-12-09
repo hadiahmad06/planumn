@@ -29,14 +29,14 @@
     <style>
       :host { all: initial; }
       * { box-sizing: border-box; }
-      .card { --bg: #ffffff; --soft: #f3e4df; --text: #1a1414; --sub: #4f4747; --line: #d4c4c0; --accent: #811331; --on-accent: #ffffff;
+      .card { --bg: #ffffff; --soft: #f3e4df; --text: #1a1414; --sub: #4f4747; --line: #d4c4c0; --step: #8a7e7e; --accent: #811331; --on-accent: #ffffff;
               --accent-soft: #f4dde3; --ok: #176b3a; --ok-soft: #e3f3e9; --bad: #a82e22; --warn: #8a5a12; --tone: var(--accent);
               position: fixed; z-index: 2147483647; right: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px));
               background: var(--bg); color: var(--text); border: 1px solid var(--line); border-top: 3px solid var(--tone);
               border-radius: 12px; box-shadow: 0 12px 32px rgba(26,20,20,.28), 0 2px 6px rgba(26,20,20,.16);
               font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: left; }
       @media (prefers-color-scheme: dark) {
-        .card { --bg: #211b1e; --soft: #171316; --text: #f4eaee; --sub: #c8b8be; --line: #68535c; --accent: #f2a4b8; --on-accent: #211b1e;
+        .card { --bg: #211b1e; --soft: #171316; --text: #f4eaee; --sub: #c8b8be; --line: #68535c; --step: #8a7a82; --accent: #f2a4b8; --on-accent: #211b1e;
                 --accent-soft: #4b2937; --ok: #80cba3; --ok-soft: #203b2c; --bad: #f1a19b; --warn: #e9b964;
                 box-shadow: 0 12px 32px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.4); }
       }
@@ -64,11 +64,11 @@
       .steps { list-style: none; margin: 12px 0 0; padding: 0; display: flex; }
       .steps[hidden] { display: none; }
       .steps li { flex: 1; min-width: 0; text-align: center; position: relative; font-size: 11px; color: var(--sub); padding-top: 24px; }
-      .steps li::before { content: ""; position: absolute; top: 9px; left: -50%; width: 100%; height: 2px; background: var(--line); }
+      .steps li::before { content: ""; position: absolute; top: 9px; left: -50%; width: 100%; height: 2px; background: var(--step); }
       .steps li:first-child::before { display: none; }
       .steps li.done::before, .steps li.now::before { background: var(--ok); }
       .steps .dot { position: absolute; top: 0; left: 50%; margin-left: -10px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
-                    background: var(--bg); border: 2px solid var(--line); color: var(--sub); }
+                    background: var(--bg); border: 2px solid var(--step); color: var(--sub); }
       .steps .dot svg { width: 14px; height: 14px; }
       .steps li.done .dot { background: var(--ok); border-color: var(--ok); color: var(--bg); }
       .steps li.now .dot { border-color: var(--accent); color: var(--accent); }
@@ -118,11 +118,27 @@
   const buttons = $(".actions");
   const live = $(".sr");
   const minBtn = $(".min-btn");
-  minBtn.addEventListener("click", () => {
-    const min = card.classList.toggle("min");
+  // Minimized stays minimized across the page loads of the automatic run: kept in this tab's sessionStorage (APAS origin only).
+  const MIN_KEY = "planumn-bar-min";
+  const store = (fn) => {
+    try {
+      return fn(window.sessionStorage);
+    } catch {
+      return null;
+    }
+  };
+  const setMin = (min) => {
+    card.classList.toggle("min", min);
     minBtn.setAttribute("aria-expanded", String(!min));
     minBtn.setAttribute("aria-label", min ? "Expand planu.mn panel" : "Minimize planu.mn panel");
+  };
+  const forgetMin = () => store((s) => s.removeItem(MIN_KEY));
+  minBtn.addEventListener("click", () => {
+    const min = !card.classList.contains("min");
+    setMin(min);
+    store((s) => (min ? s.setItem(MIN_KEY, "1") : s.removeItem(MIN_KEY)));
   });
+  if (store((s) => s.getItem(MIN_KEY)) === "1") setMin(true);
   document.documentElement.appendChild(host);
 
   // The steps of the automatic run, in order. "Signed in" is always done: this script only runs after SSO.
@@ -241,6 +257,7 @@
     const res = await ext.runtime
       .sendMessage({ kind: "report", report: { html, title: document.title } })
       .catch(() => ({ ok: false, error: "failed" }));
+    if (res?.ok) forgetMin();
     if (res?.ok) show("Sent to planu.mn", [], { tone: "ok", detail: "You can close this tab.", steps: autoMode ? { at: 0, all: true } : null });
     else if (res?.error === "stale-tab" || res?.error === "no-import")
       show("The planu.mn import page was closed or changed", [], {
@@ -267,6 +284,7 @@
   async function stop(text, tone = "info", detail) {
     stopped = true;
     autoMode = false;
+    forgetMin();
     for (const t of timers) {
       clearTimeout(t);
       clearInterval(t);

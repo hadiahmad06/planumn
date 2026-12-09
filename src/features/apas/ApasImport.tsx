@@ -49,7 +49,7 @@ export function ApasImport() {
       <p className="mt-4 leading-relaxed text-text-secondary">
         The planu.mn extension opens APAS in a new tab. You sign in to UMN there
         yourself, so planu.mn never sees your password or Duo. Open the report
-        you want and click <strong>Send this report to planu.mn</strong>.
+        you want and click <strong>Send this report</strong>.
       </p>
       <p className="mt-3 text-sm text-text-secondary">
         The report stays in this browser tab only. It isn&apos;t saved or
