@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Plan } from "@/domain/plan";
 import type { Requirement, Rule } from "@/domain/requirements";
 import { Button } from "@/components/ui/Button";
@@ -17,6 +17,7 @@ import { catalogTextMode, ProgramCatalogTextBadge } from "./CatalogTextWarning";
 import { ApasProgramSummary } from "./ApasSays";
 import { DoubleDipFinder } from "./DoubleDipFinder";
 import { ProgramPicker } from "./ProgramPicker";
+import { RequirementRowsSkeleton, rememberRowCount } from "./RequirementsSkeleton";
 import { openRailTool, useDoubleDipCount } from "./railTools";
 import { RequirementItem, type RequirementApas } from "./RequirementItem";
 import { useApasComparisons } from "./useApasComparison";
@@ -49,6 +50,14 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
   const [query, setQuery] = useState("");
   const [hideDone, setHideDone] = useState(false);
   const dips = useDoubleDipCount();
+  // #214: remember how many requirements each program had, so its loading skeleton is as tall as the real list.
+  useEffect(() => {
+    for (const r of results) rememberRowCount(r.program.id, r.requirements.length);
+  }, [results]);
+  const loading = plan.programs.some((id) => {
+    const e = entries[id];
+    return !e || e.status === "loading";
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -138,7 +147,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
                 Sample four-year plan (UMN) ↗
               </a>
             )}
-            {(!entry || entry.status === "loading") && <p className="text-text-tertiary">Loading requirements…</p>}
+            {(!entry || entry.status === "loading") && <RequirementRowsSkeleton programId={id} />}
             {entry?.status === "error" && (
               <p className="text-danger">
                 {entry.message}{" "}
@@ -167,7 +176,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
         );
       })}
 
-      <DoubleDipFinder plan={plan} results={results} />
+      <DoubleDipFinder plan={plan} results={results} loading={loading} />
 
       {/* B3, Ishaan's Claude: Twin Cities Lib Ed designation coverage. */}
       <LibEdCoverage plan={plan} />

@@ -63,7 +63,7 @@ export function LibEdCoverage({ plan }: { plan: Plan }) {
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Liberal Education (Twin Cities)</h3>
         <span className="shrink-0 text-micro text-text-secondary">
-          {covered}/{result.coverage.length} in plan
+          {covered}/{result.coverage.length} in plan{result.pending > 0 && !error ? "…" : ""}
         </span>
         <span aria-hidden className={cn("text-micro text-text-tertiary transition-transform", open && "rotate-90")}>▶</span>
       </button>
@@ -85,7 +85,10 @@ export function LibEdCoverage({ plan }: { plan: Plan }) {
               </button>
             </p>
           )}
-          {result.pending > 0 && !error && <p className="text-micro text-text-tertiary">Looking up {result.pending} course{result.pending === 1 ? "" : "s"}…</p>}
+          {/* #214: the count above carries a "…" while courses are looked up; a text line here pushed the designations down, then up. */}
+          <p role="status" className="sr-only">
+            {result.pending > 0 && !error ? `Looking up ${result.pending} course${result.pending === 1 ? "" : "s"}` : ""}
+          </p>
           {result.unknown > 0 && (
             <p className="text-micro text-text-tertiary">
               {result.unknown} planned course{result.unknown === 1 ? " isn't" : "s aren't"} in the current UMN catalog, so
