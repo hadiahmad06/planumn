@@ -11,6 +11,10 @@ var PLANUMN_AUTO = {
   WAIT_MS: 4 * 60 * 1000,
   /** The wait step reloads the list after 3 x this (15 s) if the page hasn't refreshed itself; apas.js quotes that number to the student. */
   RELOAD_MS: 5000,
+  /** All-audits import (Hadi's Claude): the most audits one import sends (the same cap as MAX_BATCH in protocol.js). */
+  MAX_BATCH: 8,
+  /** The set of new audits must be unchanged across this many consecutive list loads (15 s apart) after the first one appears. */
+  SETTLE_LOADS: 2,
   /** #201 (Hadi's Claude): how long to wait for the element a step expects (a page may render late) before judging the page wrong. */
   EXPECT_MS: 10000,
   /** #201: how many times a step may navigate again after the page wasn't what it expected, before falling back to the manual Send. */
@@ -42,14 +46,33 @@ var PLANUMN_AUTO = {
   },
 
   /**
-   * Pick the audit to send from the completed list: rows not in `baseline` (they appeared after we ran
-   * the audit), preferring a degree program, in list order (newest first). Null while none is new.
-   * rows: [{ id, program }] in page order.
+   * All-audits import (Hadi's Claude): every audit this run created, in the order to send them: rows not in
+   * `baseline` (they appeared after we ran the audit), degree programs first, then the rest, each group in list
+   * order (newest first). At most MAX_BATCH. Empty while none is new. rows: [{ id, program, code? }] in page
+   * order; `code` is the APAS program code if the row shows one apart from its link text.
    */
-  pickNewAudit(rows, baseline) {
+  pickNewAudits(rows, baseline) {
     const seen = new Set(baseline || []);
-    const fresh = rows.filter((r) => r.id && !seen.has(r.id));
-    if (fresh.length === 0) return null;
-    return fresh.find((r) => PLANUMN_AUTO.isDegreeProgram(r.program)) || fresh[0];
+    const added = new Set();
+    const fresh = rows.filter((r) => {
+      if (!r.id || seen.has(r.id) || added.has(r.id)) return false;
+      added.add(r.id);
+      return true;
+    });
+    const degree = (r) => PLANUMN_AUTO.isDegreeProgram(r.program) || PLANUMN_AUTO.isDegreeProgram(r.code);
+    return fresh.filter(degree).concat(fresh.filter((r) => !degree(r))).slice(0, PLANUMN_AUTO.MAX_BATCH);
+  },
+
+  /**
+   * The completeness rule (heuristics.md section 8): the new audits are all there once the set of new ids has been
+   * the same on SETTLE_LOADS list loads in a row after it first appeared. APAS's create page gives no count of
+   * declared programs we can rely on, and audits finish at different times.
+   * prev: { ids, stable } or null (nothing seen yet); ids: the new ids now; isLoad: this look is a fresh page load
+   * (only loads count towards "stable"; the 2 s polls on the same page can only reset it).
+   */
+  settle(prev, ids, isLoad) {
+    const same = prev && prev.ids.length === ids.length && ids.every((id) => prev.ids.includes(id));
+    const stable = same ? prev.stable + (isLoad ? 1 : 0) : 0;
+    return { ids, stable, done: ids.length > 0 && stable >= PLANUMN_AUTO.SETTLE_LOADS };
   },
 };

@@ -103,7 +103,23 @@ async function planumnTabStillThere(tabId) {
   }
 }
 
-async function deliver(report, sender) {
+/** All-audits import: a report's { index, total } (1-based, total <= MAX_BATCH), or null if it isn't one. */
+function readBatch(b) {
+  if (!b || typeof b !== "object") return null;
+  const { index, total } = b;
+  if (!Number.isInteger(index) || !Number.isInteger(total)) return null;
+  return index >= 1 && index <= total && total <= P.MAX_BATCH ? { index, total } : null;
+}
+
+/**
+ * Forward one report to the planu.mn tab. A single report (no batch) ends the import. In an all-audits import
+ * (batch: { index, total }) the import stays pending after a confirmed delivery while index < total and ends with the
+ * last one; reports must arrive in order (1, 2, ...) with the same total. Any failed delivery ends the import, tells
+ * the page ("stopped") and leaves the reports it already acknowledged where they are.
+ */
+async function deliver(report, rawBatch, sender) {
+  const batch = rawBatch === undefined ? null : readBatch(rawBatch);
+  if (rawBatch !== undefined && !batch) return { ok: false, error: "bad-report" };
   const pending = await getPending();
   if (!pending || sender.tab.id !== pending.apasTabId) return { ok: false, error: "no-import" };
   if (!(await planumnTabStillThere(pending.planumnTabId))) {
@@ -112,20 +128,33 @@ async function deliver(report, sender) {
   }
   const html = typeof report?.html === "string" ? report.html : "";
   if (!html || html.length > P.MAX_REPORT_BYTES) return { ok: false, error: "bad-report" };
+  if (batch && (batch.index !== (pending.delivered ?? 0) + 1 || (pending.total && pending.total !== batch.total)))
+    return { ok: false, error: "bad-report" };
   // #194: success only when the page acknowledged this nonce (background → bridge → page → bridge → here).
   // No listener (the page reloaded or navigated, so its in-memory nonce is gone), no ack within ACK_MS, or an
   // invalid report all mean the report did not arrive. The import is over either way, so its pending state goes,
-  // unless a newer import replaced it during the wait.
+  // unless a newer import replaced it during the wait. The exception is a confirmed report with more to come.
   const ack = await Promise.race([
     toPage(pending.planumnTabId, {
       type: P.REPORT,
       nonce: pending.nonce,
       report: { html, url: sender.url, title: String(report.title ?? ""), capturedAt: new Date().toISOString() },
+      ...(batch ? { batch } : {}),
     }).catch(() => null),
     new Promise((resolve) => setTimeout(resolve, P.ACK_MS + 1000, null)),
   ]);
+  const more = Boolean(ack?.ok && batch && batch.index < batch.total);
+  if (more) {
+    // Keep the import alive, but only if it is still this one (a newer import may have replaced it during the wait).
+    const cur = await getPending();
+    if (cur?.nonce === pending.nonce) await setPending({ ...cur, delivered: batch.index, total: batch.total });
+    return { ok: true, more: true };
+  }
   await clearPendingIf(pending.nonce);
-  if (!ack?.ok) return { ok: false, error: "page-not-listening" };
+  if (!ack?.ok) {
+    if (batch) await toPage(pending.planumnTabId, { type: P.STATUS, nonce: pending.nonce, status: "stopped" }).catch(() => {});
+    return { ok: false, error: "page-not-listening" };
+  }
   await ext.tabs.update(pending.planumnTabId, { active: true }).catch(() => {});
   return { ok: true };
 }
@@ -171,7 +200,7 @@ async function handle(message, sender) {
       await setPending({ ...pending, auto: message.auto ?? null });
       return { ok: true };
     }
-    if (message?.kind === "report") return deliver(message.report, sender);
+    if (message?.kind === "report") return deliver(message.report, message.batch, sender);
   }
   return { ok: false, error: "rejected" };
 }
