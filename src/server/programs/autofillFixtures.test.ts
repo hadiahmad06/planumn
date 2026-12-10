@@ -44,7 +44,7 @@ describe("autofill on real programs", () => {
     expect(names.every((n) => reasons.some((r) => r.startsWith(`${n}: `)))).toBe(true);
   });
 
-  it("#221: EE Technical Elective Program is satisfied after the picks, or reported in skipped", async () => {
+  it("#221: EE Technical Elective Program is satisfied after the picks", async () => {
     const program = await load(ee);
     expect(program.id).toBe("026421707");
     const locked = [998, 1693, 1501, 1812, 2065, 344, 1403, 4, 1178, 6118];
@@ -64,6 +64,7 @@ describe("autofill on real programs", () => {
     }
     const after = evaluateProgram(program, audit([...locked, ...picks.map((p) => p.courseId)]));
     const req = after.requirements.find((r) => r.requirement.name === name)!;
-    expect(req.satisfied || skipped.includes(name)).toBe(true);
+    expect(skipped).not.toContain(name);
+    expect(req.satisfied).toBe(true);
   });
 });

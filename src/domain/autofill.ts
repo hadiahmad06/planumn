@@ -66,7 +66,12 @@ function holders(req: RequirementResult): { progress: ConstraintProgress[]; root
   return out;
 }
 const isMin = (c: ConstraintProgress) => (c.constraint.kind === "total" || c.constraint.kind === "min") && c.met === false;
-const brokenMaxes = (hs: ReturnType<typeof holders>) => new Set(hs.flatMap((h, i) => h.progress.flatMap((c, j) => (c.constraint.kind === "max" && c.met === false ? [`${i}:${j}`] : []))));
+/** Each max reading's planned credits and whether it's already over its limit, keyed by holder and index. */
+const maxStates = (hs: ReturnType<typeof holders>) =>
+  new Map(hs.flatMap((h, i) => h.progress.flatMap((c, j) => (c.constraint.kind === "max" ? [[`${i}:${j}`, { over: c.met === false, planned: c.planned ?? 0 }] as const] : []))));
+/** A candidate may not newly break a max, nor add credit to one that's already exceeded. */
+const keepsMaxes = (before: ReturnType<typeof maxStates>, after: ReturnType<typeof maxStates>) =>
+  [...after].every(([k, a]) => !a.over || (before.get(k)?.over === true && a.planned <= before.get(k)!.planned));
 
 /**
  * After the rules are filled: keep picking a requirement's open choices until its counted total/min
@@ -77,9 +82,13 @@ const brokenMaxes = (hs: ReturnType<typeof holders>) => new Set(hs.flatMap((h, i
 function chaseConstraints(req: RequirementResult, reason: string, p: Picker, counted: boolean): boolean {
   if (!counted) return true;
   const codes = new Map(optionsOf(req.requirement.rules).flatMap((o) => o.rows.map((r) => [r.courseId, r.code] as const)));
-  const evaluate = (extra: CourseId[]) => {
+  // `unknown` = the credits assumed for a course whose credits aren't known yet (the UI only fetches
+  // courses that end up picked). Min/total progress assumes the usual 3; a max check assumes 1, so a
+  // candidate is never turned down on a guess that is too high. Picks get their real credits once
+  // loaded, and the next run settles on them.
+  const evaluate = (extra: CourseId[], unknown = 3) => {
     const ids = [...new Set([...p.planned, ...p.picks.keys(), ...extra])];
-    const audit: PlannedForAudit[] = ids.map((courseId) => ({ courseId, credits: p.credits(courseId) ?? 3, code: p.code?.(courseId) ?? codes.get(courseId) ?? null }));
+    const audit: PlannedForAudit[] = ids.map((courseId) => ({ courseId, credits: p.credits(courseId) ?? unknown, code: p.code?.(courseId) ?? codes.get(courseId) ?? null }));
     return evaluateRequirement(req.requirement, audit, true);
   };
   for (;;) {
@@ -88,7 +97,7 @@ function chaseConstraints(req: RequirementResult, reason: string, p: Picker, cou
     if (at < 0) return true;
     const j = hs[at].progress.findIndex(isMin);
     const before = hs[at].progress[j].planned ?? 0;
-    const broken = brokenMaxes(hs);
+    const maxesBefore = maxStates(holders(evaluate([], 1)));
     const taken = new Set([...p.planned, ...p.picks.keys()]);
     const open = new Set<CourseId>();
     const visit = (r: RuleResult) => {
@@ -102,8 +111,8 @@ function chaseConstraints(req: RequirementResult, reason: string, p: Picker, cou
     };
     hs[at].roots.forEach(visit);
     const next = [...open].find((id) => {
-      const after = holders(evaluate([id]));
-      return (after[at]?.progress[j]?.planned ?? 0) > before && [...brokenMaxes(after)].every((k) => broken.has(k));
+      const progress = holders(evaluate([id]))[at]?.progress[j]?.planned ?? 0;
+      return progress > before && keepsMaxes(maxesBefore, maxStates(holders(evaluate([id], 1))));
     });
     if (next == null) return false;
     const reasons = p.picks.get(next) ?? [];
