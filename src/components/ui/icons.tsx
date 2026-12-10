@@ -57,3 +57,17 @@ export const SettingsIcon = (p: IconProps) => (
 export const AlertIcon = (p: IconProps) => (
   <Icon {...p}><path d="M8 2.2l6 10.6H2z" /><path d="M8 6.5v2.8M8 11.1v.1" /></Icon>
 );
+
+export const ArrowRightIcon = (p: IconProps) => <Icon {...p}><path d="M3 8h9.5M8.5 4l4 4-4 4" /></Icon>;
+export const UploadIcon = (p: IconProps) => <Icon {...p}><path d="M8 10.5V2.8M5 5.5l3-3 3 3M2.8 10.5v1.7c0 .6.5 1.1 1.1 1.1h8.2c.6 0 1.1-.5 1.1-1.1v-1.7" /></Icon>;
+export const PlayIcon = (p: IconProps) => <Icon {...p}><path d="M5.2 3.4l7 4.6-7 4.6z" /></Icon>;
+export const UserIcon = (p: IconProps) => <Icon {...p}><circle cx="8" cy="5.5" r="2.6" /><path d="M2.8 13.4c.6-2.4 2.6-3.7 5.2-3.7s4.6 1.3 5.2 3.7" /></Icon>;
+export const HistoryIcon = (p: IconProps) => <Icon {...p}><path d="M2.6 8a5.4 5.4 0 105.4-5.4A5.5 5.5 0 004.4 4M2.6 2.6V5h2.4M8 5v3.2l2 1.3" /></Icon>;
+export const SparkleIcon = (p: IconProps) => <Icon {...p}><path d="M7 2.2l1.2 3.3 3.3 1.2-3.3 1.2L7 11.2 5.8 7.9 2.5 6.7l3.3-1.2zM12.2 10l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" /></Icon>;
+export const ListCheckIcon = (p: IconProps) => <Icon {...p}><path d="M2.5 4.2l1.1 1.1 1.9-2.1M2.5 9.2l1.1 1.1 1.9-2.1M7.8 4.4h5.7M7.8 9.4h5.7M7.8 13h5.7" /></Icon>;
+export const LayersIcon = (p: IconProps) => <Icon {...p}><path d="M8 2.4l5.6 3L8 8.4l-5.6-3zM2.6 8.2L8 11.1l5.4-2.9M2.6 10.9L8 13.8l5.4-2.9" /></Icon>;
+export const CompassIcon = (p: IconProps) => <Icon {...p}><circle cx="8" cy="8" r="5.6" /><path d="M10.4 5.6L9.2 9.2 5.6 10.4l1.2-3.6z" /></Icon>;
+export const BarChartIcon = (p: IconProps) => <Icon {...p}><path d="M3 13.2V8.4M6.5 13.2V3.4M10 13.2V6.4M13.4 13.2V9.6" /></Icon>;
+export const ShareIcon = (p: IconProps) => <Icon {...p}><path d="M6.8 9.2l2.4-2.4M5.4 7.4l-1 1a2.4 2.4 0 003.4 3.4l1-1M10.6 8.6l1-1a2.4 2.4 0 00-3.4-3.4l-1 1" /></Icon>;
+export const CompareIcon = (p: IconProps) => <Icon {...p}><rect x="2.4" y="3" width="4.8" height="10" rx="1.2" /><rect x="8.8" y="3" width="4.8" height="10" rx="1.2" /></Icon>;
+export const RestoreIcon = (p: IconProps) => <Icon {...p}><path d="M3 5.2h10M4 5.2l.6 7c.1.6.5 1 1.1 1h4.6c.6 0 1-.4 1.1-1l.6-7M6.2 3.2h3.6" /></Icon>;

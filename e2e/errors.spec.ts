@@ -145,7 +145,7 @@ test("the error page follows the dark theme and links home", async ({ stubbed: p
 
   await alert.getByRole("link", { name: "Go to the home page" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("link", { name: "Start a plan" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start planning" }).first()).toBeVisible();
 });
 
 test("an unknown URL shows the 404 page with a link home", async ({ stubbed: page }) => {

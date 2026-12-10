@@ -1,0 +1,64 @@
+import { expect, test } from "./fixtures";
+import { CATALOG_DATA_THROUGH } from "../src/domain/dataSources";
+
+/** Home page (Hadi's Claude): the read-only plan preview, the calls to action and the feature cards. */
+
+test("the home page shows a real, read-only plan preview and touches no storage or catalog route", async ({ stubbed: page }) => {
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(new URL(r.url()).pathname));
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto("/");
+
+  const preview = page.getByRole("figure");
+  await expect(preview).toContainText("CSCI 1133");
+  await expect(preview).toContainText("Fall 2027");
+  await expect(preview).toContainText("Mathematics Core");
+  // Inert and hidden from assistive tech: nothing in it is focusable, so the caption is its alternative.
+  await expect(preview.locator("[inert]")).toHaveAttribute("aria-hidden", "true");
+  await expect(preview.getByRole("button")).toHaveCount(0);
+  await expect(preview.getByText("Example plan with real UMN courses, shown read-only.")).toBeVisible();
+
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  expect(requests.filter((p) => p.startsWith("/api/"))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("calls to action are real buttons that go where they say", async ({ stubbed: page }) => {
+  await page.goto("/");
+  const start = page.getByRole("link", { name: "Start planning" });
+  const box = (await start.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  await expect(start).toHaveAttribute("href", "/plan/new");
+  await expect(page.getByRole("link", { name: "Import a transcript" }).first()).toHaveAttribute("href", "/plan/import");
+  await expect(page.getByRole("link", { name: "Resume browser autosave" })).toHaveAttribute("href", "/plan/autosave");
+  await expect(page.getByRole("button", { name: "Watch demo" })).toBeVisible();
+
+  // Keyboard focus shows a ring.
+  await start.focus();
+  await expect(start).toHaveCSS("outline-style", "solid");
+});
+
+test("the sign-in button opens the account dialog", async ({ stubbed: page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Your plans, wherever you study" })).toBeVisible();
+});
+
+test("feature cards describe the tools, link only where a page exists, and keep the disclaimer", async ({ stubbed: page }) => {
+  await page.goto("/");
+  const features = page.getByRole("region", { name: "Everything between you and graduation." });
+  for (const name of ["Requirements, tracked", "Autofill what’s left", "Double-dip finder", "Minor finder", "Know a course first", "Plan check", "Import your transcript", "Share a snapshot", "Compare and recover"])
+    await expect(features.getByRole("heading", { name })).toBeVisible();
+  await expect(features.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/plans/compare");
+  await expect(features.getByRole("link")).toHaveCount(2);
+  // APAS import is behind a flag that is off in production builds: never advertised here.
+  await expect(page.getByText(/APAS/)).toHaveCount(0);
+  await expect(page.getByText(`not an official UMN degree audit. Catalog and grade data currently run through ${CATALOG_DATA_THROUGH}`)).toBeVisible();
+});
+
+test("no horizontal scroll on a phone", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

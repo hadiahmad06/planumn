@@ -7,13 +7,13 @@ export function SiteHeader() {
     <header className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-6">
       <Link
         href="/"
-        className="text-2xl font-semibold tracking-tight text-accent"
+        className="rounded-row text-2xl font-semibold tracking-tight text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         planu.mn
       </Link>
       <nav aria-label="Main navigation" className="flex items-center gap-5">
         <Link
-          className="hidden text-sm text-text-secondary hover:text-accent sm:block"
+          className="hidden rounded-row text-sm text-text-secondary hover:text-accent sm:block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           href="/info/contact"
         >
           Contact
@@ -30,22 +30,22 @@ export function SiteFooter() {
       <div className="flex flex-wrap justify-between gap-5">
         <p>Built by UMN students. Independently run.</p>
         <nav aria-label="Footer navigation" className="flex gap-6">
-          <Link href="/info/contact" className="hover:text-accent">
+          <Link href="/info/contact" className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-row hover:text-accent">
             Contact
           </Link>
-          <Link href="/info/privacy" className="hover:text-accent">
+          <Link href="/info/privacy" className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-row hover:text-accent">
             Privacy
           </Link>
           <a
             href="https://github.com/hadiahmad06/planumn"
-            className="hover:text-accent"
+            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-row hover:text-accent"
           >
             GitHub
           </a>
         </nav>
       </div>
       <p className="mt-4 text-xs leading-relaxed">
-        <DataCredit linkClassName="underline underline-offset-2 hover:text-accent" />
+        <DataCredit linkClassName="rounded-row underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
       </p>
     </footer>
   );

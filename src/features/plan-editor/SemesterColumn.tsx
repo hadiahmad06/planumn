@@ -15,6 +15,7 @@ import { CourseCard } from "./CourseCard";
 import { PlaceholderCard } from "./PlaceholderCard";
 import { PlaceholderDialog } from "./PlaceholderDialog";
 import { RegistrationDialog } from "./RegistrationDialog";
+import { SemesterFrame } from "./SemesterFrame";
 import { WorkloadBadge } from "./WorkloadBadge";
 import { cardIds, semesterId, type DragData, type DropData } from "./dnd";
 import { issueKey } from "./useHealth";
@@ -59,39 +60,29 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
   return (
     // Right-clicking a course opens the course menu instead (Radix skips the outer menu then).
     <ContextMenu actions={[{ label: `Remove ${label}`, run: remove, danger: true }]}>
-    <section
-      ref={setNodeRef}
-      aria-label={label}
-      className={cn(
-        "flex min-h-40 min-w-0 flex-col rounded-card border bg-sunken/60 p-2 transition-colors",
-        isOver ? "border-accent bg-accent-soft/60" : selected ? "border-accent" : "border-transparent",
-      )}
-    >
-      <header className="mb-2 flex items-center gap-2 px-1">
-        <h3>
-          <button
-            type="button"
-            onClick={() => selectTerm(selected ? null : semester.index)}
-            aria-pressed={selected}
-            aria-label={selected ? `${label}, selected: + and Enter add courses here` : `Select ${label}: + and Enter add courses here`}
-            title={selected ? "Deselect" : "Select: + and Enter add courses here"}
-            className={cn(
-              "rounded-row text-micro font-semibold tracking-wide uppercase hover:text-accent",
-              selected ? "text-accent" : "text-text-secondary",
-            )}
-          >
-            {label}
-          </button>
-        </h3>
-        {kindLabel && (
-          <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-medium text-accent" title={`${label}: ${kindLabel}`}>
-            {kindLabel}
-          </span>
-        )}
-        <span className="ml-auto flex items-center gap-1.5 text-micro text-text-secondary">
-          {!prior && <WorkloadBadge semester={semester} />}
-          {formatCredits(credits)} cr
-        </span>
+    <SemesterFrame
+      sectionRef={setNodeRef}
+      label={label}
+      state={isOver ? "over" : selected ? "selected" : "idle"}
+      heading={
+        <button
+          type="button"
+          onClick={() => selectTerm(selected ? null : semester.index)}
+          aria-pressed={selected}
+          aria-label={selected ? `${label}, selected: + and Enter add courses here` : `Select ${label}: + and Enter add courses here`}
+          title={selected ? "Deselect" : "Select: + and Enter add courses here"}
+          className={cn(
+            "rounded-row text-micro font-semibold tracking-wide uppercase hover:text-accent",
+            selected ? "text-accent" : "text-text-secondary",
+          )}
+        >
+          {label}
+        </button>
+      }
+      kindLabel={kindLabel}
+      credits={formatCredits(credits)}
+      badge={!prior && <WorkloadBadge semester={semester} />}
+      menu={
         <Menu
           trigger={
             <button type="button" aria-label={`${label} options`} className="flex h-6 w-6 items-center justify-center rounded-row text-text-tertiary hover:bg-surface hover:text-text-primary">
@@ -109,7 +100,8 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
           {semester.kind && !prior && <MenuItem onSelect={() => planActions.setSemesterKind(semester.index, null)}>Mark as regular semester</MenuItem>}
           <MenuItem danger onSelect={remove}>Remove {label}</MenuItem>
         </Menu>
-      </header>
+      }
+    >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ul className="flex flex-1 flex-col gap-1.5">
           {semester.courses.map((c, i) => (
@@ -140,7 +132,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
       <PlaceholderDialog term={semester.index} open={addingSlot} onOpenChange={setAddingSlot} />
       {/* B16: registration handoff (checklist + Schedule Builder). */}
       <RegistrationDialog semester={semester} open={registering} onOpenChange={setRegistering} />
-    </section>
+    </SemesterFrame>
     </ContextMenu>
   );
 }
