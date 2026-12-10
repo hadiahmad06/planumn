@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { pickCourses, placeCourses, type AutofillCourse } from "@/domain/autofill";
 import { courseCode, type CourseId } from "@/domain/course";
 import { plannedCourseIds, type Plan } from "@/domain/plan";
@@ -31,9 +31,14 @@ function AutofillReview({ plan, onDone }: { plan: Plan; onDone: () => void }) {
   const [holdUpper, setHoldUpper] = useState(true);
   const [skip, setSkip] = useState<Set<string>>(new Set());
 
-  const planned = new Set(plannedCourseIds(plan));
-  const credits = (id: CourseId) => (courses[id] ?? summaries[id])?.credits.min;
-  const { picks, skipped } = pickCourses(results, planned, credits);
+  const { picks, skipped } = useMemo(() => {
+    const planned = new Set(plannedCourseIds(plan));
+    const credits = (id: CourseId) => (courses[id] ?? summaries[id])?.credits.min;
+    return pickCourses(results, planned, credits, (id) => {
+      const c = courses[id] ?? summaries[id];
+      return c ? courseCode(c) : null;
+    });
+  }, [results, plan, courses, summaries]);
   const pickKey = picks.map((p) => p.courseId).join(",");
   useEffect(() => {
     if (pickKey) void fetchCourses(pickKey.split(",").map(Number));
