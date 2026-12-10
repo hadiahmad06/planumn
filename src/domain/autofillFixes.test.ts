@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pickCourses, placeCourses, type AutofillCourse } from "./autofill";
 import { createEmptyPlan } from "./plan";
 import { addCourse, addPriorCredit } from "./planOps";
+import type { CreditConstraint } from "./creditConstraints";
 import { evaluateProgram, type CoursesRule, type Program, type Rule } from "./requirements";
 
 /** Autofill fixes #182-#185 (Hadi's Claude, 2026-12-09). Ported from the QA pass 4 repros. */
@@ -84,5 +85,62 @@ describe("autofill fixes", () => {
     const a = program("Major A", [["Electives", courses("e1", [[3]], 1)]]);
     const { picks } = pickCourses([evaluateProgram(a, [])], new Set());
     expect(picks).toEqual([{ courseId: 3, reasons: ["Electives"] }]);
+  });
+
+  describe("#221: counted catalog-text credit constraints", () => {
+    const total = (credits: number): CreditConstraint => ({ kind: "total", credits, source: "override", sentence: "test" });
+    const maxOf = (credits: number, scope: string): CreditConstraint => ({ kind: "max", credits, scope, source: "override", sentence: "test" });
+    const credits = (id: number) => catalog[id]?.credits;
+    const audit = (ids: number[]) => ids.map((courseId) => ({ courseId, credits: catalog[courseId].credits }));
+    const run = (rule: Rule) => {
+      const prog = program("P", [["Electives", rule]]);
+      const res = evaluateProgram(prog, [], { catalogText: "count" });
+      const out = pickCourses([res], new Set(), credits);
+      const after = evaluateProgram(prog, audit(out.picks.map((p) => p.courseId)), { catalogText: "count" });
+      return { ...out, ids: out.picks.map((p) => p.courseId), satisfied: after.requirements[0].satisfied };
+    };
+
+    it("keeps picking open choices until a total is reached", () => {
+      // CSCI 1933 (4), 3081W (4), 3001 (3), 2011 (3): the one-course minimum alone leaves 4 of 12 credits.
+      const rule: CoursesRule = { ...courses("e", [[1], [2], [3], [4]], 1), constraints: [total(12)] };
+      const r = run(rule);
+      expect(r.skipped).toEqual([]);
+      expect(r.ids).toEqual([1, 2, 3, 4]);
+      expect(r.satisfied).toBe(true);
+    });
+
+    it("reports a total the open choices can't reach in skipped", () => {
+      const rule: CoursesRule = { ...courses("e", [[1], [2], [3], [4]], 1), constraints: [total(20)] };
+      const r = run(rule);
+      expect(r.skipped).toEqual(["Electives"]);
+      expect(r.satisfied).toBe(false);
+    });
+
+    it("never picks past a max cap", () => {
+      // The total (11) needs 3 + 4 + 4; "capA" allows 4 credits, so only one of its two 3-credit courses.
+      const a: CoursesRule = courses("capA", [[3], [4]], 0);
+      const b = courses("b", [[1], [2]], 1);
+      const all: Rule = { kind: "allOf", id: "all", name: "all", notes: null, children: [a, b], constraints: [total(11), maxOf(4, "capA")] };
+      const r = run(all);
+      expect(r.ids.filter((id) => id === 3 || id === 4)).toHaveLength(1);
+      expect(r.skipped).toEqual([]);
+      expect(r.satisfied).toBe(true);
+    });
+
+    it("skips a total that only the capped part could still add to", () => {
+      const a: CoursesRule = courses("capA", [[3], [4]], 0);
+      const b = courses("b", [[1]], 1);
+      const all: Rule = { kind: "allOf", id: "all", name: "all", notes: null, children: [a, b], constraints: [total(11), maxOf(4, "capA")] };
+      const r = run(all); // 4 (b) + 3 (one capA) = 7 of 11
+      expect(r.ids.filter((id) => id === 3 || id === 4)).toHaveLength(1);
+      expect(r.skipped).toEqual(["Electives"]);
+    });
+
+    it("ignores readings in a program that only shows them", () => {
+      const prog = program("P", [["Electives", { ...courses("e", [[1], [2], [3]], 1), constraints: [total(12)] }]]);
+      const { picks, skipped } = pickCourses([evaluateProgram(prog, [], { catalogText: "show" })], new Set(), credits);
+      expect(picks.map((p) => p.courseId)).toEqual([1]);
+      expect(skipped).toEqual([]);
+    });
   });
 });

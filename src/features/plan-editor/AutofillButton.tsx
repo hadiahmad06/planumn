@@ -33,7 +33,10 @@ function AutofillReview({ plan, onDone }: { plan: Plan; onDone: () => void }) {
 
   const planned = new Set(plannedCourseIds(plan));
   const credits = (id: CourseId) => (courses[id] ?? summaries[id])?.credits.min;
-  const { picks, skipped } = pickCourses(results, planned, credits);
+  const { picks, skipped } = pickCourses(results, planned, credits, (id) => {
+    const c = courses[id] ?? summaries[id];
+    return c ? courseCode(c) : null;
+  });
   const pickKey = picks.map((p) => p.courseId).join(",");
   useEffect(() => {
     if (pickKey) void fetchCourses(pickKey.split(",").map(Number));

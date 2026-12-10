@@ -2,7 +2,8 @@ import { courseLevel, equivalentCodes, type CourseId } from "./course";
 import { currentTerm, limitedHistoryLabel, offeringHistory } from "./health";
 import type { Plan } from "./plan";
 import { checkPrereqs, parsePrereqs, type PrereqNode } from "./prereqs";
-import { suggestedCourseId, type ProgramResult, type RuleResult } from "./requirements";
+import type { ConstraintProgress } from "./creditConstraints";
+import { evaluateRequirement, optionsOf, suggestedCourseId, type PlannedForAudit, type ProgramResult, type RequirementResult, type RuleResult } from "./requirements";
 import { academicYear, compareTerms, seasonOf, termLabel, type Season, type TermCode } from "./terms";
 
 /**
@@ -13,6 +14,8 @@ import { academicYear, compareTerms, seasonOf, termLabel, type Season, type Term
  *    meet its course and credit minimums. A course already picked for another requirement is preferred,
  *    so double-dips come first. "Any of" groups take their first workable branch; text-only rules can't
  *    be filled and are reported.
+ *    Counted catalog-text credit totals/minimums are chased too, up to any max cap; one that can't be
+ *    reached is reported in `skipped`.
  * 2. `placeCourses`: prerequisite order first, then each course goes into the earliest future term that
  *    historically offers it (after the term in progress), has room under the credit cap, and comes after its planned prerequisites.
  *    Hidden seasons and non-regular semesters (leave, prior credit) are skipped. Prerequisites outside
@@ -42,6 +45,71 @@ interface Picker {
   planned: ReadonlySet<CourseId>;
   picks: Map<CourseId, string[]>;
   credits: (id: CourseId) => number | undefined;
+  /** Course codes for planned courses ("EE 4111"), so catalog-text patterns and designators can match them. */
+  code?: (id: CourseId) => string | null | undefined;
+}
+
+/**
+ * Catalog-text credit constraints (C2) that count toward `satisfied` (see `countConstraints` in
+ * requirements.ts): a rule's or requirement's `total`/`min` reading that is unmet. Max readings never fail
+ * anything; they only cap totals, so they're a limit on what we may add. Each holder lists the rules whose
+ * open choices could raise its readings.
+ */
+function holders(req: RequirementResult): { progress: ConstraintProgress[]; roots: RuleResult[] }[] {
+  const out: { progress: ConstraintProgress[]; roots: RuleResult[] }[] = [];
+  if (req.catalogTextCounted && req.constraints) out.push({ progress: req.constraints, roots: req.rules });
+  const walk = (r: RuleResult) => {
+    if (r.catalogTextCounted && r.constraints) out.push({ progress: r.constraints, roots: [r] });
+    r.children?.forEach(walk);
+  };
+  req.rules.forEach(walk);
+  return out;
+}
+const isMin = (c: ConstraintProgress) => (c.constraint.kind === "total" || c.constraint.kind === "min") && c.met === false;
+const brokenMaxes = (hs: ReturnType<typeof holders>) => new Set(hs.flatMap((h, i) => h.progress.flatMap((c, j) => (c.constraint.kind === "max" && c.met === false ? [`${i}:${j}`] : []))));
+
+/**
+ * After the rules are filled: keep picking a requirement's open choices until its counted total/min
+ * readings are met, never past a max. Each candidate is tried against the real evaluator (same caps,
+ * parts and patterns as the checker); it's kept only if it raises the reading and breaks no max.
+ * Returns false when a reading can't be reached.
+ */
+function chaseConstraints(req: RequirementResult, reason: string, p: Picker, counted: boolean): boolean {
+  if (!counted) return true;
+  const codes = new Map(optionsOf(req.requirement.rules).flatMap((o) => o.rows.map((r) => [r.courseId, r.code] as const)));
+  const evaluate = (extra: CourseId[]) => {
+    const ids = [...new Set([...p.planned, ...p.picks.keys(), ...extra])];
+    const audit: PlannedForAudit[] = ids.map((courseId) => ({ courseId, credits: p.credits(courseId) ?? 3, code: p.code?.(courseId) ?? codes.get(courseId) ?? null }));
+    return evaluateRequirement(req.requirement, audit, true);
+  };
+  for (;;) {
+    const hs = holders(evaluate([]));
+    const at = hs.findIndex((h) => h.progress.some(isMin));
+    if (at < 0) return true;
+    const j = hs[at].progress.findIndex(isMin);
+    const before = hs[at].progress[j].planned ?? 0;
+    const broken = brokenMaxes(hs);
+    const taken = new Set([...p.planned, ...p.picks.keys()]);
+    const open = new Set<CourseId>();
+    const visit = (r: RuleResult) => {
+      if (r.rule.kind === "courses")
+        r.rule.choices.forEach((choice, i) => {
+          if (r.choiceMatches?.[i] != null) return;
+          const id = choice.options.map((o) => suggestedCourseId(o, taken)).find((x): x is CourseId => x != null);
+          if (id != null) open.add(id);
+        });
+      r.children?.forEach(visit);
+    };
+    hs[at].roots.forEach(visit);
+    const next = [...open].find((id) => {
+      const after = holders(evaluate([id]));
+      return (after[at]?.progress[j]?.planned ?? 0) > before && [...brokenMaxes(after)].every((k) => broken.has(k));
+    });
+    if (next == null) return false;
+    const reasons = p.picks.get(next) ?? [];
+    if (!reasons.includes(reason)) reasons.push(reason);
+    p.picks.set(next, reasons);
+  }
 }
 
 /** Fills one rule; returns false when it can't be filled from the listed courses. */
@@ -88,15 +156,16 @@ function fillRule(r: RuleResult, reason: string, p: Picker): boolean {
   return count >= rule.minCourses && credits >= rule.minCredits;
 }
 
-export function pickCourses(results: ProgramResult[], planned: ReadonlySet<CourseId>, credits: (id: CourseId) => number | undefined = () => undefined): PickResult {
-  const p: Picker = { planned, picks: new Map(), credits };
+export function pickCourses(results: ProgramResult[], planned: ReadonlySet<CourseId>, credits: (id: CourseId) => number | undefined = () => undefined, code?: (id: CourseId) => string | null | undefined): PickResult {
+  const p: Picker = { planned, picks: new Map(), credits, code };
   const skipped: string[] = [];
   for (const program of results)
     for (const req of program.requirements) {
       if (req.satisfied || req.units === 0) continue;
       // The program name is added when several are audited, for reasons and `skipped` alike (#185).
       const label = results.length > 1 ? `${program.program.name}: ${req.requirement.name}` : req.requirement.name;
-      const ok = req.rules.map((r) => fillRule(r, label, p)).every(Boolean);
+      // Then catalog-text credit totals/mins that still aren't met (only where the program counts them).
+      const ok = req.rules.map((r) => fillRule(r, label, p)).every(Boolean) && chaseConstraints(req, label, p, program.catalogTextCounted);
       if (!ok) skipped.push(label);
     }
   return { picks: [...p.picks].map(([courseId, reasons]) => ({ courseId, reasons })), skipped };
