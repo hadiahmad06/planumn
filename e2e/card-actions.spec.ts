@@ -71,3 +71,31 @@ test("the preview shows grades and terms as headings, no disclosure widgets, and
     await expect(catalog).toHaveAttribute("rel", /noopener/);
   }
 });
+
+test.describe("narrow cards (768px, three columns)", () => {
+  test.use({ viewport: { width: 768, height: 900 } });
+  test("credits stay visible, the (i) button steps aside, and the semester menu keeps a 24px target", async ({ stubbed: page }) => {
+    await openSeeded(page, seededPlan({ [fall]: [course.id] }));
+    const c = card(page, fall, course);
+    await expect(c).toContainText("4 cr");
+    await expect(c.getByText("4 cr").locator("visible=true").first()).toBeVisible();
+    await expect(semester(page, fall).getByRole("button", { name: `Course details for ${course.code}` })).toBeHidden();
+    const kebab = (await semester(page, fall).getByRole("button", { name: /options$/ }).boundingBox())!;
+    expect(kebab.width).toBeGreaterThanOrEqual(24);
+    await c.click(); // the card itself still opens the details
+    await expect(page.getByRole("dialog", { name: `${course.code} preview` })).toBeVisible();
+  });
+});
+
+test("a press on the (i) button that is dragged away does not open the preview", async ({ stubbed: page }) => {
+  await openSeeded(page, seededPlan({ [fall]: [course.id] }));
+  const box = (await semester(page, fall).getByRole("button", { name: `Course details for ${course.code}` }).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 9, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); // back on the button, but it was a drag
+  await page.mouse.up();
+  // Hovering shows the quick look; only a pinned preview has the "Grades by instructor" section.
+  await page.waitForTimeout(600);
+  await expect(page.getByRole("heading", { name: "Grades by instructor" })).toHaveCount(0);
+});

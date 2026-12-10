@@ -32,9 +32,25 @@ export interface CourseCardViewProps {
   colorKey: ColorKey;
   /** Let the title wrap to two lines instead of one truncated line (only for inert displays, where it can't be revealed). */
   wrapTitle?: boolean;
-  /** Leave room at the right edge for the editor's info button (an overlay the interactive card adds). */
+  /** Leave room at the right edge for the editor's info button, which only shows in a card at least 180px wide (container query on the card's <li>). */
   reserveEnd?: boolean;
 }
+
+/**
+ * Narrow cards (the 3-column grid on tablets): the credits can't share the code's row, so they move to the
+ * second row, and the editor's info button is hidden. Container queries on the card's <li> (CourseCard) and
+ * no-ops where there is no container (the home preview). Literal class names so Tailwind finds them.
+ */
+export const NARROW = {
+  /** Credits in the first row. */
+  creditsRow1: (elective?: boolean) => (elective ? "@max-[214px]:hidden" : "@max-[149px]:hidden"),
+  /** Credits in the second row. */
+  creditsRow2: (elective?: boolean) => (elective ? "hidden @max-[214px]:inline" : "hidden @max-[149px]:inline"),
+  creditsRow2Block: (elective?: boolean) => (elective ? "hidden @max-[214px]:block" : "hidden @max-[149px]:block"),
+  tightY: (elective?: boolean) => (elective ? "@max-[214px]:py-0" : "@max-[149px]:py-0"),
+  reserve: (elective?: boolean) => (elective ? "pr-2.5 @min-[250px]:pr-9" : "pr-2.5 @min-[180px]:pr-9"),
+  infoShown: (elective?: boolean) => (elective ? "hidden @min-[250px]:flex" : "hidden @min-[180px]:flex"),
+};
 
 export function CourseCardView({ course, lock, dragging, issues, elective, colorKey, wrapTitle, reserveEnd }: CourseCardViewProps) {
   return (
@@ -46,7 +62,7 @@ export function CourseCardView({ course, lock, dragging, issues, elective, color
       style={wrapTitle ? { minHeight: cardHeight(course) } : { height: cardHeight(course) }}
     >
       <span className="w-1 shrink-0" style={{ background: stripeColor(course, colorKey) }} />
-      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", reserveEnd ? "pr-9" : "pr-2.5")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", NARROW.tightY(elective), reserveEnd ? NARROW.reserve(elective) : "pr-2.5")}>
         <div className="flex items-center gap-1.5">
           <span className="shrink-0 font-semibold whitespace-nowrap">{course ? courseCode(course) : "…"}</span>
           {lock === "locked" && <LockIcon className="shrink-0 text-text-tertiary" size={12} aria-label="Locked" />}
@@ -56,9 +72,17 @@ export function CourseCardView({ course, lock, dragging, issues, elective, color
             </span>
           )}
           {elective && <span className={ELECTIVE_CHIP}>Elective</span>}
-          <span className="ml-auto min-w-0 truncate text-micro text-text-secondary">{course ? `${formatCredits(course.credits)} cr` : ""}</span>
+          <span className={cn("ml-auto min-w-0 truncate text-micro text-text-secondary", NARROW.creditsRow1(elective))}>{course ? `${formatCredits(course.credits)} cr` : ""}</span>
         </div>
-        {course && cardHeight(course) >= 52 && <span className={cn("text-micro text-text-secondary", wrapTitle ? "line-clamp-2" : "truncate")}>{course.title}</span>}
+        {course &&
+          (cardHeight(course) >= 52 ? (
+            <span className={cn("text-micro text-text-secondary", wrapTitle ? "line-clamp-2" : "truncate")}>
+              <span className={NARROW.creditsRow2(elective)}>{formatCredits(course.credits)} cr · </span>
+              {course.title}
+            </span>
+          ) : (
+            <span className={cn("text-micro text-text-secondary", NARROW.creditsRow2Block(elective))}>{formatCredits(course.credits)} cr</span>
+          ))}
       </div>
     </div>
   );
