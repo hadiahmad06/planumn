@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { courseCode, formatCredits, type CourseSummary } from "@/domain/course";
@@ -11,18 +12,50 @@ import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ActionMenu } from "@/components/ui/Menu";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { courseActions } from "./courseActions";
-import { AlertIcon, CloseIcon, LockIcon } from "@/components/ui/icons";
+import { AlertIcon, CloseIcon, InfoIcon, LockIcon } from "@/components/ui/icons";
 import type { HealthIssue } from "@/domain/health";
 import { useCourseCache, useCourseInfo } from "@/features/catalog/courseCache";
 import { useIsElective } from "@/features/requirements/useElective";
 import { usePreviewStore } from "@/features/preview/store";
-import { CourseCardView, ELECTIVE_CHIP, cardHeight, type CourseCardViewProps } from "./CourseCardView";
+import { CourseCardView, ELECTIVE_CHIP, NARROW, cardHeight, type CourseCardViewProps } from "./CourseCardView";
 import { plannedId, type DragData } from "./dnd";
 import { useDisplaySettings, type ColorKey } from "./displaySettings";
 import { hoverCourse, planActions, usePlanStore } from "./store";
 import { moveFullLabel, moveTargets, moveTo } from "./moveCourse";
 
 const NO_PROGRAMS: string[] = [];
+
+/**
+ * Always-visible "course details" button (Hadi, 2026-12-10: course info must not hide behind a click on the card
+ * body). A sibling of the card's own button, in the top right corner the face leaves free (`reserveEnd`).
+ */
+function CourseInfoButton({ code, elective, onOpen }: { code: string; elective?: boolean; onOpen: () => void }) {
+  const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  return (
+    <button
+      type="button"
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        press.current = { x: e.clientX, y: e.clientY, moved: false };
+      }}
+      onPointerMove={(e) => {
+        const p = press.current;
+        if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) p.moved = true;
+      }}
+      onClick={() => {
+        // Only a real click opens the preview: a press that travelled (a drag attempt) does not.
+        const moved = press.current?.moved;
+        press.current = null;
+        if (!moved) onOpen();
+      }}
+      aria-label={`Course details for ${code}`}
+      title="Course details"
+      className={cn("absolute top-1/2 right-1.5 z-10 size-6 -translate-y-1/2 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none", NARROW.infoShown(elective))}
+    >
+      <InfoIcon size={16} />
+    </button>
+  );
+}
 
 const ELECTIVE_TEXT = "Elective: counts toward none of your programs' requirements";
 
@@ -37,7 +70,7 @@ function CourseCardTips({ course, lock, issues, elective }: { course: CourseSumm
   const hit = "relative before:absolute before:-inset-2 before:content-['']"; // >= 24px target around a 12px icon
   return (
     <div className="pointer-events-none absolute inset-0 flex pl-1">
-      <div className="flex min-w-0 flex-1 flex-col justify-center px-2.5 py-1">
+      <div className={cn("flex min-w-0 flex-1 flex-col justify-center px-2.5 py-1", NARROW.tightY(elective))}>
         <div className="flex items-center gap-1.5">
           <span className="invisible shrink-0 font-semibold whitespace-nowrap" aria-hidden>
             {course ? courseCode(course) : "…"}
@@ -58,7 +91,7 @@ function CourseCardTips({ course, lock, issues, elective }: { course: CourseSumm
             </span>
           )}
         </div>
-        {course && cardHeight(course) >= 52 && <span className="invisible text-micro">.</span>}
+        {course && (cardHeight(course) >= 52 ? <span className="invisible text-micro">.</span> : <span className={cn("invisible text-micro", NARROW.creditsRow2Block(elective))}>.</span>)}
       </div>
     </div>
   );
@@ -67,7 +100,7 @@ function CourseCardTips({ course, lock, issues, elective }: { course: CourseSumm
 /** The card's face for the editor: the shared presentational face with the visitor's saved colour setting. */
 export function CourseCardFace(props: Omit<CourseCardViewProps, "colorKey"> & { colorKey?: ColorKey }) {
   const savedColorKey = useDisplaySettings((s) => s.colorKey);
-  return <CourseCardView {...props} colorKey={props.colorKey ?? savedColorKey} />;
+  return <CourseCardView {...props} colorKey={props.colorKey ?? savedColorKey} reserveEnd />;
 }
 
 export function CourseCard({ term, index, planned, issues, sortableId }: { sortableId?: string; term: TermCode; index: number; planned: PlannedCourse; issues?: HealthIssue[] }) {
@@ -99,7 +132,7 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
 
   if (mobile) {
     return (
-      <li className="relative list-none">
+      <li className="@container relative list-none">
         <ActionMenu
           actions={actions}
           trigger={
@@ -109,6 +142,7 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
           }
         />
         <CourseCardTips course={course} lock={planned.lock} issues={issues} elective={elective} />
+        {course && <CourseInfoButton code={code} elective={elective} onOpen={() => openPreview(planned.id)} />}
       </li>
     );
   }
@@ -118,7 +152,7 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
       <li
         ref={setNodeRef}
         style={{ transform: CSS.Translate.toString(transform), transition }}
-        className={cn("group relative list-none", isDragging && "opacity-40")}
+        className={cn("group @container relative list-none", isDragging && "opacity-40")}
         onMouseEnter={() => hoverCourse(planned.id)}
         onMouseLeave={() => hoverCourse(null)}
       >
@@ -151,6 +185,7 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
           {face}
         </button>
         <CourseCardTips course={course} lock={planned.lock} issues={issues} elective={elective} />
+        {course && <CourseInfoButton code={code} elective={elective} onOpen={() => openPreview(planned.id)} />}
         {!locked && (
           // ‹ › snap to the previous / next term the course is offered in (Hadi, 2026-10-27).
           <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex">

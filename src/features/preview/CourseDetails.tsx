@@ -8,6 +8,7 @@ import { TWIN_CITIES_LIBED } from "@/domain/libed";
 import { termLabel } from "@/domain/terms";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
 import { cn } from "@/components/ui/cn";
+import { buttonClasses, Button } from "@/components/ui/Button";
 import { LockIcon } from "@/components/ui/icons";
 import { useLibEd } from "@/features/libed/useLibEd";
 import { planActions, usePlanStore } from "@/features/plan-editor/store";
@@ -124,42 +125,40 @@ function PlanStatus({ course }: { course: Details }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-micro">
       <span className="text-text-secondary">In your plan: {terms.map((s) => termLabel(s.index)).join(", ")}</span>
-      <button
-        type="button"
+      <Button
+        variant={locked ? "primary" : "secondary"}
+        size="sm"
+        icon={<LockIcon size={14} />}
         aria-pressed={locked}
         onClick={() => terms.forEach((s) => planActions.setLock(s.index, course.id, locked ? "unlocked" : "locked"))}
-        className={cn(
-          "ml-auto flex items-center gap-1 rounded-full border px-2 py-0.5 focus-visible:outline-2 focus-visible:outline-accent",
-          locked ? "border-accent bg-accent-soft text-accent" : "border-border text-text-secondary hover:text-accent",
-        )}
+        className="ml-auto"
       >
-        <LockIcon size={11} />
         {locked ? "Locked (taken)" : "Lock as taken"}
-      </button>
+      </Button>
     </div>
   );
 }
 
 function More({ course }: { course: Details }) {
   const url = course.catalogUrl && /^https?:\/\//i.test(course.catalogUrl) ? course.catalogUrl : null;
-  const summary = "cursor-pointer rounded-row py-1 text-micro font-semibold tracking-wide text-text-secondary uppercase hover:text-accent";
+  const heading = "font-semibold text-text-primary";
   return (
-    <div className="flex flex-col border-t border-border pt-1">
-      <details>
-        <summary className={summary}>Grades by instructor</summary>
-        <div className="pb-2 text-body">
+    <div className="flex flex-col gap-3 border-t border-border pt-3">
+      <section>
+        {/* InstructorInsights renders its own "Grades by instructor" heading (same style as "Terms recorded"). */}
+        <div className="text-body">
           <InstructorInsights courseId={course.id} />
         </div>
-      </details>
-      <details>
-        <summary className={summary}>Terms recorded</summary>
-        <p className="pb-2 text-micro leading-relaxed text-text-secondary">
+      </section>
+      <section>
+        <h4 className={heading}>Terms recorded</h4>
+        <p className="pt-1 text-micro leading-relaxed text-text-secondary">
           {course.termsOffered.length ? course.termsOffered.map((t) => (/^1\d{2}[359]$/.test(t) ? termLabel(t) : t)).join(", ") : "No offering history."}{" "}
           Past offerings are a guide, not a guarantee. Grade data runs through {CATALOG_DATA_THROUGH}.
         </p>
-      </details>
+      </section>
       {url && (
-        <a href={url} target="_blank" rel="noopener noreferrer" className="self-start py-1 text-micro font-medium text-accent underline">
+        <a href={url} target="_blank" rel="noopener noreferrer" className={buttonClasses({ variant: "secondary", size: "sm", className: "self-start" })}>
           Open in the UMN catalog ↗
         </a>
       )}
@@ -200,8 +199,8 @@ export function CourseDetails({ course, variant = "pinned" }: { course: Details;
       <Facts course={course} />
       <PlanStatus course={course} />
       <Prerequisites text={course.prereqText} />
-      <More course={course} />
       <Description text={course.description} alwaysOpen={false} />
+      <More course={course} />
     </div>
   );
 }

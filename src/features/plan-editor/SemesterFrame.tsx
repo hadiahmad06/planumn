@@ -38,22 +38,23 @@ export function SemesterFrame({
       ref={sectionRef}
       aria-label={label}
       className={cn(
-        "flex min-h-40 min-w-0 flex-col rounded-card border bg-sunken/60 p-2 transition-colors",
+        "@container flex min-h-40 min-w-0 flex-col rounded-card border bg-sunken/60 p-2 transition-colors",
         state === "over" ? "border-accent bg-accent-soft/60" : state === "selected" ? "border-accent" : "border-transparent",
       )}
     >
-      <header className="mb-2 flex items-center gap-2 px-1">
+      <header className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
         <h3>{heading}</h3>
         {kindLabel && (
           <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-medium text-accent" title={`${label}: ${kindLabel}`}>
             {kindLabel}
           </span>
         )}
-        <span className="ml-auto flex items-center gap-1.5 text-micro text-text-secondary">
-          {badge}
-          {credits} cr
+        {/* The workload pill drops to its own line when the column is narrow (tablet grid), keeping credits and menu beside the name. */}
+        {badge && <span className="ml-auto @max-[249px]:order-last @max-[249px]:basis-full @max-[249px]:text-right">{badge}</span>}
+        <span className={cn("flex shrink-0 items-center gap-2 @max-[249px]:ml-auto", !badge && "ml-auto")}>
+          <span className="text-micro whitespace-nowrap text-text-secondary">{credits} cr</span>
+          {menu}
         </span>
-        {menu}
       </header>
       {children}
     </section>

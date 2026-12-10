@@ -32,6 +32,8 @@ export const DotsIcon = (p: IconProps) => (
     <circle cx="12.5" cy="8" r="0.6" fill="currentColor" />
   </Icon>
 );
+export const CalendarIcon = (p: IconProps) => <Icon {...p}><rect x="2.5" y="3.4" width="11" height="10" rx="1.6" /><path d="M2.5 6.6h11M5.6 2v2.6M10.4 2v2.6" /></Icon>;
+export const InfoIcon = (p: IconProps) => <Icon {...p}><circle cx="8" cy="8" r="5.6" /><path d="M8 7.2v3.6" /><circle cx="8" cy="5.2" r="0.5" fill="currentColor" /></Icon>;
 export const LockIcon = (p: IconProps) => (
   <Icon {...p}><rect x="3.5" y="7" width="9" height="6" rx="1.2" /><path d="M5.5 7V5.2a2.5 2.5 0 015 0V7" /></Icon>
 );

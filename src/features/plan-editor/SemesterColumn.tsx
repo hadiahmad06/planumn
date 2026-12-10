@@ -5,10 +5,12 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useState } from "react";
 import { formatCredits } from "@/domain/course";
 import { placeholderCredits, SEMESTER_KINDS, semesterKindLabel, type Semester } from "@/domain/plan";
-import { termLabel } from "@/domain/terms";
+import { compareTerms, termLabel } from "@/domain/terms";
+import { currentTerm } from "@/domain/health";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { cn } from "@/components/ui/cn";
-import { DotsIcon } from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
+import { CalendarIcon, DotsIcon, PlusIcon } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/Menu";
 import { useCreditTotal } from "@/features/catalog/courseCache";
 import { CourseCard } from "./CourseCard";
@@ -23,6 +25,20 @@ import type { HealthIssue } from "@/domain/health";
 import { planActions, useEditorUi } from "./store";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import { useIsMobile } from "@/hooks/useIsMobile";
+
+/** Quiet "Add placeholder" affordance: muted until hovered or focused, 24px+ target, so a plan full of empty semesters stays calm. */
+function AddPlaceholderLink({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 whitespace-nowrap text-micro font-medium text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:bg-accent-soft focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none"
+    >
+      <PlusIcon size={12} />
+      Add placeholder
+    </button>
+  );
+}
 
 export function SemesterColumn({ semester, issues }: { semester: Semester; issues: Map<string, HealthIssue[]> }) {
   const data: DropData = { type: "semester", term: semester.index };
@@ -56,6 +72,9 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
   const prior = semester.kind === "prior";
   const remove = () => (semester.courses.length || slots.length ? setConfirming(true) : planActions.removeSemester(semester.index));
 
+  // Register is for the semester in progress and later ones; a past semester's courses are already taken.
+  const canRegister = !prior && semester.courses.length > 0 && compareTerms(semester.index, currentTerm(new Date())) >= 0;
+
   const ids = cardIds(semester.index, semester.courses);
   return (
     // Right-clicking a course opens the course menu instead (Radix skips the outer menu then).
@@ -72,7 +91,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
           aria-label={selected ? `${label}, selected: + and Enter add courses here` : `Select ${label}: + and Enter add courses here`}
           title={selected ? "Deselect" : "Select: + and Enter add courses here"}
           className={cn(
-            "rounded-row text-micro font-semibold tracking-wide uppercase hover:text-accent",
+            "rounded-row text-micro font-semibold tracking-wide whitespace-nowrap uppercase hover:text-accent",
             selected ? "text-accent" : "text-text-secondary",
           )}
         >
@@ -85,7 +104,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
       menu={
         <Menu
           trigger={
-            <button type="button" aria-label={`${label} options`} className="flex h-6 w-6 items-center justify-center rounded-row text-text-tertiary hover:bg-surface hover:text-text-primary">
+            <button type="button" aria-label={`${label} options`} className="-my-1 -mr-1 flex size-8 min-w-8 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-accent">
               <DotsIcon />
             </button>
           }
@@ -111,16 +130,25 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
             <PlaceholderCard key={slot.key} term={semester.index} slot={slot} />
           ))}
           {semester.courses.length === 0 && slots.length === 0 && (
-            <li className="flex flex-1 list-none items-center justify-center rounded-card border border-dashed border-border-strong/70 py-6 text-micro text-text-tertiary">
+            <li className="flex flex-1 list-none flex-col items-center justify-center gap-1 rounded-card border border-dashed border-border-strong/70 px-2 py-4 text-center text-micro text-text-tertiary">
               {prior
                 ? "Drag the UMN equivalents of AP, IB or transfer courses here, or add a placeholder"
                 : mobile
                   ? "Add from search or Requirements"
                   : "Drop courses here"}
+              <AddPlaceholderLink onClick={() => setAddingSlot(true)} />
             </li>
           )}
         </ul>
       </SortableContext>
+      {canRegister && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <Button variant="secondary" size="sm" icon={<CalendarIcon size={14} />} onClick={() => setRegistering(true)} aria-label={`Register for ${label}`}>
+            Register
+          </Button>
+          <AddPlaceholderLink onClick={() => setAddingSlot(true)} />
+        </div>
+      )}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
