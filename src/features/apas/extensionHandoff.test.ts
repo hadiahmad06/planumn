@@ -181,6 +181,20 @@ describe("background: all-audits import keeps the import alive between reports",
     expect(b.sent.at(-1)!.message).toMatchObject({ type: P.STATUS, nonce: NONCE, status: "stopped" });
   });
 
+  it("endImport (Stop, too-large page) ends the import and tells the page it stopped; only the import's APAS tab may do it", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    await b.call({ kind: "report", report, batch: batch(1) }, b.fromApas(100));
+    expect(await b.call({ kind: "endImport" }, b.fromApas(555))).toEqual({ ok: false, error: "no-import" });
+    expect(await b.call({ kind: "endImport" }, b.fromSite())).toEqual({ ok: false, error: "rejected" });
+    expect(await b.call({ kind: "endImport" }, { tab: { id: 100 }, url: "https://evil.example/" })).toEqual({ ok: false, error: "rejected" });
+    expect(b.store.pendingImport).toBeDefined();
+    expect(await b.call({ kind: "endImport" }, b.fromApas(100))).toEqual({ ok: true });
+    expect(b.store.pendingImport).toBeUndefined();
+    expect(b.sent.at(-1)!).toMatchObject({ tabId: 1, message: { type: P.STATUS, nonce: NONCE, status: "stopped" } });
+    expect(await b.call({ kind: "endImport" }, b.fromApas(100))).toEqual({ ok: false, error: "no-import" });
+  });
+
   it("never stores a report of a batch", async () => {
     const b = loadBackground();
     await b.call({ kind: "start", nonce: NONCE }, b.fromSite());

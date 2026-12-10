@@ -336,6 +336,15 @@
       ? `${progress.sent} of ${progress.total} reports already reached planu.mn and stay there.`
       : "";
 
+  /**
+   * The batch ends on this side (too-large page, Stop): tell the background to end the pending import and tell planu.mn
+   * ("stopped"), so the site leaves "stay on this page". Delivery failures don't need it: the background ended those itself.
+   */
+  async function endImport() {
+    const res = await sendToExtension({ kind: "endImport" });
+    invalidated(res);
+  }
+
   /** One audit of the batch failed to deliver: the batch ends (the background already ended the import) and the bar says how far it got. */
   async function failBatch(res, auto) {
     const n = auto.index + 1;
@@ -348,6 +357,10 @@
     timers.clear();
     await setAuto(null);
     if (dead) return;
+    if (res?.error === "too-large") {
+      await endImport();
+      if (dead) return;
+    }
     const gone = res?.error === "stale-tab" || res?.error === "no-import" || res?.error === "page-not-listening";
     progress = { sent: auto.index, total };
     show(gone ? "The planu.mn import page was closed or changed" : `Couldn't send report ${n} of ${total}`, [{ label: "Not now", onClick: () => host.remove() }], {
@@ -422,7 +435,7 @@
     ], { detail: "Nothing is sent to planu.mn until you click Send." });
   }
 
-  async function stop(text, tone = "info", detail) {
+  async function stop(text, tone = "info", detail, byStudent = false) {
     stopped = true;
     autoMode = false;
     forgetMin();
@@ -433,12 +446,22 @@
     timers.clear();
     await setAuto(null);
     if (dead) return;
+    if (byStudent && progress && progress.total > 1) {
+      // The student pressed Stop mid-batch: end the import for good, so planu.mn doesn't keep waiting for reports that will not come.
+      await endImport();
+      if (dead) return;
+      show(text ?? "Stopped", [{ label: "Not now", onClick: () => host.remove() }], {
+        tone,
+        detail: detail ?? `${sentNote()} The rest weren't sent. Reopen the import on planu.mn to start again.`.trim(),
+      });
+      return;
+    }
     show(text ?? "Stopped", [
       { label: "Send this page", kind: "primary", onClick: () => void send() },
       { label: "Not now", onClick: () => host.remove() },
     ], { tone, detail: detail ?? `${sentNote()} Open the report you want, then send it yourself, or close this tab.`.trim() });
   }
-  const stopButton = { label: "Stop", onClick: () => void stop() };
+  const stopButton = { label: "Stop", onClick: () => void stop(undefined, "info", undefined, true) };
 
   /**
    * Completed audits on the list page, newest first: [{ id, program, code, href }]. program is the link's text (what the bar

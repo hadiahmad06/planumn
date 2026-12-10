@@ -44,6 +44,7 @@ function world(opts: { audits: SiteAudit[]; replyToReport?: (n: number) => unkno
   const site = { ranAt: null as number | null };
   let loads = 0;
   let current = "";
+  let bigPages = false;
   let navsAtLoad = 0;
   let reloadsAtLoad = 0;
 
@@ -146,7 +147,7 @@ function world(opts: { audits: SiteAudit[]; replyToReport?: (n: number) => unkno
       return (parts[sel] = e);
     };
     const host = mkEl();
-    host.getHTML = () => `<html>${u.search}</html>`;
+    host.getHTML = () => (bigPages ? "x".repeat(5 * 1024 * 1024 + 1) : `<html>${u.search}</html>`);
     host.attachShadow = () => ({ append() {}, querySelector: part, activeElement: null });
     const isAudit = u.pathname.endsWith("/audit/read.html");
     const rowsNow = () => opts.audits
@@ -234,6 +235,8 @@ function world(opts: { audits: SiteAudit[]; replyToReport?: (n: number) => unkno
     site,
     now: () => clock,
     bg,
+    /** From now on every audit page is over the size limit. */
+    bigPages: () => void (bigPages = true),
     get loads() {
       return loads;
     },
@@ -366,12 +369,35 @@ describe("all-audits import: Stop, failures, timeout", () => {
     await p.advance(120_000);
     expect(w.navs.length).toBe(navsAtStop);
     expect(ids(w)).toEqual(["EE"]);
-    expect(w.pending()?.auto).toBeNull();
+    expect(w.pending()).toBeUndefined();
     expect(p.title()).toBe("Stopped");
     expect(p.detail()).toMatch(/1 of 3 reports already reached planu\.mn/);
-    expect(p.labels()).toEqual(["Send this page", "Not now"]);
-    // the import is still open for a manual send; the report that goes now is a single one and ends it
-    expect(w.pending()?.delivered).toBe(1);
+    // the import is over: the background dropped it and planu.mn was told, so the site doesn't keep waiting
+    expect(p.labels()).toEqual(["Not now"]);
+    expect(w.pending()).toBeUndefined();
+    expect(w.toPlanumn.at(-1)).toMatchObject({ type: P.STATUS, nonce: NONCE, status: "stopped" });
+  });
+
+  it("a page too large to send ends the batch: the background drops the import and planu.mn is told", async () => {
+    const w = world({ audits: threeAudits() });
+    await w.start();
+    let p = await w.runAutomatically();
+    for (let i = 0; i < 60 && ids(w).length < 1; i++) p = (await w.step(p)) ?? p;
+    expect(ids(w)).toEqual(["EE"]);
+    w.bigPages(); // the next audit's page is over the limit
+    const last = await w.follow(p);
+    expect(ids(w)).toEqual(["EE"]);
+    expect(w.pending()).toBeUndefined();
+    expect(last.labels()).toEqual(["Not now"]);
+    expect(w.toPlanumn.at(-1)).toMatchObject({ type: P.STATUS, nonce: NONCE, status: "stopped" });
+  });
+
+  it("endImport from any tab but the import's APAS tab changes nothing", async () => {
+    const w = world({ audits: threeAudits() });
+    await w.start();
+    expect(await w.bg({ kind: "endImport" }, { tab: { id: 77 }, url: `${APAS}/x` })).toMatchObject({ ok: false });
+    expect(await w.bg({ kind: "endImport" }, { tab: { id: 1 }, url: `${SITE}/plan/apas` })).toMatchObject({ ok: false });
+    expect(w.pending()).toBeDefined();
   });
 
   it("a delivery that fails mid-batch stops the batch, says how many were sent, and tells the page", async () => {
