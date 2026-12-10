@@ -23,6 +23,13 @@ export function TranscriptImport() {
   const statusRef = useRef<HTMLParagraphElement>(null);
   const resultRef = useRef<HTMLHeadingElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
+  // A file picked before hydration never fired React's onChange, which would leave "Find my courses"
+  // disabled with a file visibly chosen. Pick it up from the input on mount.
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const picked = inputRef.current?.files?.[0];
+    if (picked) setFile(picked);
+  }, []);
   useEffect(() => {
     if (pending) statusRef.current?.focus();
     else if (result) resultRef.current?.focus();
@@ -109,6 +116,7 @@ export function TranscriptImport() {
         </label>
         <input
           id="transcript"
+          ref={inputRef}
           type="file"
           accept="application/pdf,.pdf"
           required

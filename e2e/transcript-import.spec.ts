@@ -1,15 +1,27 @@
 import path from "node:path";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 /** Keyboard focus through the transcript import (#218). Hadi's Claude, 2026-12-10. */
 
 const PDF = path.resolve("src/features/transcript/fixtures/synthetic-two-column.pdf");
 
+/** Choose a file once the page has hydrated: a file set before that never reaches React's state,
+ * so "Find my courses" stays disabled (seen on the slower Workers build). */
+async function chooseFile(page: Page, file: Parameters<Locator["setInputFiles"]>[0]) {
+  const input = page.getByLabel("Unofficial transcript PDF");
+  const submit = page.getByRole("button", { name: "Find my courses" });
+  await expect(async () => {
+    await input.setInputFiles(file);
+    await expect(submit).toBeEnabled({ timeout: 500 });
+  }).toPass();
+  return submit;
+}
+
 test("transcript import keeps keyboard focus: result heading, then the opened plan", async ({ stubbed: page }) => {
   await page.goto("/plan/import");
   // No autosave in this browser: nothing to keep, so no "Keep existing autosave" link.
-  await page.getByLabel("Unofficial transcript PDF").setInputFiles(PDF);
-  const submit = page.getByRole("button", { name: "Find my courses" });
+  const submit = await chooseFile(page, PDF);
   await submit.focus();
   await page.keyboard.press("Enter");
   const heading = page.getByRole("heading", { name: /course entries matched/ });
@@ -25,12 +37,26 @@ test("transcript import keeps keyboard focus: result heading, then the opened pl
 
 test("transcript import moves focus to the error when the file is rejected", async ({ stubbed: page }) => {
   await page.goto("/plan/import");
-  await page.getByLabel("Unofficial transcript PDF").setInputFiles({
+  const submit = await chooseFile(page, {
     name: "notes.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("not a pdf"),
   });
-  await page.getByRole("button", { name: "Find my courses" }).focus();
+  await submit.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main").getByRole("alert")).toBeFocused();
+});
+
+test("a PDF chosen before the page hydrates still enables Find my courses", async ({ stubbed: page }) => {
+  // Hold the JS chunks so the file is chosen on the server-rendered page, then let hydration run.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/_next/static/chunks/**", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/plan/import", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Unofficial transcript PDF").setInputFiles(PDF);
+  release();
+  await expect(page.getByRole("button", { name: "Find my courses" })).toBeEnabled();
 });
