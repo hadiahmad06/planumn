@@ -10,8 +10,12 @@ import { useRailTool, publishDoubleDipCount, type DipCount } from "./railTools";
 import { useCourseCache } from "@/features/catalog/courseCache";
 import { useLibEd } from "@/features/libed/useLibEd";
 import { OptionChip } from "./RequirementItem";
+import { FinderRowsSkeleton } from "./RequirementsSkeleton";
 
 const SHOWN = 8;
+
+const INTRO =
+  "Courses not in your plan yet that count toward two or more things you haven't finished: requirements of your programs, or Lib Ed designations none of your courses have. Check with your advisor that a course may count twice.";
 
 function TargetChip({ target, showProgram }: { target: DipTarget; showProgram: boolean }) {
   const text = target.kind === "libed" ? `Lib Ed: ${target.label}` : showProgram ? `${target.programName}: ${target.name}` : target.name;
@@ -32,7 +36,7 @@ function TargetChip({ target, showProgram }: { target: DipTarget; showProgram: b
  * B12 double-dip finder: unplanned courses that count toward two or more unfinished requirements or
  * uncovered Lib Ed designations at once. Drag a course into a semester, or click it for its preview.
  */
-export function DoubleDipFinder({ plan, results }: { plan: Plan; results: ProgramResult[] }) {
+export function DoubleDipFinder({ plan, results, loading = false }: { plan: Plan; results: ProgramResult[]; loading?: boolean }) {
   const [open, setOpen] = useState(true);
   const toggleRef = useRailTool("double-dips", setOpen);
   const [showAll, setShowAll] = useState(false);
@@ -51,6 +55,19 @@ export function DoubleDipFinder({ plan, results }: { plan: Plan; results: Progra
     publishDoubleDipCount(count);
     return () => publishDoubleDipCount(null);
   }, [count]);
+  // #214: while the programs load, hold the finder's space (header, intro, a few silent rows) so what is below doesn't jump.
+  if (results.length === 0 && loading)
+    return (
+      <section className="flex scroll-mt-2 flex-col gap-2 border-t border-border pt-4" aria-label="Double-dip finder" aria-busy="true">
+        <div className="flex items-baseline gap-2 max-lg:min-h-6 max-lg:items-center">
+          <h3 className="min-w-0 flex-1 font-semibold">Double-dip finder</h3>
+          <span aria-hidden className="shrink-0 text-micro text-text-secondary">…</span>
+          <span aria-hidden className="text-micro text-text-tertiary opacity-0">▶</span>
+        </div>
+        <p className="text-micro text-text-tertiary">{INTRO}</p>
+        <FinderRowsSkeleton />
+      </section>
+    );
   if (results.length === 0) return null;
   // L11: the listed option a dip suggests, so its chip carries every row of the course (the "also counts" tooltip).
   const listed = new Map<number, CourseOption>();
@@ -63,16 +80,14 @@ export function DoubleDipFinder({ plan, results }: { plan: Plan; results: Progra
     <section className="flex scroll-mt-2 flex-col gap-2 border-t border-border pt-4" aria-label="Double-dip finder">
       <button ref={toggleRef} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Double-dip finder</h3>
-        <span className="shrink-0 text-micro text-text-secondary">{dips.length} found</span>
+        <span className="shrink-0 text-micro text-text-secondary">
+          {dips.length} found{pending > 0 && !error ? "…" : ""}
+        </span>
         <span aria-hidden className={cn("text-micro text-text-tertiary transition-transform", open && "rotate-90")}>▶</span>
       </button>
       {open && (
         <>
-          <p className="text-micro text-text-tertiary">
-            Courses not in your plan yet that count toward two or more things you haven&apos;t finished: requirements of
-            your programs, or Lib Ed designations none of your courses have. Check with your advisor that a course may
-            count twice.
-          </p>
+          <p className="text-micro text-text-tertiary">{INTRO}</p>
           {error && (
             <p className="text-micro text-danger">
               {error}{" "}
@@ -81,7 +96,10 @@ export function DoubleDipFinder({ plan, results }: { plan: Plan; results: Progra
               </button>
             </p>
           )}
-          {pending > 0 && !error && <p className="text-micro text-text-tertiary">Checking Lib Ed for {pending} course{pending === 1 ? "" : "s"}…</p>}
+          {/* The count above carries a "…" while Lib Ed is checked: a text line here would push the list down, then back. */}
+          <p role="status" className="sr-only">
+            {pending > 0 && !error ? `Checking Lib Ed for ${pending} course${pending === 1 ? "" : "s"}` : ""}
+          </p>
           {dips.length === 0 && pending === 0 && !error && <p className="text-text-tertiary">No double-dips left for your unfinished requirements.</p>}
           <ul className="flex flex-col gap-2">
             {visible.map((d) => {
