@@ -292,9 +292,14 @@ test("editor: Autofill is the primary header action and says why it is off witho
 test("rail Tools strip scrolls to, expands and focuses a finder (Hadi's Claude)", async ({ stubbed: page }) => {
   await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
   const tools = page.getByRole("group", { name: "Planning tools" });
+  const scrollBefore = await page.evaluate(() => window.scrollY);
   await tools.getByRole("button", { name: "Find a minor" }).click();
   const toggle = page.getByRole("region", { name: "Minor finder" }).getByRole("button", { name: /^Minor finder/ });
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  // The rail scrolls itself: the window stays put and the toggle ends up fully visible below the 56px header.
+  await expect.poll(async () => (await toggle.boundingBox())!.y).toBeGreaterThanOrEqual(56);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+  await expect(toggle).toBeInViewport({ ratio: 1 });
   await expect(tools.getByRole("button", { name: /^Double-dips/ })).toBeVisible();
 });

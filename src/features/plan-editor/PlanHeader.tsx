@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Button } from "@/components/ui/Button";
+import { useRef, useState } from "react";
+import { buttonClasses } from "@/components/ui/Button";
 import { DotsIcon, HistoryIcon, DownloadIcon } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/Menu";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -57,11 +57,12 @@ export function PlanHeader({ plan }: { plan: Plan }) {
   const mobile = useIsMobile();
   const exporter = useExportPlan();
   const [catalogRequest, setCatalogRequest] = useState(0);
+  const moreTrigger = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="flex min-w-[19rem] flex-1 flex-col gap-0.5 max-sm:min-w-0">
+        <div className="flex min-w-[19rem] flex-1 flex-col gap-0.5 max-sm:min-w-0 max-sm:basis-full">
           <EditableTitle title={plan.title} />
           <p className="flex flex-wrap items-center gap-x-2 px-1 text-[13px] text-text-secondary [&>span]:whitespace-nowrap">
             <span>
@@ -81,9 +82,9 @@ export function PlanHeader({ plan }: { plan: Plan }) {
             <>
               <Menu
                 trigger={
-                  <Button variant="secondary" size="sm" aria-label="More plan actions" className="px-3">
+                  <button ref={moreTrigger} type="button" aria-label="More plan actions" className={buttonClasses({ variant: "secondary", size: "sm", className: "px-3" })}>
                     <DotsIcon />
-                  </Button>
+                  </button>
                 }
               >
                 <MenuItem onSelect={() => void exporter.download()} disabled={exporter.pending || !exporter.plan}>
@@ -93,7 +94,7 @@ export function PlanHeader({ plan }: { plan: Plan }) {
                   <span className="flex items-center gap-2"><HistoryIcon /> Catalog updates</span>
                 </MenuItem>
               </Menu>
-              <CatalogUpdates hideTrigger openRequest={catalogRequest} />
+              <CatalogUpdates hideTrigger openRequest={catalogRequest} returnFocusTo={moreTrigger} />
             </>
           ) : (
             <ExportPlanButton exporter={exporter} />

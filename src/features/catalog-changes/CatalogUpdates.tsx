@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { HistoryIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/Modal";
@@ -18,7 +18,7 @@ import {
 
 type Result = { check: CatalogCheck; history: CatalogHistory };
 /** Written by Michael's Codex. Manual observations and explicit reference acknowledgement; no plan writes. */
-export function CatalogUpdates({ hideTrigger = false, openRequest = 0 }: { hideTrigger?: boolean; openRequest?: number } = {}) {
+export function CatalogUpdates({ hideTrigger = false, openRequest = 0, returnFocusTo }: { hideTrigger?: boolean; openRequest?: number; returnFocusTo?: RefObject<HTMLElement | null> } = {}) {
   const [open, setOpen] = useState(false),
     [pending, setPending] = useState(false),
     [error, setError] = useState("");
@@ -141,6 +141,8 @@ export function CatalogUpdates({ hideTrigger = false, openRequest = 0 }: { hideT
           if (!next) {
             controller.current?.abort();
             setPending(false);
+            // Opened from a menu item (no trigger of our own): give focus back to the menu's trigger.
+            if (returnFocusTo) setTimeout(() => returnFocusTo.current?.focus(), 50);
           }
         }}
         // Reviewer D on #103: "& APAS" only while the APAS import section below is shown.

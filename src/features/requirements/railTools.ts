@@ -23,8 +23,7 @@ export function useRailTool(tool: RailTool, setOpen: Dispatch<SetStateAction<boo
       requestAnimationFrame(() => {
         const el = toggle.current;
         if (!el) return;
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+        scrollInRail(el);
         el.focus({ preventScroll: true });
       });
     };
@@ -34,15 +33,40 @@ export function useRailTool(tool: RailTool, setOpen: Dispatch<SetStateAction<boo
   return toggle;
 }
 
+/** The nearest ancestor that scrolls vertically (the rail's `aside` on desktop; `main` on mobile), or null. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p);
+    if ((overflowY === "auto" || overflowY === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+}
+
+const TOP_CLEARANCE = 64; // the sticky app header is 56px tall: keep the toggle clear of it
+
+/** Bring `el` near the top of the rail's own scroll container, never moving the window when a container scrolls. */
+function scrollInRail(el: HTMLElement) {
+  const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  const box = scrollParent(el);
+  if (box) {
+    const clearance = Math.max(16, TOP_CLEARANCE - box.getBoundingClientRect().top);
+    const top = box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - clearance;
+    box.scrollTo({ top: Math.max(0, top), behavior });
+  } else {
+    window.scrollTo({ top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - TOP_CLEARANCE), behavior });
+  }
+}
+
 // The double-dip finder already computes its count; it publishes it here so the strip can show "Double-dips (N)".
-let dipCount: number | null = null;
+export type DipCount = number | "loading" | null;
+let dipCount: DipCount = null;
 const listeners = new Set<() => void>();
-export function publishDoubleDipCount(n: number | null) {
+export function publishDoubleDipCount(n: DipCount) {
   if (n === dipCount) return;
   dipCount = n;
   listeners.forEach((l) => l());
 }
-export function useDoubleDipCount(): number | null {
+export function useDoubleDipCount(): DipCount {
   return useSyncExternalStore(
     (cb) => {
       listeners.add(cb);

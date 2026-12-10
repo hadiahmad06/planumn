@@ -62,6 +62,11 @@ for (const [width, height] of [[320, 812], [375, 812], [414, 812], [812, 375]]) 
     await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
     const actions = page.getByRole("group", { name: "Plan actions" });
     const status = page.getByRole("group", { name: "Plan status" });
+    // The title gets its own full row on phones: wide enough to read, and Autofill sits below it (#209 review).
+    const title = (await page.getByRole("textbox", { name: "Plan title" }).boundingBox())!;
+    if (width < 768) expect(title.width).toBeGreaterThan(width * 0.6);
+    const autofill = (await page.getByRole("button", { name: "Autofill my plan" }).boundingBox())!;
+    if (width < 768) expect(autofill.y).toBeGreaterThanOrEqual(title.y + title.height);
     await expect(actions).toBeVisible();
     // Below 768px Export PDF and Catalog updates live in the "More" menu; the desktop layout (812x375) shows them.
     const phone = width < 768;
@@ -85,6 +90,7 @@ for (const [width, height] of [[320, 812], [375, 812], [414, 812], [812, 375]]) 
       await page.getByRole("menuitem", { name: "Catalog updates" }).click();
       await expect(page.getByRole("dialog", { name: "Catalog updates" })).toBeVisible();
       await page.keyboard.press("Escape");
+      await expect(actions.getByRole("button", { name: "More plan actions" })).toBeFocused();
     }
     const m = await page.evaluate(() => ({
       doc: document.documentElement.scrollWidth,

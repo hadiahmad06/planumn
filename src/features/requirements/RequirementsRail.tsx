@@ -78,8 +78,8 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
             Find a minor
           </Button>
           {plan.programs.length > 0 && (
-            <Button variant="ghost" size="sm" className={TOOL} icon={<LayersIcon />} onClick={() => openRailTool("double-dips")}>
-              Double-dips{dips != null ? ` (${dips})` : ""}
+            <Button variant="ghost" size="sm" className={TOOL} icon={<LayersIcon />} disabled={dips === "loading"} onClick={() => openRailTool("double-dips")}>
+              Double-dips{dips === "loading" ? " (…)" : dips != null ? ` (${dips})` : ""}
             </Button>
           )}
           <Button variant="ghost" size="sm" className={TOOL} icon={<ListCheckIcon />} onClick={() => openRailTool("prereq-chain")}>

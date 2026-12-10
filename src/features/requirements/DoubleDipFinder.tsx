@@ -6,7 +6,7 @@ import { libEdCoverage } from "@/domain/libed";
 import { plannedCourseIds, type Plan } from "@/domain/plan";
 import { optionsOf, type CourseOption, type ProgramResult } from "@/domain/requirements";
 import { cn } from "@/components/ui/cn";
-import { useRailTool, publishDoubleDipCount } from "./railTools";
+import { useRailTool, publishDoubleDipCount, type DipCount } from "./railTools";
 import { useCourseCache } from "@/features/catalog/courseCache";
 import { useLibEd } from "@/features/libed/useLibEd";
 import { OptionChip } from "./RequirementItem";
@@ -46,7 +46,7 @@ export function DoubleDipFinder({ plan, results }: { plan: Plan; results: Progra
   const covered = new Set(libEdCoverage(plan, codes).coverage.filter((c) => c.courses.length > 0).map((c) => c.designation.code));
   const { dips, pending } = findDoubleDips({ results, planned, libEd: codes, coveredLibEd: covered });
 
-  const count = results.length > 0 && pending === 0 && !error ? dips.length : null;
+  const count: DipCount = results.length === 0 || error ? null : pending > 0 ? "loading" : dips.length;
   useEffect(() => {
     publishDoubleDipCount(count);
     return () => publishDoubleDipCount(null);
