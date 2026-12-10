@@ -48,15 +48,18 @@ test("transcript import moves focus to the error when the file is rejected", asy
 });
 
 test("a PDF chosen before the page hydrates still enables Find my courses", async ({ stubbed: page }) => {
-  // Hold the JS chunks so the file is chosen on the server-rendered page, then let hydration run.
+  // Hold the JS chunks (not CSS, which Turbopack also serves from chunks/) so the file is chosen on the
+  // server-rendered page, then let hydration run.
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/_next/static/chunks/**", async (route) => {
+  await page.route((url) => url.pathname.startsWith("/_next/static/") && url.pathname.endsWith(".js"), async (route) => {
     await held;
     await route.fallback();
   });
   await page.goto("/plan/import", { waitUntil: "domcontentloaded" });
+  const submit = page.getByRole("button", { name: "Find my courses" });
   await page.getByLabel("Unofficial transcript PDF").setInputFiles(PDF);
+  await expect(submit).toBeDisabled(); // still the server-rendered page
   release();
-  await expect(page.getByRole("button", { name: "Find my courses" })).toBeEnabled();
+  await expect(submit).toBeEnabled();
 });
