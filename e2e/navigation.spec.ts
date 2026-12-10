@@ -6,7 +6,7 @@ test("the editor top bar shows My Plans and a one-click Sign in", async ({ stubb
   await page.goto("/plan/new");
   const bar = page.getByRole("navigation", { name: "Account" });
   await expect(bar.getByRole("link", { name: "My Plans" })).toHaveAttribute("href", "/plans");
-  await bar.getByRole("button", { name: "Sign in" }).click();
+  await bar.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Your plans, wherever you study" })).toBeVisible();
 });
 
@@ -32,7 +32,7 @@ test("site pages other than home carry My Plans and Start a plan; the menu keeps
 test("on a phone the account menu holds Contact", async ({ stubbed: page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("/info/contact");
-  await page.getByRole("button", { name: "Open account menu" }).click();
+  await page.getByRole("button", { name: "Sign in or open account menu" }).click();
   await expect(page.getByRole("menuitem", { name: "Contact" })).toBeVisible();
 });
 
@@ -52,4 +52,13 @@ test("the sign-in / create-account switch is a radio group with arrow keys", asy
 test("the shared-link error state has recovery buttons", async ({ stubbed: page }) => {
   await page.goto("/share");
   await expect(page.getByRole("link", { name: "Start a plan" })).toHaveAttribute("href", "/plan/new");
+});
+
+test("editor top bar on a phone: one account circle, whose menu starts with Sign in", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("/plan/new");
+  const bar = page.getByRole("navigation", { name: "Account" });
+  await expect(bar.getByRole("button", { name: "Sign in", exact: true })).toBeHidden();
+  await bar.getByRole("button", { name: "Sign in or open account menu" }).click();
+  await expect(page.getByRole("menuitem", { name: "Sign in / Create account" })).toBeVisible();
 });

@@ -49,28 +49,17 @@ export function UserMenu({
   return (
     <div className="flex items-center gap-2">
       {showSignIn && !loading && !user && (
-        <>
-          {/* Icon-only below 420px so the editor's search box keeps its width. */}
-          <button
-            type="button"
-            aria-label="Sign in"
-            onClick={() => setModal("auth")}
-            className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-surface shadow-card hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent min-[420px]:hidden"
-          >
-            <UserIcon size={18} />
-          </button>
-          <div className="max-[419px]:hidden">
-            <Button size="sm" icon={<UserIcon />} onClick={() => setModal("auth")}>
-              Sign in
-            </Button>
-          </div>
-        </>
+        <div className="max-[419px]:hidden">
+          <Button size="sm" icon={<UserIcon />} onClick={() => setModal("auth")}>
+            Sign in
+          </Button>
+        </div>
       )}
       <Dropdown.Root>
         <Dropdown.Trigger
           className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface text-sm font-medium text-text-secondary transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none disabled:opacity-50"
           disabled={loading}
-          aria-label={loading ? "Checking account" : "Open account menu"}
+          aria-label={loading ? "Checking account" : user ? "Open account menu" : "Sign in or open account menu"}
           title={user?.email || "Account"}
         >
           {loading ? "…" : user?.email?.slice(0, 1).toUpperCase() || <UserIcon size={18} />}
