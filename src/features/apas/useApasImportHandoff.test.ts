@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {}, prefetch() {} }) }));
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { ApasAudit } from "@/domain/apas";
 import { addImportedAudit, clearImportedAudits, useImportedAudit } from "./importedAudit";
 import { APAS_PROTOCOL as P } from "./protocol";
@@ -145,5 +147,77 @@ describe("useApasImport hand-off", () => {
   it("unavailable before any import shows the not-installed state", () => {
     fromExt({ type: P.UNAVAILABLE });
     expect(hook.state.phase).toBe("missing");
+  });
+
+  describe("all-audits import (several reports in one import)", () => {
+    const fixture = readFileSync(path.resolve(__dirname, "__fixtures__/apas-audit-fake.html"), "utf8");
+    // The same synthetic audit under three program codes: a degree, a second major and an honors program.
+    const html = (code: string) => fixture.replaceAll('dprog="0000000271"', `dprog="${code}"`);
+    const rep = (code: string) => ({ html: html(code), url: `${P.APAS_ORIGIN}/selfservice/audit/read.html?id=${code}`, title: "t", capturedAt: "now" });
+    const acks = () => posted.filter((m) => m.type === P.RECEIVED).length;
+    const keys = () => useImportedAudit.getState().audits.map((a) => a.key);
+
+    it("holds all three reports of one import, acknowledges each, and keeps the nonce until the last", async () => {
+      const nonce = await startImport();
+      fromExt({ type: P.REPORT, nonce, report: rep("1019600271"), batch: { index: 1, total: 3 } });
+      await tick();
+      expect(hook.state).toMatchObject({ phase: "received", batch: { index: 1, total: 3 } });
+      expect(keys()).toHaveLength(1);
+      fromExt({ type: P.REPORT, nonce, report: rep("1026400217"), batch: { index: 2, total: 3 } });
+      fromExt({ type: P.REPORT, nonce, report: rep("1230100000"), batch: { index: 3, total: 3 } }); // same tick: none may be lost
+      await tick();
+      expect(keys()).toHaveLength(3);
+      expect(acks()).toBe(3);
+      expect(hook.state).toMatchObject({ phase: "received", batch: { index: 3, total: 3 } });
+      // the import is over: a fourth report with the old nonce is not accepted
+      fromExt({ type: P.REPORT, nonce, report: rep("1019600271"), batch: { index: 4, total: 3 } });
+      fromExt({ type: P.REPORT, nonce, report: rep("1019600271") });
+      await tick();
+      expect(acks()).toBe(3);
+    });
+
+    it("ignores a repeated, skipped or differently sized report in the middle of a batch (no ack)", async () => {
+      const nonce = await startImport();
+      fromExt({ type: P.REPORT, nonce, report: rep("1019600271"), batch: { index: 1, total: 3 } });
+      fromExt({ type: P.REPORT, nonce, report: rep("1019600271"), batch: { index: 1, total: 3 } }); // repeat
+      fromExt({ type: P.REPORT, nonce, report: rep("1230100000"), batch: { index: 3, total: 3 } }); // skipped one
+      fromExt({ type: P.REPORT, nonce, report: rep("1230100000"), batch: { index: 2, total: 5 } }); // other total
+      fromExt({ type: P.REPORT, nonce, report: rep("1230100000"), batch: { index: 0, total: 3 } }); // invalid
+      await tick();
+      expect(acks()).toBe(1);
+      expect(keys()).toHaveLength(1);
+    });
+
+    it("a stopped batch ends in the error state, says how many arrived, and keeps them", async () => {
+      const nonce = await startImport();
+      fromExt({ type: P.REPORT, nonce, report: rep("1019600271"), batch: { index: 1, total: 3 } });
+      fromExt({ type: P.REPORT, nonce, report: rep("1026400217"), batch: { index: 2, total: 3 } });
+      await tick();
+      fromExt({ type: P.STATUS, nonce, status: "stopped" });
+      expect(hook.state).toMatchObject({ phase: "error", message: expect.stringContaining("2 of 3 reports arrived and are kept") });
+      expect(keys()).toHaveLength(2);
+    });
+
+    it("Stop waiting leaves a batch that is still coming, keeps what arrived and tells the extension", async () => {
+      const nonce = await startImport();
+      fromExt({ type: P.REPORT, nonce, report: rep("1019600271"), batch: { index: 1, total: 3 } });
+      await tick();
+      act(() => hook.cancel());
+      await tick();
+      expect(hook.state.phase).toBe("ready");
+      expect(keys()).toHaveLength(1);
+      expect(posted.findLast((m) => m.type === P.CANCEL)).toMatchObject({ nonce });
+      fromExt({ type: P.REPORT, nonce, report: rep("1230100000"), batch: { index: 2, total: 3 } });
+      await tick();
+      expect(acks()).toBe(1);
+    });
+
+    it("a single report (no batch) still ends the import and is held", async () => {
+      const nonce = await startImport();
+      fromExt({ type: P.REPORT, nonce, report: rep("1019600271") });
+      await tick();
+      expect(hook.state).toMatchObject({ phase: "received", batch: null });
+      expect(keys()).toHaveLength(1);
+    });
   });
 });

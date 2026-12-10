@@ -95,6 +95,13 @@ describe("APAS says, per program (C4 with several audits)", () => {
     const unmapped = importedAuditKey(audit("1230100000", "University Honors Program", [requirement("CALC", "Calculus", "complete")]));
     expect(apasComparisons([unmapped], results, planned).size).toBe(0);
   });
+
+  it("an honors report held next to the others changes nothing for the plan's programs (all-audits import)", () => {
+    const honors = importedAuditKey(audit("1230100000", "University Honors Program", [requirement("CALC", "Calculus", "incomplete")]));
+    const withHonors = apasComparisons([...held, honors], results, planned);
+    expect([...withHonors.keys()]).toEqual([...c.keys()]);
+    expect(withHonors.get("019627107")!.comparison.disagreements).toBe(c.get("019627107")!.comparison.disagreements);
+  });
 });
 
 // A2 (#100), Hadi's Claude: the APAS import flag hides "APAS says" and never touches progress.
