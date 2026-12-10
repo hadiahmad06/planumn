@@ -159,6 +159,19 @@ async function deliver(report, rawBatch, sender) {
   return { ok: true };
 }
 
+/**
+ * All-audits import ended on the APAS side (Stop, or a page too large to send): only the APAS tab of the pending import
+ * may end it. The pending state goes and planu.mn is told "stopped" (the reports it already holds stay there).
+ */
+async function endImport(sender) {
+  const pending = await getPending();
+  if (!pending || sender.tab.id !== pending.apasTabId) return { ok: false, error: "no-import" };
+  await clearPendingIf(pending.nonce);
+  if (await planumnTabStillThere(pending.planumnTabId))
+    await toPage(pending.planumnTabId, { type: P.STATUS, nonce: pending.nonce, status: "stopped" }).catch(() => {});
+  return { ok: true };
+}
+
 // L21 (Hadi's Claude): the plan the student sent for the APAS overlay. Course codes and terms only, kept in
 // storage.session (gone when the browser closes), never the report and never sent anywhere.
 const INJECT = PLANUMN_INJECT.KEYS;
@@ -200,6 +213,7 @@ async function handle(message, sender) {
       await setPending({ ...pending, auto: message.auto ?? null });
       return { ok: true };
     }
+    if (message?.kind === "endImport") return endImport(sender);
     if (message?.kind === "report") return deliver(message.report, message.batch, sender);
   }
   return { ok: false, error: "rejected" };
