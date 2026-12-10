@@ -20,7 +20,7 @@ export function TopBar() {
             My Plans
           </ButtonLink>
         </div>
-        <UserMenu showSignIn />
+        <UserMenu showSignIn plansButton="md" />
       </nav>
     </header>
   );

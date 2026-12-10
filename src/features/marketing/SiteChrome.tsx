@@ -5,10 +5,10 @@ import { HeaderActions } from "./HeaderActions";
 /** Written by Michael's Codex. */
 export function SiteHeader() {
   return (
-    <header className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-6">
+    <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-6 sm:gap-6 sm:px-6">
       <Link
         href="/"
-        className="rounded-row text-2xl font-semibold tracking-tight text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="rounded-row text-xl font-semibold sm:text-2xl tracking-tight text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         planu.mn
       </Link>
@@ -20,7 +20,7 @@ export function SiteHeader() {
           Contact
         </Link>
         <HeaderActions />
-        <UserMenu extraLinks={[{ href: "/info/contact", label: "Contact", mobileOnly: true }]} />
+        <UserMenu plansButton="sm" extraLinks={[{ href: "/info/contact", label: "Contact", mobileOnly: true }]} />
       </nav>
     </header>
   );
