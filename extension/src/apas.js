@@ -21,17 +21,30 @@
   host.id = "planumn-apas-bar";
   const root = host.attachShadow({ mode: "closed" });
   // Palette mirrors src/app/globals.css (the extension can't load the site's CSS). Visual polish by Hadi's Claude.
-  const ICON = {
-    check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.3l2.8 2.8L12 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    alert: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.3v5M8 12.7v.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-    info: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 7.5V12M8 4.5v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-    spin: '<svg class="spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle class="still" cx="8" cy="8" r="2" fill="currentColor"/></svg>',
-    // Step indicator: the ring fills the whole 20px circle (viewBox 20, r 9 + 2px stroke), so it sits on the circle's border.
-    stepSpin: '<svg class="spin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="var(--step)" stroke-width="2"/><path d="M10 1a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle class="still" cx="10" cy="10" r="3" fill="currentColor"/></svg>',
-    chevron: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  // Built with createElement/createElementNS only (AMO's linter flags every HTML-string assignment). Each icon is a fresh node per call.
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const h = (tag, attrs = {}, ...children) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    el.append(...children);
+    return el;
   };
-  root.innerHTML = `
-    <style>
+  const svg = (tag, attrs = {}, ...children) => {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    el.append(...children);
+    return el;
+  };
+  const ICON = {
+    check: () => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" }, svg("path", { d: "M4 8.3l2.8 2.8L12 5.4", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" })),
+    alert: () => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" }, svg("path", { d: "M8 3.3v5M8 12.7v.01", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round" })),
+    info: () => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" }, svg("path", { d: "M8 7.5V12M8 4.5v.5", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round" })),
+    spin: () => svg("svg", { class: "spin", viewBox: "0 0 16 16", "aria-hidden": "true" }, svg("circle", { cx: "8", cy: "8", r: "6", fill: "none", stroke: "currentColor", "stroke-opacity": ".25", "stroke-width": "2" }), svg("path", { d: "M8 2a6 6 0 0 1 6 6", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round" }), svg("circle", { class: "still", cx: "8", cy: "8", r: "2", fill: "currentColor" })),
+    // Step indicator: the ring fills the whole 20px circle (viewBox 20, r 9 + 2px stroke), so it sits on the circle's border.
+    stepSpin: () => svg("svg", { class: "spin", viewBox: "0 0 20 20", "aria-hidden": "true" }, svg("circle", { cx: "10", cy: "10", r: "9", fill: "none", stroke: "var(--step)", "stroke-width": "2" }), svg("path", { d: "M10 1a9 9 0 0 1 9 9", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round" }), svg("circle", { class: "still", cx: "10", cy: "10", r: "3", fill: "currentColor" })),
+    chevron: () => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" }, svg("path", { d: "M4 6.5l4 4 4-4", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" })),
+  };
+  const CSS = `
       :host { all: initial; }
       * { box-sizing: border-box; }
       .card { --bg: #ffffff; --soft: #f3e4df; --text: #1a1414; --sub: #4f4747; --line: #d4c4c0; --step: #8a7e7e; --accent: #811331; --on-accent: #ffffff;
@@ -101,25 +114,28 @@
       .still { display: none; }
       @keyframes spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .still { display: block; } .min-btn svg { transition: none; } }
-    </style>
-    <div class="card" role="region" aria-label="planu.mn import" data-tone="info">
-      <div class="head">
-        <img class="mark" width="24" height="24" alt="" />
-        <span class="brand">planu<span>.mn</span></span>
-        <button type="button" class="min-btn" aria-expanded="true" aria-label="Minimize planu.mn panel">${ICON.chevron}</button>
-      </div>
-      <div class="body">
-        <div class="row"><span class="ind"></span><div class="text"><div class="title"></div><p class="detail"></p><p class="timer"></p></div></div>
-        <ol class="steps" aria-label="Import steps"></ol>
-        <div class="actions"></div>
-      </div>
-      <div class="sr" role="status" aria-live="polite"></div>
-    </div>`;
+  `;
+  const card = h("div", { class: "card", role: "region", "aria-label": "planu.mn import", "data-tone": "info" },
+    h("div", { class: "head" },
+      h("img", { class: "mark", width: "24", height: "24", alt: "" }),
+      h("span", { class: "brand" }, "planu", h("span", {}, ".mn")),
+      h("button", { type: "button", class: "min-btn", "aria-expanded": "true", "aria-label": "Minimize planu.mn panel" }, ICON.chevron()),
+    ),
+    h("div", { class: "body" },
+      h("div", { class: "row" },
+        h("span", { class: "ind" }),
+        h("div", { class: "text" }, h("div", { class: "title" }), h("p", { class: "detail" }), h("p", { class: "timer" })),
+      ),
+      h("ol", { class: "steps", "aria-label": "Import steps" }),
+      h("div", { class: "actions" }),
+    ),
+    h("div", { class: "sr", role: "status", "aria-live": "polite" }),
+  );
+  root.append(h("style", {}, CSS), card);
   const $ = (sel) => root.querySelector(sel);
   // The logo is a data: URI from logo-data.js (made by extension/icons/make-icons.py), so no web_accessible_resources are needed.
   if (typeof PLANUMN_LOGO === "string") $(".mark").src = PLANUMN_LOGO;
   else $(".mark").hidden = true;
-  const card = $(".card");
   const indEl = $(".ind");
   const titleEl = $(".title");
   const detailEl = $(".detail");
@@ -182,7 +198,7 @@
     if (ticker) clearInterval(ticker);
     ticker = null;
     card.dataset.tone = tone === "work" ? "info" : tone;
-    indEl.innerHTML = TONE_ICON[tone];
+    indEl.replaceChildren(TONE_ICON[tone]());
     indEl.classList.toggle("static", tone === "info");
     titleEl.textContent = title;
     detailEl.textContent = detail;
@@ -196,7 +212,8 @@
         if (i === at) li.setAttribute("aria-current", "step");
         const dot = document.createElement("span");
         dot.className = "dot";
-        dot.innerHTML = i < at ? ICON.check : i === at ? (steps.bad ? ICON.alert : ICON.stepSpin) : "";
+        const icon = i < at ? ICON.check : i === at ? (steps.bad ? ICON.alert : ICON.stepSpin) : null;
+        if (icon) dot.append(icon());
         const text = document.createElement("span");
         text.textContent = label;
         const state = document.createElement("span");
@@ -303,9 +320,17 @@
   let autoMode = false;
   const stepsAt = (at, extra = {}) => (autoMode ? { at, ...extra } : null);
 
+  // The page's own HTML as one string, same text as the old whole-element read. A wrapper around a deep clone lets
+  // getHTML() (Firefox 128+, Chrome 125+) write the <html> element itself; older browsers fall back to XMLSerializer.
+  const pageHtml = () => {
+    const wrap = document.createElement("div");
+    wrap.append(document.documentElement.cloneNode(true));
+    return typeof wrap.getHTML === "function" ? wrap.getHTML() : new XMLSerializer().serializeToString(wrap.firstChild);
+  };
+
   async function send() {
     show("Sending to planu.mn…", [], { tone: "work", detail: "Your report goes to your planu.mn tab only.", steps: stepsAt(4) });
-    const html = document.documentElement.outerHTML;
+    const html = pageHtml();
     if (html.length > P.MAX_REPORT_BYTES) {
       show("This page is too large to send", [{ label: "Send again", kind: "primary", onClick: send }], {
         tone: "error",

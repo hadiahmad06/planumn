@@ -57,6 +57,9 @@ const manifests = {
         // (docs/agent/apas-research.md §3/§6). Revisit if planu.mn ever uploads it.
         data_collection_permissions: { required: ["none"] },
       },
+      // AMO's validator: data_collection_permissions is supported on Firefox for Android from 142, and Android's
+      // strict_min_version may not predate it. Desktop's stays 140.
+      gecko_android: { strict_min_version: "142.0" },
     },
   },
 };

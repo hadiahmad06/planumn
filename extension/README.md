@@ -37,6 +37,14 @@ bridge.js ──postMessage {report, nonce}──▶ planu.mn page (keeps it in 
 - **Invalidated context:** all content-script `runtime.sendMessage` calls go through `src/safe-send.js` (never throws; sync throws and rejections become `{ ok: false, error }`). APAS bar: "planu.mn's extension was updated or reloaded. Close this tab and start the import again from planu.mn." The bridge posts `UNAVAILABLE` and the page shows its error (while waiting) or not-installed state.
 - **New window messages** (both `protocol.js` and `protocol.ts`): `RECEIVED`, `CANCEL`, `CHECK` (page → bridge), `UNAVAILABLE` (bridge → page), `STATUS` values `replaced` and `lost`, and `ACK_MS`. New background kinds: `cancel`, `isPending`. No new permissions.
 
+## AMO review notes
+
+> Written by **Hadi's Claude**, 2026-12-10.
+
+- No extension file may use `innerHTML`, `outerHTML`, `insertAdjacentHTML` or `document.write` (AMO's linter flags them even for constants). `apas.js` builds the bar with `createElement`/`createElementNS` (`h`, `svg`) and a `<style>` whose `textContent` is the CSS. `src/features/apas/extensionAmoLint.test.ts` scans `extension/src` for these (plus `eval`, `new Function`, string timers).
+- The report is read with `getHTML()` on a wrapper around a clone of the page's `<html>` element (same string as before), falling back to `XMLSerializer`.
+- Firefox manifest: `gecko.strict_min_version` 140.0 (desktop) and `gecko_android.strict_min_version` 142.0, the Android version that supports `data_collection_permissions`.
+
 ## Build and load
 
 ```bash

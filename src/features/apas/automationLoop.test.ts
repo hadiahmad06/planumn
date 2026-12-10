@@ -84,13 +84,14 @@ function harness(opts: { auto: unknown; page?: (load: number) => Page }) {
     const part = (sel: string) => (parts[sel] ??= el());
     const host = el();
     const shadow = {
-      set innerHTML(_: string) {},
+      append() {},
       querySelector: part,
       // Like a real shadow root: the focused element is only reported while it is still in the bar.
       get activeElement(): FakeEl | null {
         return focused && (focused === part(".text") || part(".actions").children.includes(focused)) ? focused : null;
       },
     };
+    host.getHTML = () => "<html></html>";
     host.attachShadow = () => shadow;
     const run = page.hasRun ? { click() {} } : null;
     const ctx = {
@@ -115,7 +116,8 @@ function harness(opts: { auto: unknown; page?: (load: number) => Page }) {
       document: {
         title: "Audit",
         createElement: (tag: string) => (tag === "div" ? host : el()),
-        documentElement: { appendChild() {}, outerHTML: "<html></html>" },
+        createElementNS: () => el(),
+        documentElement: { appendChild() {}, cloneNode: () => ({}) },
         querySelector: (sel: string) => {
           if (sel === "#audit") return clock - loadedAt >= (page.auditAt ?? Infinity) ? {} : null;
           if (sel === "#runAudit") return run;

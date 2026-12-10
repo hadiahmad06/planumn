@@ -385,14 +385,16 @@ async function loadBar(sendMessage: (m: Msg) => unknown) {
   const buttons = el();
   const parts: Record<string, El> = { ".title": title, ".detail": detail, ".actions": buttons };
   const host = el();
-  host.attachShadow = () => ({ set innerHTML(_: string) {}, querySelector: (sel: string) => (parts[sel] ??= el()) });
+  host.getHTML = () => "<html></html>";
+    host.attachShadow = () => ({ append() {}, querySelector: (sel: string) => (parts[sel] ??= el()) });
   const ctx = {
     URL,
     Promise,
     chrome: { runtime: { sendMessage } },
     document: {
       createElement: (tag: string) => (tag === "div" ? host : el()),
-      documentElement: { appendChild() {}, outerHTML: "<html></html>" },
+      createElementNS: () => el(),
+        documentElement: { appendChild() {}, cloneNode: () => ({}) },
       querySelector: () => null,
       querySelectorAll: () => [],
       title: "APAS",
