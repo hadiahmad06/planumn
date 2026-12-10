@@ -136,6 +136,66 @@ describe("background: delivery needs the page's acknowledgement (#194)", () => {
   });
 });
 
+describe("background: all-audits import keeps the import alive between reports", () => {
+  const batch = (index: number, total = 3) => ({ index, total });
+  it("keeps the pending import after a confirmed report with more to come, clears it after the last, and brings planu.mn forward only then", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    expect(await b.call({ kind: "report", report, batch: batch(1) }, b.fromApas(100))).toEqual({ ok: true, more: true });
+    expect(b.store.pendingImport).toMatchObject({ nonce: NONCE, delivered: 1, total: 3 });
+    expect(await b.call({ kind: "report", report, batch: batch(2) }, b.fromApas(100))).toEqual({ ok: true, more: true });
+    expect(await b.call({ kind: "report", report, batch: batch(3) }, b.fromApas(100))).toEqual({ ok: true });
+    expect(b.store.pendingImport).toBeUndefined();
+    expect(b.sent.map((s) => (s.message as { batch?: unknown }).batch)).toEqual([batch(1), batch(2), batch(3)]);
+  });
+
+  it("keeps the nonce, origin and sender checks on every report of the batch", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    await b.call({ kind: "report", report, batch: batch(1) }, b.fromApas(100));
+    expect(await b.call({ kind: "report", report, batch: batch(2) }, b.fromApas(555))).toEqual({ ok: false, error: "no-import" });
+    expect(await b.call({ kind: "report", report, batch: batch(2) }, { tab: { id: 100 }, url: "https://evil.example/" })).toEqual({ ok: false, error: "rejected" });
+    expect(b.sent.every((s) => s.message.nonce === NONCE && s.tabId === 1)).toBe(true);
+    expect(b.sent).toHaveLength(1);
+  });
+
+  it("rejects out-of-order, repeated, resized and malformed batches without sending anything", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    for (const bad of [batch(2), batch(0), batch(4), { index: 1, total: P.MAX_BATCH + 1 }, { index: "1", total: 2 }, {}])
+      expect(await b.call({ kind: "report", report, batch: bad }, b.fromApas(100))).toEqual({ ok: false, error: "bad-report" });
+    expect(b.sent).toEqual([]);
+    await b.call({ kind: "report", report, batch: batch(1) }, b.fromApas(100));
+    for (const bad of [batch(1), batch(3), batch(2, 4)])
+      expect(await b.call({ kind: "report", report, batch: bad }, b.fromApas(100))).toEqual({ ok: false, error: "bad-report" });
+    expect(b.sent).toHaveLength(1);
+  });
+
+  it("a failed delivery mid-batch ends the import and tells the page it stopped; the nonce-guarded clear leaves a newer import alone", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    await b.call({ kind: "report", report, batch: batch(1) }, b.fromApas(100));
+    b.bridge.reply = (m) => (m.type === P.REPORT ? { ok: false, error: "no-ack" } : { ok: true });
+    expect(await b.call({ kind: "report", report, batch: batch(2) }, b.fromApas(100))).toEqual({ ok: false, error: "page-not-listening" });
+    expect(b.store.pendingImport).toBeUndefined();
+    expect(b.sent.at(-1)!.message).toMatchObject({ type: P.STATUS, nonce: NONCE, status: "stopped" });
+  });
+
+  it("never stores a report of a batch", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    await b.call({ kind: "report", report: { html: "<html>SECRET-BATCH</html>", title: "t" }, batch: batch(1) }, b.fromApas(100));
+    expect(JSON.stringify(b.store)).not.toContain("SECRET-BATCH");
+  });
+
+  it("a single report (no batch) still ends the import", async () => {
+    const b = loadBackground();
+    await b.call({ kind: "start", nonce: NONCE }, b.fromSite());
+    expect(await b.call({ kind: "report", report }, b.fromApas(100))).toEqual({ ok: true });
+    expect(b.store.pendingImport).toBeUndefined();
+  });
+});
+
 describe("background: replaced and cancelled imports (#195)", () => {
   it("a second import tells the first planu.mn tab it was replaced", async () => {
     const b = loadBackground();

@@ -22,6 +22,7 @@ export const APAS_PROTOCOL = {
   MAX_REPORT_BYTES: 5 * 1024 * 1024,
   MAX_PLAN_COURSES: 400,
   ACK_MS: 3000,
+  MAX_BATCH: 8,
 } as const;
 
 /** The raw APAS page the student chose to send. Held in memory only; never stored or uploaded. */
@@ -36,14 +37,34 @@ export interface ApasReport {
  * What the extension can tell the page about an import (#195): "replaced" = another tab started an import,
  * "lost" = the extension no longer has this import (storage.session was cleared, e.g. a browser restart).
  */
-export type ImportStatus = "opened" | "cancelled" | "error" | "replaced" | "lost";
-const STATUSES: readonly string[] = ["opened", "cancelled", "error", "replaced", "lost"];
+export type ImportStatus = "opened" | "cancelled" | "error" | "replaced" | "lost" | "stopped";
+const STATUSES: readonly string[] = ["opened", "cancelled", "error", "replaced", "lost", "stopped"];
+
+/**
+ * All-audits import (Hadi's Claude): report `index` of `total` (1-based). The import stays open while index < total
+ * and ends with the last one. A report without a batch is a single report and ends the import.
+ */
+export interface ReportBatch {
+  index: number;
+  total: number;
+}
+
+/** A valid batch (whole numbers, 1 <= index <= total <= MAX_BATCH), else null. */
+export function readBatch(v: unknown): ReportBatch | null {
+  const b = v as Record<string, unknown> | null;
+  if (!b || typeof b !== "object") return null;
+  const { index, total } = b;
+  if (!Number.isInteger(index) || !Number.isInteger(total)) return null;
+  const i = index as number;
+  const t = total as number;
+  return i >= 1 && i <= t && t <= APAS_PROTOCOL.MAX_BATCH ? { index: i, total: t } : null;
+}
 
 export type ExtensionMessage =
   | { type: typeof APAS_PROTOCOL.READY; version: string }
   | { type: typeof APAS_PROTOCOL.UNAVAILABLE }
   | { type: typeof APAS_PROTOCOL.STATUS; nonce: string; status: ImportStatus }
-  | { type: typeof APAS_PROTOCOL.REPORT; nonce: string; report: ApasReport };
+  | { type: typeof APAS_PROTOCOL.REPORT; nonce: string; report: ApasReport; batch?: ReportBatch };
 
 const isString = (v: unknown): v is string => typeof v === "string";
 
@@ -77,10 +98,14 @@ export function readExtensionMessage(
       return null;
     }
     if (origin !== APAS_PROTOCOL.APAS_ORIGIN) return null;
+    // A batch that is present but malformed makes the whole report invalid (never guess "single").
+    const batch = d.batch === undefined ? null : readBatch(d.batch);
+    if (d.batch !== undefined && !batch) return null;
     return {
       type: APAS_PROTOCOL.REPORT,
       nonce,
       report: { html: r.html, url: r.url, title: isString(r.title) ? r.title : "", capturedAt: isString(r.capturedAt) ? r.capturedAt : "" },
+      ...(batch ? { batch } : {}),
     };
   }
   return null;

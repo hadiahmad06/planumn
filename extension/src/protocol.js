@@ -33,4 +33,7 @@ var PLANUMN_APAS = {
   MAX_PLAN_COURSES: 400,
   // How long the bridge waits for the page's RECEIVED before the background reports a failed delivery.
   ACK_MS: 3000,
+  // All-audits import (Hadi's Claude): the most reports one import may deliver. A report message may carry
+  // batch: { index, total } (1-based); the import stays open until index === total.
+  MAX_BATCH: 8,
 };

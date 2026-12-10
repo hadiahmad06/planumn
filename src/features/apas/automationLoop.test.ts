@@ -222,7 +222,7 @@ const FALLBACK_TITLE = "APAS didn't show the audit as expected";
 
 describe("#201: no automation step navigates the same target without bound", () => {
   const cases: [string, unknown, (n: number) => Page][] = [
-    ["open: the audit page never has #audit", { phase: "open", target: "https://umn.uachieve.com/selfservice/audit/read.html?id=NEW1" }, () => ({ pathname: "/selfservice/audit/read.html" })],
+    ["open: the audit page never has #audit", { phase: "open", queue: [{ id: "NEW1", program: "1019600271", href: "https://umn.uachieve.com/selfservice/audit/read.html?id=NEW1" }], index: 0 }, () => ({ pathname: "/selfservice/audit/read.html" })],
     ["baseline: not the list", { phase: "baseline" }, () => ({ pathname: "/somewhere/else.html" })],
     ["run: not the request page", { phase: "run", baseline: [] }, () => ({ pathname: "/somewhere/else.html" })],
     ["wait: not the list", { phase: "wait", baseline: [], startedAt: 0 }, () => ({ pathname: "/somewhere/else.html" })],
@@ -245,7 +245,7 @@ describe("#201: no automation step navigates the same target without bound", () 
     });
   }
 
-  const OPEN = { phase: "open", target: "https://umn.uachieve.com/selfservice/audit/read.html?id=NEW1" };
+  const OPEN = { phase: "open", queue: [{ id: "NEW1", program: "1019600271", href: "https://umn.uachieve.com/selfservice/audit/read.html?id=NEW1" }], index: 0 };
   const NO_AUDIT = () => ({ pathname: "/selfservice/audit/read.html" });
 
   it("shows the bar with Stop while it waits and retries (never blank), and pauses before the second navigation", async () => {
@@ -292,7 +292,7 @@ describe("#201: no automation step navigates the same target without bound", () 
 
   it("an audit that renders late (3 s) is sent without any retry", async () => {
     const h = harness({
-      auto: { phase: "open", target: "https://umn.uachieve.com/selfservice/audit/read.html?id=NEW1" },
+      auto: { phase: "open", queue: [{ id: "NEW1", program: "1019600271", href: "https://umn.uachieve.com/selfservice/audit/read.html?id=NEW1" }], index: 0 },
       page: () => ({ pathname: "/selfservice/audit/read.html", auditAt: 3000 }),
     });
     const p = await h.load();
@@ -315,12 +315,23 @@ describe("#201: no automation step navigates the same target without bound", () 
     expect(p.title()).toBe("Waiting for APAS to finish your audit");
   });
 
-  it("a new audit on the list still opens the audit straight away", async () => {
-    const h = harness({ auto: { phase: "wait", baseline: ["old"], startedAt: 0 }, page: () => ({ pathname: "/selfservice/audit/list.html", rows: [{ id: "NEW1", program: "1019600271" }, { id: "old", program: "1019600271" }] }) });
-    const p = await h.load();
+  it("a new audit on the list is opened once the set has settled (two more list loads, about 30 s), not before", async () => {
+    const page = () => ({ pathname: "/selfservice/audit/list.html", rows: [{ id: "NEW1", program: "1019600271" }, { id: "old", program: "1019600271" }] });
+    const h = harness({ auto: { phase: "wait", baseline: ["old"], startedAt: 0 }, page });
+    let p = await h.load();
+    await p.advance(100);
+    expect(h.navs).toEqual([]); // first sight: not complete yet
+    expect(p.title()).toBe("1 audit is ready so far");
+    await p.advance(15_000); // the reload
+    expect(h.reloads.length).toBe(1);
+    p = await h.load();
+    await p.advance(100);
+    expect(h.navs).toEqual([]); // unchanged once
+    await p.advance(15_000);
+    p = await h.load();
     await p.advance(100);
     expect(h.navs.map((n) => n.url)).toEqual(["https://umn.uachieve.com/selfservice/audit/read.html?id=NEW1"]);
-    expect(h.state.auto).toMatchObject({ phase: "open", tries: 0 });
+    expect(h.state.auto).toMatchObject({ phase: "open", index: 0, tries: 0, queue: [{ id: "NEW1", program: "1019600271" }] });
   });
 });
 

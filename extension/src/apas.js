@@ -191,8 +191,9 @@
   /**
    * One state of the bar. tone: info | work | ok | error | warn. steps: {at, bad?, all?} shows the stepper.
    * timerFrom: a start time (ms) to show elapsed time from; it is not announced.
+   * quiet: don't announce this state (the next one carries the same news, e.g. "Sending 2 of 3" is announced once).
    */
-  function show(title, actions = [], { tone = "info", detail = "", steps = null, timerFrom = null } = {}) {
+  function show(title, actions = [], { tone = "info", detail = "", steps = null, timerFrom = null, quiet = false } = {}) {
     const hadFocus = focusInBar() || refocus;
     refocus = false;
     if (ticker) clearInterval(ticker);
@@ -249,7 +250,7 @@
       target.focus();
     }
     // One announcement per state change; the elapsed timer above is deliberately outside the live region.
-    live.textContent = detail ? `${title}. ${detail}` : title;
+    if (!quiet) live.textContent = detail ? `${title}. ${detail}` : title;
   }
 
   // #196: the extension was updated or reloaded under this tab. Nothing here can reach it any more, so stop
@@ -328,29 +329,85 @@
     return typeof wrap.getHTML === "function" ? wrap.getHTML() : new XMLSerializer().serializeToString(wrap.firstChild);
   };
 
-  async function send() {
-    show("Sending to planu.mn…", [], { tone: "work", detail: "Your report goes to your planu.mn tab only.", steps: stepsAt(4) });
+  // All-audits import: how far the batch is ({ sent, total } while a queue of audits is being sent), for Stop and the fallbacks.
+  let progress = null;
+  const sentNote = () =>
+    progress && progress.total > 1
+      ? `${progress.sent} of ${progress.total} reports already reached planu.mn and stay there.`
+      : "";
+
+  /** One audit of the batch failed to deliver: the batch ends (the background already ended the import) and the bar says how far it got. */
+  async function failBatch(res, auto) {
+    const n = auto.index + 1;
+    const total = auto.queue.length;
+    stopped = true;
+    for (const t of timers) {
+      clearTimeout(t);
+      clearInterval(t);
+    }
+    timers.clear();
+    await setAuto(null);
+    if (dead) return;
+    const gone = res?.error === "stale-tab" || res?.error === "no-import" || res?.error === "page-not-listening";
+    progress = { sent: auto.index, total };
+    show(gone ? "The planu.mn import page was closed or changed" : `Couldn't send report ${n} of ${total}`, [{ label: "Not now", onClick: () => host.remove() }], {
+      tone: "error",
+      detail: `${sentNote()} The rest weren't sent. Reopen the import on planu.mn to start again.`,
+      steps: stepsAt(4, { bad: true }),
+    });
+  }
+
+  /** Send the page. `auto` is the saved batch state when sending one audit of a run ({ queue, index }); null for a manual send. */
+  async function send(auto = null) {
+    const item = auto ? auto.queue[auto.index] : null;
+    const n = auto ? auto.index + 1 : 0;
+    const total = auto ? auto.queue.length : 0;
+    show(item && total > 1 ? `Sending ${n} of ${total}: ${item.program}` : "Sending to planu.mn…", [], {
+      tone: "work",
+      detail: "Your report goes to your planu.mn tab only.",
+      steps: stepsAt(4),
+    });
     const html = pageHtml();
     if (html.length > P.MAX_REPORT_BYTES) {
-      show("This page is too large to send", [{ label: "Send again", kind: "primary", onClick: send }], {
+      if (total > 1) return failBatch({ error: "too-large" }, auto);
+      show("This page is too large to send", [{ label: "Send again", kind: "primary", onClick: () => send(auto) }], {
         tone: "error",
         detail: "Open a single APAS report and try again.",
         steps: stepsAt(4, { bad: true }),
       });
       return;
     }
-    const res = await sendToExtension({ kind: "report", report: { html, title: document.title } });
+    const res = await sendToExtension({
+      kind: "report",
+      report: { html, title: document.title },
+      ...(total > 1 ? { batch: { index: n, total } } : {}),
+    });
     if (invalidated(res, stepsAt(4, { bad: true }))) return;
-    if (res?.ok) forgetMin();
-    if (res?.ok) show("Sent to planu.mn", [], { tone: "ok", detail: "You can close this tab.", steps: autoMode ? { at: 0, all: true } : null });
-    else if (res?.error === "stale-tab" || res?.error === "no-import" || res?.error === "page-not-listening")
+    if (res?.ok && total > 1 && n < total) {
+      // Delivered, and more are queued: back to the list for the next one.
+      progress = { sent: n, total };
+      if (await save({ phase: "next", queue: auto.queue, index: n, tries: 0 })) go(A.LIST_PATH);
+      return;
+    }
+    if (res?.ok) {
+      if (total > 1 && !(await save(null))) return;
+      forgetMin();
+      show(total > 1 ? `Sent ${total} reports to planu.mn` : "Sent to planu.mn", [], {
+        tone: "ok",
+        detail: "You can close this tab.",
+        steps: autoMode ? { at: 0, all: true } : null,
+      });
+      return;
+    }
+    if (total > 1) return failBatch(res, auto);
+    if (res?.error === "stale-tab" || res?.error === "no-import" || res?.error === "page-not-listening")
       show("The planu.mn import page was closed or changed", [], {
         tone: "error",
         detail: "Reopen the import on planu.mn, then start again.",
         steps: stepsAt(4, { bad: true }),
       });
     else
-      show("Couldn't send the report", [{ label: "Try again", kind: "primary", onClick: send }], {
+      show("Couldn't send the report", [{ label: "Try again", kind: "primary", onClick: () => send(auto) }], {
         tone: "error",
         detail: "Nothing was sent. Check that your planu.mn tab is still open, then try again.",
         steps: stepsAt(4, { bad: true }),
@@ -360,7 +417,7 @@
   function manual() {
     autoMode = false;
     show("Open the report you want, then send it", [
-      { label: "Send this report", kind: "primary", onClick: send },
+      { label: "Send this report", kind: "primary", onClick: () => void send() },
       { label: "Not now", onClick: () => host.remove() },
     ], { detail: "Nothing is sent to planu.mn until you click Send." });
   }
@@ -377,18 +434,22 @@
     await setAuto(null);
     if (dead) return;
     show(text ?? "Stopped", [
-      { label: "Send this page", kind: "primary", onClick: send },
+      { label: "Send this page", kind: "primary", onClick: () => void send() },
       { label: "Not now", onClick: () => host.remove() },
-    ], { tone, detail: detail ?? "Open the report you want, then send it yourself, or close this tab." });
+    ], { tone, detail: detail ?? `${sentNote()} Open the report you want, then send it yourself, or close this tab.`.trim() });
   }
   const stopButton = { label: "Stop", onClick: () => void stop() };
 
-  /** Completed audits on the list page, newest first: [{ id, program, href }]. */
+  /**
+   * Completed audits on the list page, newest first: [{ id, program, code, href }]. program is the link's text (what the bar
+   * shows; textContent only, cut to 80 characters); code is a 10-digit APAS program code found in the row, if any.
+   */
   function completedAudits() {
     return [...document.querySelectorAll("#JobQueueRun tbody tr")].flatMap((tr) => {
       const a = tr.querySelector('a[href*="read.html"]');
       const id = a ? A.auditId(a.getAttribute("href")) : null;
-      return id ? [{ id, program: a.textContent.trim(), href: a.href }] : [];
+      if (!id) return [];
+      return [{ id, program: a.textContent.trim().slice(0, 80), code: /(?<!\d)\d{10}(?!\d)/.exec(String(tr.textContent ?? ""))?.[0] ?? "", href: a.href }];
     });
   }
 
@@ -421,7 +482,11 @@
   async function retryStep(auto, at, what, again) {
     const tries = (auto.tries ?? 0) + 1;
     if (tries > A.MAX_TRIES)
-      return stop("APAS didn't show the audit as expected", "error", `${what[0].toUpperCase()}${what.slice(1)} didn't appear. Open the report yourself, then click Send.`);
+      return stop(
+        "APAS didn't show the audit as expected",
+        "error",
+        [`${what[0].toUpperCase()}${what.slice(1)} didn't appear.`, sentNote(), "Open the report yourself, then click Send."].filter(Boolean).join(" "),
+      );
     const first = tries === 1;
     show(first ? `Opening ${what}` : "Trying again", [stopButton], {
       tone: "work",
@@ -462,10 +527,25 @@
       return;
     }
 
-    // 3. Wait on the list until an audit we haven't seen appears, then open it.
+    // 3. Wait on the list until the audits this run created have all appeared (the completeness rule, heuristics.md section 8:
+    // the set of new audits is unchanged across A.SETTLE_LOADS list loads in a row after the first one appears; at the
+    // timeout, whatever appeared is sent). Then queue them: degree programs first.
     if (auto.phase === "wait") {
       if (kind !== "list") return retryStep(auto, 2, "the list of your audits", () => go(`${A.LIST_PATH}?autoPoll=true`));
       let busy = false;
+      let first = true; // the first look on this page is a load; the 2 s polls after it are not
+      let seen = auto.seen ?? null; // { ids, stable }, saved so it survives the reloads
+      let shown = -1;
+      let finishing = false; // the set is complete: no more reloads
+      const render = (n) => {
+        shown = n;
+        show(n ? `${n} ${n === 1 ? "audit is" : "audits are"} ready so far` : "Waiting for APAS to finish your audit", [stopButton], {
+          tone: "work",
+          detail: `${n ? "Checking whether APAS adds more. " : "This can take a few minutes. "}We reload APAS's list every ${(A.RELOAD_MS * 3) / 1000}\u00a0seconds.`,
+          steps: stepsAt(2),
+          timerFrom: auto.startedAt ?? Date.now(),
+        });
+      };
       const check = async () => {
         if (stopped || busy) return stopped;
         busy = true;
@@ -476,46 +556,97 @@
         }
       };
       const checkOnce = async () => {
-        const pick = A.pickNewAudit(completedAudits(), auto.baseline);
-        if (pick) {
-          show("Your audit is ready", [stopButton], { tone: "work", detail: "Opening it now.", steps: stepsAt(3) });
-          if (await save({ ...auto, phase: "open", target: pick.href, tries: 0 })) navigate(pick.href);
+        const isLoad = first;
+        first = false;
+        const fresh = A.pickNewAudits(completedAudits(), auto.baseline);
+        const timedOut = Date.now() - (auto.startedAt ?? Date.now()) > A.WAIT_MS;
+        if (fresh.length === 0) {
+          if (timedOut) {
+            await stop("APAS is taking longer than usual", "warn", "When your audit finishes, open it and click Send.");
+            return true;
+          }
+          return false;
+        }
+        const next = A.settle(seen, fresh.map((r) => r.id), isLoad);
+        if (next.done || timedOut) {
+          finishing = true;
+          const queue = fresh.map((r) => ({ id: r.id, program: r.program || "APAS audit", href: r.href }));
+          progress = { sent: 0, total: queue.length };
+          show(queue.length > 1 ? `Found ${queue.length} audits` : "Your audit is ready", [stopButton], {
+            tone: "work",
+            detail: "Opening the first one now.",
+            steps: stepsAt(3),
+          });
+          if (await save({ phase: "open", queue, index: 0, tries: 0 })) {
+            // Leaving: the pending 15 s reload (and the polls) must not race the navigation.
+            for (const t of timers) {
+              clearTimeout(t);
+              clearInterval(t);
+            }
+            timers.clear();
+            navigate(queue[0].href);
+          }
           return true;
         }
-        if (Date.now() - (auto.startedAt ?? Date.now()) > A.WAIT_MS) {
-          await stop("APAS is taking longer than usual", "warn", "When your audit finishes, open it and click Send.");
-          return true;
-        }
+        const changed = !seen || seen.stable !== next.stable || seen.ids.length !== next.ids.length || next.ids.some((id) => !seen.ids.includes(id));
+        seen = { ids: next.ids, stable: next.stable };
+        if (changed && !(await save({ ...auto, seen }))) return true;
+        if (shown !== seen.ids.length) render(seen.ids.length);
         return false;
       };
       if (await check()) return;
-      show("Waiting for APAS to finish your audit", [stopButton], {
-        tone: "work",
-        detail: `This can take a few minutes. We reload APAS's list every ${(A.RELOAD_MS * 3) / 1000}\u00a0seconds.`,
-        steps: stepsAt(2),
-        timerFrom: auto.startedAt ?? Date.now(),
-      });
+      if (shown < 0) render(0);
       const cancel = every(async () => {
         if (await check()) cancel();
       }, 2000);
       // The list refreshes itself; reload anyway in case it stopped polling.
       later(() => {
+        if (finishing) return;
         markFocus();
         window.location.reload();
       }, A.RELOAD_MS * 3);
       return;
     }
 
-    // 4. On the new audit: send it. The audit may render after the page loads, so give it a moment before judging the page.
+    // 4. Back on the list after sending one: find the next audit's row and open it.
+    if (auto.phase === "next") {
+      const item = auto.queue?.[auto.index];
+      if (!item) return stop();
+      progress = { sent: auto.index, total: auto.queue.length };
+      if (kind !== "list") return retryStep(auto, 3, "the list of your audits", () => go(A.LIST_PATH));
+      show(`Sending ${auto.index + 1} of ${auto.queue.length}: ${item.program}`, [stopButton], {
+        tone: "work",
+        detail: "Finding it on APAS's list.",
+        steps: stepsAt(3),
+        quiet: true,
+      });
+      const row = () => completedAudits().find((r) => r.id === item.id);
+      if (!(await waitFor(row, A.EXPECT_MS))) {
+        if (stopped) return;
+        return retryStep(auto, 3, "your next audit", () => go(A.LIST_PATH));
+      }
+      if (await save({ phase: "open", queue: auto.queue, index: auto.index, tries: 0 })) navigate(row().href);
+      return;
+    }
+
+    // 5. On an audit: send it. The audit may render after the page loads, so give it a moment before judging the page.
     if (auto.phase === "open") {
-      if (!auto.target) return stop();
-      show("Opening your audit", [stopButton], { tone: "work", detail: "Waiting for APAS to show it.", steps: stepsAt(3) });
+      const item = auto.queue?.[auto.index];
+      if (!item) return stop();
+      const total = auto.queue.length;
+      progress = { sent: auto.index, total };
+      show(total > 1 ? `Sending ${auto.index + 1} of ${total}: ${item.program}` : "Opening your audit", [stopButton], {
+        tone: "work",
+        detail: total > 1 ? "Opening it in APAS." : "Waiting for APAS to show it.",
+        steps: stepsAt(3),
+        quiet: total > 1,
+      });
       if (!(await waitFor(() => document.querySelector("#audit"), A.EXPECT_MS))) {
         if (stopped) return;
-        return retryStep(auto, 3, "the audit", () => navigate(auto.target));
+        return retryStep(auto, 3, "the audit", () => navigate(item.href));
       }
-      if (!(await save(null))) return;
-      return send();
+      if (total === 1 && !(await save(null))) return; // a single audit: the run is over before it is sent, as before
+      return send(auto);
     }
     return stop();
   }

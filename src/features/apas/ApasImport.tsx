@@ -13,7 +13,7 @@ import {
   useImportedAudit,
   type ImportedAudit,
 } from "./importedAudit";
-import type { ApasReport } from "./protocol";
+import type { ApasReport, ReportBatch } from "./protocol";
 import { useApasImport } from "./useApasImport";
 import { ParsedAudit } from "./ParsedAudit";
 import { parseApasHtml } from "./parseReport";
@@ -31,6 +31,10 @@ export function ApasImport() {
   const audits = useMemo(() => held.map((h) => h.audit), [held]);
   // L17: removing the report just received also hides its parsed panel (it would otherwise re-show a removed report).
   const [hidden, setHidden] = useState<ApasReport | null>(null); // by report object, so a re-sent identical report shows again
+  const moreComing =
+    state.phase === "received" &&
+    state.batch !== null &&
+    state.batch.index < state.batch.total;
   const remove = (key: string) => {
     if (state.phase === "received") {
       const parsed = parseApasHtml(state.report.html);
@@ -158,7 +162,7 @@ export function ApasImport() {
             <StatusRow
               tone="success"
               icon={<CheckIcon size={18} />}
-              title={`Report received (${kb(state.report.html)})`}
+              title={receivedTitle(state.batch, kb(state.report.html))}
             >
               <p className="text-sm text-text-secondary">
                 From {state.report.title || "APAS"}
@@ -168,6 +172,12 @@ export function ApasImport() {
               </p>
             </StatusRow>
             <CaptureSummary html={state.report.html} />
+            {moreComing && (
+              <p className="text-sm text-text-secondary">
+                APAS is sending the rest of your reports. Stay on this page; it
+                updates as each one arrives.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -176,7 +186,16 @@ export function ApasImport() {
               >
                 Save a copy (.html)
               </button>
-              {held.length > 0 && (
+              {moreComing && (
+                <button
+                  type="button"
+                  onClick={cancel}
+                  className="rounded-row border border-border-strong px-4 py-2"
+                >
+                  Stop waiting
+                </button>
+              )}
+              {!moreComing && held.length > 0 && (
                 <button
                   type="button"
                   onClick={start}
@@ -185,13 +204,15 @@ export function ApasImport() {
                   Add another report
                 </button>
               )}
-              <button
-                type="button"
-                onClick={discard}
-                className="rounded-row border border-border-strong px-4 py-2"
-              >
-                {held.length > 1 ? "Discard reports" : "Discard report"}
-              </button>
+              {!moreComing && (
+                <button
+                  type="button"
+                  onClick={discard}
+                  className="rounded-row border border-border-strong px-4 py-2"
+                >
+                  {held.length > 1 ? "Discard reports" : "Discard report"}
+                </button>
+              )}
             </div>
             <p className="text-sm text-text-secondary">
               The copy goes to your Downloads folder only. It contains your
@@ -230,6 +251,14 @@ export function ApasImport() {
       )}
     </main>
   );
+}
+
+/** The heading of the received state: one report, or n of an all-audits import (B1, Hadi's Claude). */
+function receivedTitle(batch: ReportBatch | null, size: string) {
+  if (!batch || batch.total === 1) return `Report received (${size})`;
+  if (batch.index < batch.total)
+    return `Report ${batch.index} of ${batch.total} received (${size})`;
+  return `All ${batch.total} reports received`;
 }
 
 type Tone = "success" | "warning" | "danger";
@@ -287,7 +316,7 @@ function Steps({ items }: { items: React.ReactNode[] }) {
 }
 
 const ADD_HINT =
-  "For a minor or second major, add that program's report: in the planu.mn bar on APAS, choose “I'll pick a report”, open that program's audit and send it. A report for a program already here replaces the older one.";
+  "Choose “Run my audit automatically” in the planu.mn bar on APAS to bring in every program on your record at once (a minor, a second major or honors too). To add a single report instead, choose “I'll pick a report”, open it and send it. A report for a program already here replaces the older one. A report is only compared for a program that is in your plan; others (honors, for example) are still merged into the plan you build.";
 
 /** "Add another report" / "Discard reports", when reports are already held (B1 multi-audit). */
 function MoreReports({
@@ -367,7 +396,7 @@ export function HeldReports({
               ·{" "}
               {programId
                 ? `planu.mn program: ${programName(programId)}`
-                : "no matching planu.mn program"}
+                : "not compared: not a program planu.mn has"}
             </span>{" "}
             <button
               type="button"

@@ -65,6 +65,17 @@ describe("readExtensionMessage", () => {
     expect(readExtensionMessage(fromExt({ type: APAS_PROTOCOL.UNAVAILABLE }, { origin: "https://evil.example" }), self, null)).toBeNull();
   });
 
+  it("passes a valid batch on a report and rejects a malformed one", () => {
+    const withBatch = (batch: unknown) => readExtensionMessage(fromExt({ type: APAS_PROTOCOL.REPORT, nonce, report, batch }), self, nonce);
+    expect(withBatch({ index: 2, total: 3 })).toEqual({ type: APAS_PROTOCOL.REPORT, nonce, report, batch: { index: 2, total: 3 } });
+    for (const bad of [{ index: 0, total: 3 }, { index: 4, total: 3 }, { index: 1.5, total: 3 }, { index: "1", total: 3 }, { index: 1, total: APAS_PROTOCOL.MAX_BATCH + 1 }, null, 7])
+      expect(withBatch(bad)).toBeNull();
+  });
+
+  it("accepts the stopped status", () => {
+    expect(readExtensionMessage(fromExt({ type: APAS_PROTOCOL.STATUS, nonce, status: "stopped" }), self, nonce)).toMatchObject({ status: "stopped" });
+  });
+
   it("only passes known statuses", () => {
     expect(readExtensionMessage(fromExt({ type: APAS_PROTOCOL.STATUS, nonce, status: "cancelled" }), self, nonce)).toMatchObject({ status: "cancelled" });
     expect(readExtensionMessage(fromExt({ type: APAS_PROTOCOL.STATUS, nonce, status: "pwned" }), self, nonce)).toBeNull();
