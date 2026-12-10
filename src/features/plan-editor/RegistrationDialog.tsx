@@ -6,6 +6,7 @@ import { offeringHistory, offeredInSeason } from "@/domain/health";
 import { placeholderCredits, type Semester } from "@/domain/plan";
 import { sumCredits } from "@/domain/planOps";
 import { termLabel } from "@/domain/terms";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useCourses } from "@/features/catalog/courseCache";
 
@@ -56,7 +57,7 @@ export function RegistrationDialog({ semester, open, onOpenChange }: { semester:
                   </span>
                   <span className="shrink-0 text-micro text-text-tertiary">{c ? `${formatCredits(c.credits)} cr` : ""}</span>
                   {url && (
-                    <a href={url} target="_blank" rel="noopener noreferrer" className="shrink-0 text-micro text-accent underline" aria-label={`${c ? courseCode(c) : "Course"} in the UMN catalog`}>
+                    <a href={url} target="_blank" rel="noopener noreferrer" className="shrink-0 py-1 text-micro text-accent underline" aria-label={`${c ? courseCode(c) : "Course"} in the UMN catalog`}>
                       Catalog ↗
                     </a>
                   )}
@@ -74,10 +75,10 @@ export function RegistrationDialog({ semester, open, onOpenChange }: { semester:
           Total: {formatCredits({ min: credits.min + placeholderCredits(semester), max: credits.max + placeholderCredits(semester) })} credits
         </p>
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" disabled={codes.length === 0} onClick={copy} className="rounded-full border border-border px-3 py-1.5 hover:border-accent disabled:opacity-50" aria-live="polite">
+          <Button variant="secondary" disabled={codes.length === 0} onClick={copy} aria-live="polite">
             {copied ? "Copied ✓" : "Copy course codes"}
-          </button>
-          <a href={SCHEDULE_BUILDER} target="_blank" rel="noopener noreferrer" className="rounded-full bg-accent px-3 py-1.5 font-medium text-surface hover:bg-accent-hover">
+          </Button>
+          <a href={SCHEDULE_BUILDER} target="_blank" rel="noopener noreferrer" className={buttonClasses({ variant: "primary" })}>
             Open Schedule Builder ↗
           </a>
         </div>

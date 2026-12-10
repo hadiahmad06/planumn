@@ -32,9 +32,11 @@ export interface CourseCardViewProps {
   colorKey: ColorKey;
   /** Let the title wrap to two lines instead of one truncated line (only for inert displays, where it can't be revealed). */
   wrapTitle?: boolean;
+  /** Leave room at the right edge for the editor's info button (an overlay the interactive card adds). */
+  reserveEnd?: boolean;
 }
 
-export function CourseCardView({ course, lock, dragging, issues, elective, colorKey, wrapTitle }: CourseCardViewProps) {
+export function CourseCardView({ course, lock, dragging, issues, elective, colorKey, wrapTitle, reserveEnd }: CourseCardViewProps) {
   return (
     <div
       className={cn(
@@ -44,7 +46,7 @@ export function CourseCardView({ course, lock, dragging, issues, elective, color
       style={wrapTitle ? { minHeight: cardHeight(course) } : { height: cardHeight(course) }}
     >
       <span className="w-1 shrink-0" style={{ background: stripeColor(course, colorKey) }} />
-      <div className="flex min-w-0 flex-1 flex-col justify-center px-2.5 py-1">
+      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", reserveEnd ? "pr-9" : "pr-2.5")}>
         <div className="flex items-center gap-1.5">
           <span className="shrink-0 font-semibold whitespace-nowrap">{course ? courseCode(course) : "…"}</span>
           {lock === "locked" && <LockIcon className="shrink-0 text-text-tertiary" size={12} aria-label="Locked" />}
