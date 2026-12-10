@@ -150,6 +150,7 @@ test("mobile: every control in the requirements rail passes WCAG 2.5.8 target si
   await page.getByRole("button", { name: /^Requirements/ }).click();
   const rail = page.locator("main section").first();
   for (const toggle of await rail.locator('button[aria-expanded="false"]').all()) if (await toggle.isVisible()) await toggle.click();
+  await page.keyboard.press("Escape"); // the program picker is also an aria-expanded trigger: close it so its popover is not measured as part of the rail
 
   const failures = await page.evaluate(() => {
     const root = document.querySelector("main section")!;
