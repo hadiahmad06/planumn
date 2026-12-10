@@ -9,7 +9,8 @@ import { cn } from "./cn";
  *   <ButtonLink href="/plan/new" size="lg" icon={<ArrowRightIcon />}>Start planning</ButtonLink>
  *
  * - `variant`: "primary" (filled accent; the one main action in a group), "secondary" (outlined, accent
- *   text), "ghost" (text with a tinted hover; low-emphasis actions). Default "primary".
+ *   text), "ghost" (text with a tinted hover; low-emphasis actions), "danger" (outlined red; destructive actions such as
+ *   "Delete forever"). Default "primary".
  * - `size`: "sm" (32px tall), "md" (40px), "lg" (48px, for hero calls to action). Every size is >= 24px
  *   (WCAG 2.5.8) and lg is >= 44px. Default "md".
  * - `icon`: an icon from ./icons.tsx, shown before the label. Icons are decorative (aria-hidden).
@@ -18,7 +19,7 @@ import { cn } from "./cn";
  *   prefers-reduced-motion; the focus ring shows for keyboard focus only.
  * - Need only the classes (e.g. for a Radix `asChild` trigger)? Use `buttonClasses({ variant, size })`.
  */
-export type ButtonVariant = "primary" | "secondary" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 interface Look {
@@ -42,6 +43,8 @@ const VARIANT: Record<ButtonVariant, string> = {
     "border-accent bg-surface text-accent hover:bg-accent-soft active:bg-accent-soft",
   ghost:
     "border-transparent bg-transparent text-text-secondary hover:bg-accent-soft hover:text-accent active:bg-accent-soft",
+  danger:
+    "border-danger bg-surface text-danger hover:bg-danger/10 active:bg-danger/10",
 };
 
 const SIZE: Record<ButtonSize, string> = {

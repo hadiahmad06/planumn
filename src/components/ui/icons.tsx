@@ -75,3 +75,10 @@ export const CompareIcon = (p: IconProps) => <Icon {...p}><rect x="2.4" y="3" wi
 export const RestoreIcon = (p: IconProps) => <Icon {...p}><path d="M3 5.2h10M4 5.2l.6 7c.1.6.5 1 1.1 1h4.6c.6 0 1-.4 1.1-1l.6-7M6.2 3.2h3.6" /></Icon>;
 export const DownloadIcon = (p: IconProps) => <Icon {...p}><path d="M8 2.8v7.7M5 7.6l3 3 3-3M2.8 10.5v1.7c0 .6.5 1.1 1.1 1.1h8.2c.6 0 1.1-.5 1.1-1.1v-1.7" /></Icon>;
 export const ChevronDownIcon = (p: IconProps) => <Icon {...p}><path d="M4 6.2l4 4 4-4" /></Icon>;
+export const TrashIcon = (p: IconProps) => <Icon {...p}><path d="M3 4.6h10M6.4 4.6V3.2h3.2v1.4M4.4 4.6l.5 8c0 .6.5 1 1.1 1h4c.6 0 1-.4 1.1-1l.5-8M6.7 7v3.8M9.3 7v3.8" /></Icon>;
+export const PencilIcon = (p: IconProps) => <Icon {...p}><path d="M10.2 3.4l2.4 2.4M3 13l.6-2.8 6.6-6.8 2.4 2.4-6.8 6.6z" /></Icon>;
+export const UndoIcon = (p: IconProps) => <Icon {...p}><path d="M3.4 6.2h6.1a3.2 3.2 0 010 6.4H6M3.4 6.2l2.6-2.6M3.4 6.2L6 8.8" /></Icon>;
+export const ArrowLeftIcon = (p: IconProps) => <Icon {...p}><path d="M13 8H3.5M7.5 4l-4 4 4 4" /></Icon>;
+export const FolderIcon = (p: IconProps) => <Icon {...p}><path d="M2.4 4.6c0-.6.5-1.1 1.1-1.1h2.7l1.4 1.6h4.9c.6 0 1.1.5 1.1 1.1v5.6c0 .6-.5 1.1-1.1 1.1H3.5c-.6 0-1.1-.5-1.1-1.1z" /></Icon>;
+export const CopyIcon = (p: IconProps) => <Icon {...p}><rect x="5.6" y="5.6" width="7.4" height="7.4" rx="1.4" /><path d="M10.4 5.6V4.4c0-.6-.5-1.1-1.1-1.1H4.5c-.6 0-1.1.5-1.1 1.1v4.8c0 .6.5 1.1 1.1 1.1h1.1" /></Icon>;
+export const MailIcon = (p: IconProps) => <Icon {...p}><rect x="2.4" y="3.6" width="11.2" height="8.8" rx="1.4" /><path d="M2.8 4.6L8 8.6l5.2-4" /></Icon>;

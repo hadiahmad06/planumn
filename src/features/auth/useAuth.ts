@@ -8,7 +8,9 @@ export const useAuthStore = create<{
   user: User | null;
   loading: boolean;
   error: string | null;
-}>(() => ({ user: null, loading: true, error: null }));
+  /** Hadi's Claude: true only when the auth client could not start (no Supabase config), so signing in is impossible. */
+  unavailable: boolean;
+}>(() => ({ user: null, loading: true, error: null, unavailable: false }));
 let started = false;
 function startAuth() {
   if (started) return;
@@ -44,6 +46,7 @@ function startAuth() {
   } catch (error) {
     useAuthStore.setState({
       loading: false,
+      unavailable: true,
       error: error instanceof Error ? error.message : "Sign-in is unavailable.",
     });
   }

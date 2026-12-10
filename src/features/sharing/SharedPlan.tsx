@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { CopyIcon, FolderIcon, PlusIcon, UndoIcon, UserIcon } from "@/components/ui/icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { plannedCourseIds, semesterKindLabel, type Plan } from "@/domain/plan";
@@ -97,13 +99,13 @@ export function SharedPlan() {
   }
   return (
     <main className="mx-auto max-w-6xl px-6 py-10">
-      <nav className="mb-10 flex gap-6">
-        <Link href="/" className="text-xl font-semibold text-accent">
+      <nav className="mb-10 flex flex-wrap items-center gap-3">
+        <Link href="/" className="mr-2 rounded-row text-xl font-semibold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
           planu.mn
         </Link>
-        <Link href="/plans" className="text-accent underline">
+        <ButtonLink href="/plans" variant="secondary" size="sm" icon={<FolderIcon />}>
           My Plans
-        </Link>
+        </ButtonLink>
       </nav>
       {snapshot.error ? (
         <section className="max-w-xl space-y-4">
@@ -112,6 +114,14 @@ export function SharedPlan() {
           <p>
             The complete link must include everything after the # character.
           </p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            <ButtonLink href="/plan/new" icon={<PlusIcon />}>
+              Start a plan
+            </ButtonLink>
+            <ButtonLink href="/" variant="secondary">
+              Go to planu.mn
+            </ButtonLink>
+          </div>
         </section>
       ) : !plan ? (
         <p role="status">Opening shared snapshot…</p>
@@ -136,11 +146,10 @@ export function SharedPlan() {
             aria-label="Copy shared plan"
             className="my-7 max-w-2xl space-y-3 rounded-card border border-border-strong bg-surface p-5"
           >
-            <button
-              type="button"
+            <Button
+              icon={<CopyIcon />}
               disabled={loading || busy || (confirm && !confirmed)}
               onClick={() => void copy()}
-              className="rounded-row bg-accent px-4 py-2 text-surface disabled:opacity-50"
             >
               {busy
                 ? "Saving your copy…"
@@ -149,20 +158,21 @@ export function SharedPlan() {
                   : user
                     ? "Copy to My Plans"
                     : "Copy to browser autosave"}
-            </button>
+            </Button>
             {!loading && !user && (
-              <p className="text-sm text-text-secondary">
-                Or{" "}
-                <Link
+              <div className="flex flex-wrap items-center gap-3 text-sm text-text-secondary">
+                <ButtonLink
                   href="/auth"
                   target="_blank"
                   rel="noreferrer"
-                  className="text-accent underline"
+                  variant="secondary"
+                  size="sm"
+                  icon={<UserIcon />}
                 >
-                  sign in in another tab
-                </Link>{" "}
-                to save a new copy to My Plans, then return here.
-              </p>
+                  Sign in in another tab
+                </ButtonLink>
+                <span>to save a new copy to My Plans, then return here.</span>
+              </div>
             )}
             {confirm && !user && (
               <label className="flex items-start gap-3 rounded-row bg-warning-soft p-3 text-sm">
@@ -188,9 +198,11 @@ export function SharedPlan() {
             <p role="alert" className="mb-5 text-sm text-danger">
               Some catalog details could not load. Course IDs are preserved in
               the snapshot.{" "}
-              <button
-                type="button"
-                className="underline"
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<UndoIcon />}
+                className="ml-1 align-middle"
                 onClick={() => {
                   setCatalogError(false);
                   void fetchCourses(plannedCourseIds(plan)).catch(() =>
@@ -199,7 +211,7 @@ export function SharedPlan() {
                 }}
               >
                 Retry catalog
-              </button>
+              </Button>
             </p>
           )}
           <div className="grid gap-4 md:grid-cols-3">

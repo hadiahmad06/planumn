@@ -1,24 +1,26 @@
 import Link from "next/link";
 import { UserMenu } from "@/features/auth/UserMenu";
 import { DataCredit } from "./DataCredit";
+import { HeaderActions } from "./HeaderActions";
 /** Written by Michael's Codex. */
 export function SiteHeader() {
   return (
-    <header className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-6">
+    <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-6 sm:gap-6 sm:px-6">
       <Link
         href="/"
-        className="rounded-row text-2xl font-semibold tracking-tight text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="rounded-row text-xl font-semibold sm:text-2xl tracking-tight text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         planu.mn
       </Link>
-      <nav aria-label="Main navigation" className="flex items-center gap-5">
+      <nav aria-label="Main navigation" className="flex items-center gap-2 sm:gap-4">
         <Link
-          className="hidden rounded-row text-sm text-text-secondary hover:text-accent sm:block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="hidden rounded-row px-2 py-1 text-sm text-text-secondary hover:text-accent sm:block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           href="/info/contact"
         >
           Contact
         </Link>
-        <UserMenu />
+        <HeaderActions />
+        <UserMenu plansButton="sm" extraLinks={[{ href: "/info/contact", label: "Contact", mobileOnly: true }]} />
       </nav>
     </header>
   );

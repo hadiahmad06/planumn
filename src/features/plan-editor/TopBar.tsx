@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ButtonLink } from "@/components/ui/Button";
+import { FolderIcon } from "@/components/ui/icons";
 import { UserMenu } from "@/features/auth/UserMenu";
 import { SearchBox } from "@/features/search/SearchBox";
 
@@ -11,9 +13,15 @@ export function TopBar() {
       <div className="flex min-w-0 flex-1 justify-center">
         <SearchBox />
       </div>
-      <div className="shrink-0 whitespace-nowrap">
-        <UserMenu />
-      </div>
+      {/* Hadi's Claude: My Plans and Sign in sit in the bar instead of two clicks deep in the account menu. */}
+      <nav aria-label="Account" className="flex shrink-0 items-center gap-1 whitespace-nowrap md:gap-2">
+        <div className="hidden md:block">
+          <ButtonLink href="/plans" variant="ghost" size="sm" icon={<FolderIcon />}>
+            My Plans
+          </ButtonLink>
+        </div>
+        <UserMenu showSignIn plansButton="md" />
+      </nav>
     </header>
   );
 }

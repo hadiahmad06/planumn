@@ -1,5 +1,6 @@
 "use client";
-import Link from "next/link";
+import { ButtonLink } from "@/components/ui/Button";
+import { ArrowLeftIcon } from "@/components/ui/icons";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthForm } from "./AuthForm";
 import { safeReturnPath } from "./validation";
@@ -9,10 +10,10 @@ export function SignInPage() {
   const params = useSearchParams();
   return (
     <main className="mx-auto max-w-md px-6 py-16">
-      <Link className="text-accent" href="/">
-        planu.mn
-      </Link>
-      <h1 className="mb-2 mt-8 text-title font-semibold">
+      <ButtonLink href="/" variant="ghost" size="sm" icon={<ArrowLeftIcon />} className="-ml-3.5">
+        Back to planu.mn
+      </ButtonLink>
+      <h1 className="mb-2 mt-6 text-title font-semibold">
         Keep your plans close.
       </h1>
       <p className="mb-6 text-text-secondary">
