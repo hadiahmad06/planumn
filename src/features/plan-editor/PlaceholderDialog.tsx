@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { TWIN_CITIES_LIBED } from "@/domain/libed";
 import { cleanPlaceholder } from "@/domain/planOps";
 import { termLabel, type TermCode } from "@/domain/terms";
@@ -18,6 +18,7 @@ export function PlaceholderDialog({ term, open, onOpenChange }: { term: TermCode
   const [libEd, setLibEd] = useState("");
   const [credits, setCredits] = useState("3");
   const [error, setError] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
   const ids = { label: useId(), libEd: useId(), credits: useId(), list: useId() };
 
   const reset = () => {
@@ -55,6 +56,7 @@ export function PlaceholderDialog({ term, open, onOpenChange }: { term: TermCode
       }}
       title={`Add a placeholder to ${termLabel(term)}`}
       description="Hold a spot for a course you haven't picked yet. Its credits count toward this semester and your plan."
+      initialFocus={nameInput}
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
@@ -81,13 +83,13 @@ export function PlaceholderDialog({ term, open, onOpenChange }: { term: TermCode
           </label>
           <input
             id={ids.label}
+            ref={nameInput}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             list={ids.list}
             maxLength={80}
             placeholder="e.g. CSCI 3xxx elective"
             className="rounded-row border border-border bg-surface px-2 py-1.5"
-            autoFocus
           />
           <datalist id={ids.list}>
             {SUGGESTIONS.map((s) => (

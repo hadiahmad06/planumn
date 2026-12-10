@@ -1,6 +1,6 @@
 "use client";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useRef, type ReactNode } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 /** Written by Michael's Codex. Shared focus-trapped modal. */
 export function Modal({
   open,
@@ -8,12 +8,16 @@ export function Modal({
   title,
   description,
   children,
+  initialFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
   children: ReactNode;
+  /** Element to focus when the modal opens. Use this instead of `autoFocus`: React runs `autoFocus` before
+   * onOpenAutoFocus, so the opener would be lost and focus would drop to <body> on close (#216). */
+  initialFocus?: RefObject<HTMLElement | null>;
 }) {
   // Return focus to whatever opened the modal (Radix has no Dialog.Trigger to restore to). Captured in
   // onOpenAutoFocus, before Radix moves focus into the dialog. Hadi's Claude, 2026-12-08 (#174).
@@ -23,8 +27,12 @@ export function Modal({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[200] bg-text-primary/30" />
         <Dialog.Content
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={(e) => {
             opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            if (initialFocus?.current) {
+              e.preventDefault();
+              initialFocus.current.focus();
+            }
           }}
           onCloseAutoFocus={(e) => {
             const el = opener.current;
