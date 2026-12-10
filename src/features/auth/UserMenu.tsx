@@ -3,6 +3,7 @@
 import Link from "next/link";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { UserIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/Modal";
@@ -19,13 +20,17 @@ import { useRouter } from "next/navigation";
  */
 export function UserMenu({
   showSignIn = false,
+  plansButton,
   extraLinks = [],
 }: {
   showSignIn?: boolean;
+  /** Breakpoint from which a visible "My Plans" button sits next to the menu (so the menu item is dropped there). Not on "/". */
+  plansButton?: "sm" | "md";
   /** Extra menu links; `mobileOnly` ones show below the `sm` breakpoint (their header link is hidden there). */
   extraLinks?: { href: string; label: string; mobileOnly?: boolean }[];
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, loading } = useAuth();
   const [modal, setModal] = useState<"auth" | "settings" | null>(null);
   const [error, setError] = useState("");
@@ -44,12 +49,22 @@ export function UserMenu({
   return (
     <div className="flex items-center gap-2">
       {showSignIn && !loading && !user && (
-        // Below 340px the search box would collapse; the menu's first item still signs in there.
-        <div className="max-[339px]:hidden">
-          <Button size="sm" icon={<UserIcon />} onClick={() => setModal("auth")}>
-            Sign in
-          </Button>
-        </div>
+        <>
+          {/* Icon-only below 420px so the editor's search box keeps its width. */}
+          <button
+            type="button"
+            aria-label="Sign in"
+            onClick={() => setModal("auth")}
+            className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-surface shadow-card hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent min-[420px]:hidden"
+          >
+            <UserIcon size={18} />
+          </button>
+          <div className="max-[419px]:hidden">
+            <Button size="sm" icon={<UserIcon />} onClick={() => setModal("auth")}>
+              Sign in
+            </Button>
+          </div>
+        </>
       )}
       <Dropdown.Root>
         <Dropdown.Trigger
@@ -76,7 +91,10 @@ export function UserMenu({
                 Sign in / Create account
               </Dropdown.Item>
             )}
-            <Dropdown.Item asChild className={item}>
+            <Dropdown.Item
+              asChild
+              className={`${item}${plansButton && pathname !== "/" ? (plansButton === "md" ? " md:hidden" : " sm:hidden") : ""}`}
+            >
               <Link href="/plans">My Plans</Link>
             </Dropdown.Item>
             <Dropdown.Item asChild className={item}>

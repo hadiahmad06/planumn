@@ -299,7 +299,7 @@ export function MyPlans() {
       </nav>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-title font-semibold">My Plans</h1>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <ButtonLink href="/plans/compare" variant="secondary" icon={<CompareIcon />}>
             Compare plans
           </ButtonLink>
@@ -311,7 +311,7 @@ export function MyPlans() {
             <UploadIcon />
             Import from APAS
           </ApasImportLink>
-          <ButtonLink href="/plan/new" icon={<PlusIcon />}>
+          <ButtonLink href="/plan/new" icon={<PlusIcon />} className="max-sm:order-first">
             New plan
           </ButtonLink>
         </div>
@@ -321,16 +321,18 @@ export function MyPlans() {
           Checking your account…
         </p>
       ) : !user ? (
-        <div className="mt-8 max-w-xl space-y-5 rounded-card border border-border bg-surface p-6">
+        <div className="mt-8 max-w-xl space-y-5 rounded-card border border-border bg-surface p-4 sm:p-6">
           <p>
             {authError ||
               "Sign in to see your cloud plans. Your browser autosave is available without an account."}
           </p>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/auth?next=%2Fplans" icon={<UserIcon />}>
-              Sign in
-            </ButtonLink>
-            <ButtonLink href="/plan/autosave" variant="secondary" icon={<HistoryIcon />}>
+            {!authError && (
+              <ButtonLink href="/auth?next=%2Fplans" icon={<UserIcon />} className="max-sm:w-full">
+                Sign in
+              </ButtonLink>
+            )}
+            <ButtonLink href="/plan/autosave" variant={authError ? "primary" : "secondary"} icon={<HistoryIcon />} className="max-sm:w-full">
               Resume browser autosave
             </ButtonLink>
           </div>

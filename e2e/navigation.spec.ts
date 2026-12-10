@@ -14,7 +14,12 @@ test("/plans offers Compare, Import and New plan as buttons, and signed-out reco
   await page.goto("/plans");
   await expect(page.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/plans/compare");
   await expect(page.getByRole("link", { name: "Import transcript" })).toHaveAttribute("href", "/plan/import");
-  const sign = page.getByRole("link", { name: "Sign in", exact: true });
+  // Sign-in is unavailable in this build (no Supabase): no Sign in button next to that message.
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
+  const resume = page.getByRole("link", { name: "Resume browser autosave" });
+  await expect(resume).toBeVisible();
+  expect((await resume.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+});
   await expect(sign).toBeVisible();
   expect((await sign.boundingBox())!.height).toBeGreaterThanOrEqual(24);
   await expect(page.getByRole("link", { name: "Resume browser autosave" })).toBeVisible();

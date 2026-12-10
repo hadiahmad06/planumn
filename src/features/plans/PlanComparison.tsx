@@ -207,11 +207,11 @@ export function PlanComparison() {
           Checking your account…
         </p>
       ) : !user ? (
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-6 space-y-3">
+          <p>Sign in to compare your saved plans.</p>
           <ButtonLink href="/auth?next=%2Fplans%2Fcompare" icon={<UserIcon />}>
             Sign in
           </ButtonLink>
-          <span>to compare your saved plans.</span>
         </div>
       ) : current.error ? (
         <p role="alert" className="mt-6 text-danger">

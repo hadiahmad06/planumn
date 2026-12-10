@@ -17,7 +17,7 @@ export function HeaderActions() {
         </ButtonLink>
       </div>
       <ButtonLink href="/plan/new" size="sm" icon={<PlusIcon />}>
-        Start a plan
+        <span className="max-[359px]:sr-only">Start a plan</span>
       </ButtonLink>
     </>
   );
