@@ -5,7 +5,8 @@ import { createEmptyPlan } from "@/domain/plan";
 import type { Plan } from "@/domain/plan";
 import { PlanEditor } from "@/features/plan-editor/PlanEditor";
 import { LocalPlanRepository } from "@/features/plans/localRepository";
-import Link from "next/link";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { HistoryIcon, PlusIcon } from "@/components/ui/icons";
 
 export function NewPlan() {
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -47,16 +48,14 @@ export function NewPlan() {
         {error ||
           "Starting a new plan will replace the autosave in this browser. Your cloud plans are kept."}
       </p>
-      <Link href="/plan/autosave" className="block text-accent underline">
-        Resume autosave
-      </Link>
-      <button
-        type="button"
-        onClick={() => setPlan(createEmptyPlan())}
-        className="rounded-row bg-accent px-4 py-2 text-surface"
-      >
-        Replace autosave and start a plan
-      </button>
+      <div className="flex flex-wrap gap-3">
+        <ButtonLink href="/plan/autosave" icon={<HistoryIcon />}>
+          Resume autosave
+        </ButtonLink>
+        <Button variant="secondary" icon={<PlusIcon />} onClick={() => setPlan(createEmptyPlan())}>
+          Replace autosave and start a plan
+        </Button>
+      </div>
     </main>
   );
 }
