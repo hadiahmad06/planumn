@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { courseCode, formatCredits, type CourseSummary } from "@/domain/course";
@@ -29,22 +29,65 @@ const NO_PROGRAMS: string[] = [];
  * Always-visible "course details" button (Hadi, 2026-12-10: course info must not hide behind a click on the card
  * body). A sibling of the card's own button, in the top right corner the face leaves free (`reserveEnd`).
  */
-function CourseInfoButton({ code, elective, onOpen }: { code: string; elective?: boolean; onOpen: () => void }) {
+function CourseInfoButton({ code, elective, dragging, onOpen }: { code: string; elective?: boolean; dragging: boolean; onOpen: () => void }) {
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopListening = useRef<(() => void) | null>(null);
+  // The click that ends a press follows its pointerup in the same task, so the press is only cleared a tick later.
+  const clearSoon = useCallback(() => {
+    if (timer.current != null) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      press.current = null;
+    }, 0);
+  }, []);
+  // A drag that began on this button (dnd-kit captures the pointer, so pointermove never reaches it) is not a click.
+  useEffect(() => {
+    if (dragging && press.current) press.current.moved = true;
+    if (!dragging) clearSoon();
+  }, [dragging, clearSoon]);
+  useEffect(
+    () => () => {
+      stopListening.current?.();
+      if (timer.current != null) clearTimeout(timer.current);
+    },
+    [],
+  );
   return (
     <button
       type="button"
       onPointerDown={(e) => {
         e.stopPropagation();
+        if (timer.current != null) clearTimeout(timer.current);
+        timer.current = null;
         press.current = { x: e.clientX, y: e.clientY, moved: false };
+        // The release may land elsewhere (or never reach the button): end the press from the window.
+        stopListening.current?.();
+        const track = (m: PointerEvent) => {
+          const p = press.current;
+          if (p && Math.hypot(m.clientX - p.x, m.clientY - p.y) > 5) p.moved = true;
+        };
+        const end = () => {
+          stopListening.current?.();
+          clearSoon();
+        };
+        window.addEventListener("pointermove", track, true);
+        window.addEventListener("pointerup", end, true);
+        window.addEventListener("pointercancel", end, true);
+        stopListening.current = () => {
+          window.removeEventListener("pointermove", track, true);
+          window.removeEventListener("pointerup", end, true);
+          window.removeEventListener("pointercancel", end, true);
+          stopListening.current = null;
+        };
       }}
-      onPointerMove={(e) => {
-        const p = press.current;
-        if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) p.moved = true;
+      onBlur={() => {
+        press.current = null;
       }}
-      onClick={() => {
+      onClick={(e) => {
         // Only a real click opens the preview: a press that travelled (a drag attempt) does not.
-        const moved = press.current?.moved;
+        // Keyboard and screen-reader activation (detail 0) has no pointer press and always opens.
+        const moved = e.detail > 0 && press.current?.moved;
         press.current = null;
         if (!moved) onOpen();
       }}
@@ -142,7 +185,7 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
           }
         />
         <CourseCardTips course={course} lock={planned.lock} issues={issues} elective={elective} />
-        {course && <CourseInfoButton code={code} elective={elective} onOpen={() => openPreview(planned.id)} />}
+        {course && <CourseInfoButton code={code} elective={elective} dragging={isDragging} onOpen={() => openPreview(planned.id)} />}
       </li>
     );
   }
@@ -185,7 +228,7 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
           {face}
         </button>
         <CourseCardTips course={course} lock={planned.lock} issues={issues} elective={elective} />
-        {course && <CourseInfoButton code={code} elective={elective} onOpen={() => openPreview(planned.id)} />}
+        {course && <CourseInfoButton code={code} elective={elective} dragging={isDragging} onOpen={() => openPreview(planned.id)} />}
         {!locked && (
           // ‹ › snap to the previous / next term the course is offered in (Hadi, 2026-10-27).
           <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex">
