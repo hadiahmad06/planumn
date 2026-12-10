@@ -46,6 +46,20 @@ test("the preview shows grades and terms as headings, no disclosure widgets, and
   const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
   await expect(dialog.getByRole("heading", { name: "Grades by instructor" })).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Terms recorded" })).toBeVisible();
+  // Description (and prerequisites) come before the instructor list, which is capped until "Show all".
+  const descriptionFirst = await dialog.evaluate((el) => {
+    const find = (re: RegExp, tag: string) => [...el.querySelectorAll(tag)].find((n) => re.test(n.textContent ?? ""));
+    const description = find(/^Description/, "button");
+    const grades = find(/^Grades by instructor$/, "h4");
+    return !!description && !!grades && !!(description.compareDocumentPosition(grades) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  expect(descriptionFirst).toBe(true);
+  const showAll = dialog.getByRole("button", { name: /^Show all \d+ instructors$/ });
+  await expect(showAll).toBeVisible();
+  const n = Number(/\d+/.exec((await showAll.textContent())!)![0]);
+  await expect(dialog.locator("details", { has: page.locator("summary") }).filter({ hasText: "recorded grades" })).toHaveCount(3);
+  await showAll.click();
+  await expect(dialog.locator("details").filter({ hasText: "recorded grades" })).toHaveCount(n);
   await expect(dialog.locator("details > summary", { hasText: /Grades by instructor|Terms recorded/ })).toHaveCount(0);
   const lock = dialog.getByRole("button", { name: "Lock as taken" });
   expect((await lock.boundingBox())!.height).toBeGreaterThanOrEqual(24);

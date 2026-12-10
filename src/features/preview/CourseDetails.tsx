@@ -199,8 +199,8 @@ export function CourseDetails({ course, variant = "pinned" }: { course: Details;
       <Facts course={course} />
       <PlanStatus course={course} />
       <Prerequisites text={course.prereqText} />
-      <More course={course} />
       <Description text={course.description} alwaysOpen={false} />
+      <More course={course} />
     </div>
   );
 }

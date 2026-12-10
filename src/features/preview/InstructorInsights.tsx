@@ -25,6 +25,9 @@ function load(id: number, retry: boolean) {
   return request;
 }
 /** Written by Michael's Codex. Alphabetical historical comparisons, with visible sample sizes and caveats. */
+/** Instructors listed before "Show all N instructors", so the preview stays scannable. */
+const INITIAL_INSTRUCTORS = 3;
+
 export function InstructorInsights({ courseId }: { courseId: number }) {
   const [state, setState] = useState<{
     id: number;
@@ -32,6 +35,7 @@ export function InstructorInsights({ courseId }: { courseId: number }) {
     error?: string;
   }>({ id: courseId });
   const [attempt, setAttempt] = useState(0);
+  const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     let active = true;
     load(courseId, attempt > 0).then(
@@ -83,7 +87,7 @@ export function InstructorInsights({ courseId }: { courseId: number }) {
         </p>
       ) : (
         <div className="mt-3 space-y-2">
-          {current.data.map((instructor) => {
+          {(showAll ? current.data : current.data.slice(0, INITIAL_INSTRUCTORS)).map((instructor) => {
             const summary = instructorGradeSummary(instructor.grades);
             const terms = instructor.terms;
             return (
@@ -126,6 +130,15 @@ export function InstructorInsights({ courseId }: { courseId: number }) {
               </details>
             );
           })}
+          {!showAll && current.data.length > INITIAL_INSTRUCTORS && (
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              className="inline-flex min-h-8 items-center rounded-full border border-accent px-3.5 text-[13px] font-medium text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Show all {current.data.length} instructors
+            </button>
+          )}
         </div>
       )}
     </section>
