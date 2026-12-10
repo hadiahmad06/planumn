@@ -160,13 +160,13 @@ export function Schedule({ plan }: { plan: Plan }) {
         </div>
       ) : null}
       {/* Schedule toolbar: things you add around the grid (were small grey text links). */}
-      <div className="flex flex-wrap gap-2">
+      <div className="-mt-3 -ml-3.5 flex flex-wrap gap-1">
         {!prior && (
-          <Button variant="secondary" size="sm" icon={<PlusIcon />} onClick={planActions.addPriorCredit}>
+          <Button variant="ghost" size="sm" icon={<PlusIcon />} className="text-accent!" onClick={planActions.addPriorCredit}>
             Add AP, IB or transfer credit
           </Button>
         )}
-        <Button variant="secondary" size="sm" icon={<PlusIcon />} onClick={planActions.addYearAtStart}>
+        <Button variant="ghost" size="sm" icon={<PlusIcon />} className="text-accent!" onClick={planActions.addYearAtStart}>
           Add earlier year
         </Button>
       </div>

@@ -61,9 +61,9 @@ export function PlanHeader({ plan }: { plan: Plan }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="flex min-w-56 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-[19rem] flex-1 flex-col gap-0.5 max-sm:min-w-0">
           <EditableTitle title={plan.title} />
-          <p className="flex flex-wrap items-center gap-x-2 px-1 text-[13px] text-text-secondary">
+          <p className="flex flex-wrap items-center gap-x-2 px-1 text-[13px] text-text-secondary [&>span]:whitespace-nowrap">
             <span>
               {courseCount} {courseCount === 1 ? "course" : "courses"}
               {slotCount > 0 && ` + ${slotCount} ${slotCount === 1 ? "slot" : "slots"}`}

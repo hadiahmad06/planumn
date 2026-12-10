@@ -22,6 +22,9 @@ import { RequirementItem, type RequirementApas } from "./RequirementItem";
 import { useApasComparisons } from "./useApasComparison";
 import { useAudit } from "./useAudit";
 
+/** Tools strip buttons: quiet bordered chips with an accent icon, so the strip reads as a toolset, not as calls to action. */
+const TOOL = "gap-1.5! border-border-strong! bg-surface! hover:bg-sunken! hover:border-accent! px-2.5! text-text-primary! [&_svg]:text-accent";
+
 /** Searchable text of a rule: its name, notes, and listed course codes/titles (not JSON keys or ids). */
 function ruleText(rule: Rule): string[] {
   const own = [rule.name, rule.notes ?? ""];
@@ -71,15 +74,15 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
       <div className="flex flex-col gap-1.5" role="group" aria-label="Planning tools">
         <h2 className="text-micro font-semibold tracking-wide text-text-secondary uppercase">Tools</h2>
         <div className="flex flex-wrap gap-1.5">
-          <Button variant="secondary" size="sm" icon={<CompassIcon />} onClick={() => openRailTool("minors")}>
+          <Button variant="ghost" size="sm" className={TOOL} icon={<CompassIcon />} onClick={() => openRailTool("minors")}>
             Find a minor
           </Button>
           {plan.programs.length > 0 && (
-            <Button variant="secondary" size="sm" icon={<LayersIcon />} onClick={() => openRailTool("double-dips")}>
+            <Button variant="ghost" size="sm" className={TOOL} icon={<LayersIcon />} onClick={() => openRailTool("double-dips")}>
               Double-dips{dips != null ? ` (${dips})` : ""}
             </Button>
           )}
-          <Button variant="secondary" size="sm" icon={<ListCheckIcon />} onClick={() => openRailTool("prereq-chain")}>
+          <Button variant="ghost" size="sm" className={TOOL} icon={<ListCheckIcon />} onClick={() => openRailTool("prereq-chain")}>
             Prereq chain
           </Button>
         </div>

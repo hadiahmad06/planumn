@@ -124,7 +124,7 @@ export function CatalogUpdates({ hideTrigger = false, openRequest = 0 }: { hideT
   return (
     <>
       {!hideTrigger && (
-        <Button variant="secondary" size="sm" icon={<HistoryIcon />} onClick={() => void check()}>
+        <Button variant="ghost" size="sm" icon={<HistoryIcon />} className="border-border-strong! bg-surface! text-text-secondary! hover:bg-sunken! hover:border-accent! hover:text-text-primary!" onClick={() => void check()}>
           Catalog updates
           {changed && (
             <>
