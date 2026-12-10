@@ -1,17 +1,16 @@
 "use client";
 import { useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { PlayIcon } from "@/components/ui/icons";
 /** Written by Michael's Codex. Reuses the actual 2025 demo, labelled as the earlier version. */
 export function DemoVideo() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        className="mt-7 text-sm text-accent underline underline-offset-4"
-      >
-        Watch the original 2025 demo
-      </button>
+      <Button variant="ghost" size="sm" icon={<PlayIcon />} onClick={() => setOpen(true)}>
+        Watch the 2025 demo
+      </Button>
       <Modal
         open={open}
         onOpenChange={setOpen}

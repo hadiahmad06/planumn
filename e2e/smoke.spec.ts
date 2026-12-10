@@ -13,7 +13,7 @@ const nextFall = freshTerms()[3];
 
 test("home → new plan → pick a program → the requirements rail renders", async ({ stubbed: page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Start a plan" }).click();
+  await page.getByRole("link", { name: "Start planning" }).click();
   await expect(page).toHaveURL(/\/plan\/new$/);
 
   const rail = page.getByRole("complementary");

@@ -18,7 +18,7 @@ import { useIsElective } from "@/features/requirements/useElective";
 import { usePreviewStore } from "@/features/preview/store";
 import { stripeColor } from "./courseColor";
 import { plannedId, type DragData } from "./dnd";
-import { useDisplaySettings } from "./displaySettings";
+import { useDisplaySettings, type ColorKey } from "./displaySettings";
 import { hoverCourse, planActions, usePlanStore } from "./store";
 import { moveFullLabel, moveTargets, moveTo } from "./moveCourse";
 
@@ -78,15 +78,19 @@ export function CourseCardFace({
   dragging,
   issues,
   elective,
+  colorKey: colorKeyProp,
 }: {
   course: CourseSummary | undefined;
   lock?: PlannedCourse["lock"];
   dragging?: boolean;
+  /** Overrides the saved display setting (the home page preview must not depend on this browser's settings). */
+  colorKey?: ColorKey;
   issues?: HealthIssue[];
   /** B11: counts toward none of the plan's program requirements. */
   elective?: boolean;
 }) {
-  const colorKey = useDisplaySettings((s) => s.colorKey);
+  const savedColorKey = useDisplaySettings((s) => s.colorKey);
+  const colorKey = colorKeyProp ?? savedColorKey;
   return (
     <div
       className={cn(
