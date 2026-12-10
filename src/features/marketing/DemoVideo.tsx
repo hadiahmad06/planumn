@@ -8,8 +8,8 @@ export function DemoVideo() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="ghost" size="sm" icon={<PlayIcon />} onClick={() => setOpen(true)}>
-        Watch the 2025 demo
+      <Button variant="ghost" size="sm" icon={<PlayIcon />} title="Watch the original 2025 demo" onClick={() => setOpen(true)}>
+        Watch demo
       </Button>
       <Modal
         open={open}

@@ -32,7 +32,7 @@ test("calls to action are real buttons that go where they say", async ({ stubbed
   await expect(start).toHaveAttribute("href", "/plan/new");
   await expect(page.getByRole("link", { name: "Import a transcript" }).first()).toHaveAttribute("href", "/plan/import");
   await expect(page.getByRole("link", { name: "Resume browser autosave" })).toHaveAttribute("href", "/plan/autosave");
-  await expect(page.getByRole("button", { name: "Watch the 2025 demo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Watch demo" })).toBeVisible();
 
   // Keyboard focus shows a ring.
   await start.focus();
@@ -41,7 +41,7 @@ test("calls to action are real buttons that go where they say", async ({ stubbed
 
 test("the sign-in button opens the account dialog", async ({ stubbed: page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Sign in to keep your plans" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Your plans, wherever you study" })).toBeVisible();
 });
 

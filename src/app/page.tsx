@@ -9,11 +9,11 @@ export default function Home() {
     <>
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-6">
-        <section className="grid items-center gap-10 pb-6 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14 lg:pt-14">
-          <div>
+        <section className="grid items-start gap-10 pb-6 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14 lg:pt-14">
+          <div className="lg:sticky lg:top-8 lg:pt-10">
             <h1 className="max-w-xl text-5xl font-semibold leading-[1.06] tracking-tight sm:text-6xl lg:text-5xl xl:text-[3.1rem]">
-              Your degree.
-              <br />A plan you can see.
+              <span className="block">Your degree.</span>{" "}
+              <span className="block text-balance">A plan you can see.</span>
             </h1>
             <p className="mb-8 mt-6 max-w-lg text-lg leading-relaxed text-text-secondary">
               Make room for your major, your interests, and everything that

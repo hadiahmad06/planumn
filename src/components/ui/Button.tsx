@@ -13,7 +13,7 @@ import { cn } from "./cn";
  * - `size`: "sm" (32px tall), "md" (40px), "lg" (48px, for hero calls to action). Every size is >= 24px
  *   (WCAG 2.5.8) and lg is >= 44px. Default "md".
  * - `icon`: an icon from ./icons.tsx, shown before the label. Icons are decorative (aria-hidden).
- * - `Button` is a <button type="button"> unless you pass `type`; `ButtonLink` is a Next <Link>.
+ * - `Button` is a <button type="button"> unless you pass `type`; `ButtonLink` is a Next <Link> (no disabled state: use a disabled `Button`).
  * - Colours come from the design tokens, so dark mode works; transitions are off under
  *   prefers-reduced-motion; the focus ring shows for keyboard focus only.
  * - Need only the classes (e.g. for a Radix `asChild` trigger)? Use `buttonClasses({ variant, size })`.
@@ -33,7 +33,7 @@ const BASE =
   "transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out motion-reduce:transition-none " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
   "active:translate-y-px motion-reduce:active:translate-y-0 " +
-  "aria-disabled:pointer-events-none aria-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50";
+  "disabled:pointer-events-none disabled:opacity-50";
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary:
@@ -80,7 +80,8 @@ export function Button({
   );
 }
 
-export function ButtonLink({ variant, size, icon, className, children, ...props }: Look & ComponentProps<typeof Link>) {
+/** A link has no disabled state (aria-disabled leaves it keyboard-activatable): render a disabled `Button` instead. */
+export function ButtonLink({ variant, size, icon, className, children, ...props }: Look & Omit<ComponentProps<typeof Link>, "aria-disabled">) {
   return (
     <Link className={buttonClasses({ variant, size, className })} {...props}>
       <Content icon={icon}>{children}</Content>

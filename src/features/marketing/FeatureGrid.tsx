@@ -101,7 +101,6 @@ export function FeatureGrid() {
         {FEATURES.map((f) => (
           <li
             key={f.title}
-           
             className="flex flex-col rounded-card border border-border bg-surface p-5 shadow-card transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-overlay motion-reduce:transition-none"
           >
             <span className="flex size-10 items-center justify-center rounded-row bg-accent-soft text-accent">{f.icon}</span>

@@ -29,14 +29,14 @@ export function LandingActions() {
           Import a transcript
         </ButtonLink>
       </div>
-      <div className="-ml-2 flex flex-wrap items-center gap-x-1 gap-y-1">
+      <div className="-ml-2 flex flex-wrap items-center gap-x-0.5 gap-y-1">
         {user ? (
           <ButtonLink href="/plan/new" variant="ghost" size="sm" icon={<PlusIcon />}>
             New plan
           </ButtonLink>
         ) : (
           <Button variant="ghost" size="sm" icon={<UserIcon />} onClick={() => setSigningIn(true)}>
-            Sign in to keep your plans
+            Sign in
           </Button>
         )}
         <ButtonLink href="/plan/autosave" variant="ghost" size="sm" icon={<HistoryIcon />}>

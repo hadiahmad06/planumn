@@ -3,17 +3,18 @@ import { GRADUATION_CREDITS } from "@/domain/health";
 import { academicYearLabel, termLabel } from "@/domain/terms";
 import { cn } from "@/components/ui/cn";
 import { ProgressRing } from "@/components/ui/ProgressRing";
-import { CourseCardFace } from "@/features/plan-editor/CourseCard";
+import { CourseCardView } from "@/features/plan-editor/CourseCardView";
 import { SemesterFrame } from "@/features/plan-editor/SemesterFrame";
-import { RequirementItem } from "@/features/requirements/RequirementItem";
+import { RequirementHeader } from "@/features/requirements/RequirementHeader";
 import { SAMPLE_AUDIT, SAMPLE_CREDITS, SAMPLE_YEARS } from "./samplePlan";
 
 const PILL = "flex items-center gap-1.5 rounded-full border bg-surface px-2.5 py-1";
 
 /**
  * A read-only picture of the planner for the home page (Hadi's Claude). Same components as the editor:
- * `CourseCardFace` (course cards), `SemesterFrame` (semester boxes, shared with `SemesterColumn`),
- * `RequirementItem` (the rail's rows) and `ProgressRing`, fed a static sample (./samplePlan.ts) and the real
+ * `CourseCardView` (the course card; `CourseCardFace` is this plus the saved colour setting), `SemesterFrame`
+ * (semester boxes, shared with `SemesterColumn`), `RequirementHeader` (the rail row's header, shared with
+ * `RequirementItem`) and `ProgressRing`, all presentational, so none of the editor's client code ships here, fed a static sample (./samplePlan.ts) and the real
  * requirement evaluator. It renders on the server, mounts no drag-and-drop, stores or autosave, and fetches
  * nothing. `inert` takes it out of tab order and the accessibility tree, so the caption is its text alternative;
  * the editor's own Schedule and rail need the course cache, drag-and-drop and plan store, so they are not
@@ -65,7 +66,7 @@ export function PlanPreview({ className }: { className?: string }) {
                       <ul className="flex flex-1 flex-col gap-1.5">
                         {semester.courses.map((course) => (
                           <li key={course.id} className="list-none">
-                            <CourseCardFace course={course} colorKey="department" />
+                            <CourseCardView course={course} colorKey="department" wrapTitle />
                           </li>
                         ))}
                       </ul>
@@ -86,7 +87,9 @@ export function PlanPreview({ className }: { className?: string }) {
           </div>
           <ul className="flex flex-col gap-1.5">
             {SAMPLE_AUDIT.requirements.map((result) => (
-              <RequirementItem key={result.requirement.id} result={result} mode={{ counted: false }} />
+              <li key={result.requirement.id} className="rounded-card bg-surface shadow-card">
+                <RequirementHeader name={result.requirement.name} filled={result.filled} units={result.units} />
+              </li>
             ))}
           </ul>
         </div>
