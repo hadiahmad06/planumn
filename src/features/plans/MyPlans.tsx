@@ -198,7 +198,7 @@ function EmptyPlans() {
 }
 /** Written by Michael's Codex. Counts include repeated courses, as saved in semesters. */
 export function MyPlans() {
-  const { user, loading, error: authError } = useAuth();
+  const { user, loading, error: authError, unavailable } = useAuth();
   const owner = user?.id ?? null;
   const [state, setState] = useState<OwnedPlanListView | null>(null);
   const { plans, error, busy, confirm } = visiblePlanList(
@@ -327,12 +327,12 @@ export function MyPlans() {
               "Sign in to see your cloud plans. Your browser autosave is available without an account."}
           </p>
           <div className="flex flex-wrap gap-3">
-            {!authError && (
+            {!unavailable && (
               <ButtonLink href="/auth?next=%2Fplans" icon={<UserIcon />} className="max-sm:w-full">
                 Sign in
               </ButtonLink>
             )}
-            <ButtonLink href="/plan/autosave" variant={authError ? "primary" : "secondary"} icon={<HistoryIcon />} className="max-sm:w-full">
+            <ButtonLink href="/plan/autosave" variant={unavailable ? "primary" : "secondary"} icon={<HistoryIcon />} className="max-sm:w-full">
               Resume browser autosave
             </ButtonLink>
           </div>
