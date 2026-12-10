@@ -39,8 +39,9 @@ it("Stop cancels the waiting step: no later save, no navigation (review fix, #72
   const buttons = el();
   const parts: Record<string, FakeEl> = { ".title": msg, ".actions": buttons };
   const host = el();
-  host.attachShadow = () => ({
-    set innerHTML(_: string) {},
+  host.getHTML = () => "<html></html>";
+    host.attachShadow = () => ({
+    append() {},
     querySelector: (sel: string) => (parts[sel] ??= el()),
   });
   const rows: { id: string; program: string }[] = [];
@@ -63,7 +64,8 @@ it("Stop cancels the waiting step: no later save, no navigation (review fix, #72
     },
     document: {
       createElement: (tag: string) => (tag === "div" ? host : el()),
-      documentElement: { appendChild() {}, outerHTML: "<html></html>" },
+      createElementNS: () => el(),
+        documentElement: { appendChild() {}, cloneNode: () => ({}) },
       querySelector: () => null,
       querySelectorAll: () =>
         rows.map((r) => ({
