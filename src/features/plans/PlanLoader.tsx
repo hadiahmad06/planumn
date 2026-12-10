@@ -1,5 +1,6 @@
 "use client";
-import Link from "next/link";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { FolderIcon, PlusIcon, UserIcon, UndoIcon } from "@/components/ui/icons";
 import { useEffect, useState } from "react";
 import type { Plan } from "@/domain/plan";
 import { PlanEditor } from "@/features/plan-editor/PlanEditor";
@@ -76,31 +77,31 @@ export function PlanLoader({
       <main className="mx-auto max-w-lg space-y-4 p-8">
         <h1 className="text-xl font-semibold">Your plan could not be opened</h1>
         <p role="alert">{state.error}</p>
-        {state.signIn && (
-          <Link
-            href={`/auth?next=${encodeURIComponent(`/plan/${id}`)}`}
-            className="block text-accent underline"
-          >
-            Sign in
-          </Link>
-        )}
-        {!state.damaged && (
-          <button
-            className="mr-4 text-accent underline"
-            onClick={() => {
-              setState({});
-              setAttempt((n) => n + 1);
-            }}
-          >
-            Try again
-          </button>
-        )}
-        <Link href="/plans" className="text-accent underline">
-          My Plans
-        </Link>
-        <Link href="/plan/new" className="block text-accent underline">
-          Start a new plan
-        </Link>
+        <div className="flex flex-wrap gap-3 pt-2">
+          {state.signIn && (
+            <ButtonLink href={`/auth?next=${encodeURIComponent(`/plan/${id}`)}`} icon={<UserIcon />}>
+              Sign in
+            </ButtonLink>
+          )}
+          {!state.damaged && (
+            <Button
+              variant={state.signIn ? "secondary" : "primary"}
+              icon={<UndoIcon />}
+              onClick={() => {
+                setState({});
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Try again
+            </Button>
+          )}
+          <ButtonLink href="/plans" variant="secondary" icon={<FolderIcon />}>
+            My Plans
+          </ButtonLink>
+          <ButtonLink href="/plan/new" variant="secondary" icon={<PlusIcon />}>
+            Start a new plan
+          </ButtonLink>
+        </div>
       </main>
     );
   return (

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { UserIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/Modal";
 import { AuthForm } from "./AuthForm";
 import { Settings } from "./Settings";
@@ -10,14 +12,25 @@ import { useAuth } from "./useAuth";
 import { browserSupabase } from "./client";
 import { useRouter } from "next/navigation";
 
-/** Written by Michael's Codex. Mounted by the editor and site navigation. */
-export function UserMenu() {
+/**
+ * Written by Michael's Codex. Mounted by the editor and site navigation.
+ * Hadi's Claude: `showSignIn` puts a visible "Sign in" button beside the menu while signed out (the menu's
+ * first item used to be the only way in). Leave it off where the page already has its own sign-in button.
+ */
+export function UserMenu({
+  showSignIn = false,
+  extraLinks = [],
+}: {
+  showSignIn?: boolean;
+  /** Extra menu links; `mobileOnly` ones show below the `sm` breakpoint (their header link is hidden there). */
+  extraLinks?: { href: string; label: string; mobileOnly?: boolean }[];
+}) {
   const router = useRouter();
   const { user, loading } = useAuth();
   const [modal, setModal] = useState<"auth" | "settings" | null>(null);
   const [error, setError] = useState("");
   const item =
-    "cursor-pointer rounded-row px-3 py-2 outline-none focus:bg-accent-soft";
+    "flex min-h-9 cursor-pointer items-center rounded-row px-3 py-2 outline-none focus:bg-accent-soft";
   async function signOut() {
     try {
       const { error } = await browserSupabase().auth.signOut();
@@ -29,15 +42,23 @@ export function UserMenu() {
     }
   }
   return (
-    <>
+    <div className="flex items-center gap-2">
+      {showSignIn && !loading && !user && (
+        // Below 340px the search box would collapse; the menu's first item still signs in there.
+        <div className="max-[339px]:hidden">
+          <Button size="sm" icon={<UserIcon />} onClick={() => setModal("auth")}>
+            Sign in
+          </Button>
+        </div>
+      )}
       <Dropdown.Root>
         <Dropdown.Trigger
-          className="h-10 max-w-24 truncate rounded-full border border-border-strong bg-surface px-3 text-sm focus-visible:outline-2 focus-visible:outline-accent"
+          className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface text-sm font-medium text-text-secondary transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none disabled:opacity-50"
           disabled={loading}
           aria-label={loading ? "Checking account" : "Open account menu"}
           title={user?.email || "Account"}
         >
-          {loading ? "…" : user?.email?.slice(0, 1).toUpperCase() || "Account"}
+          {loading ? "…" : user?.email?.slice(0, 1).toUpperCase() || <UserIcon size={18} />}
         </Dropdown.Trigger>
         <Dropdown.Portal>
           <Dropdown.Content
@@ -61,6 +82,11 @@ export function UserMenu() {
             <Dropdown.Item asChild className={item}>
               <Link href="/plans/compare">Compare / duplicate plans</Link>
             </Dropdown.Item>
+            {extraLinks.map((link) => (
+              <Dropdown.Item key={link.href} asChild className={`${item}${link.mobileOnly ? " sm:hidden" : ""}`}>
+                <Link href={link.href}>{link.label}</Link>
+              </Dropdown.Item>
+            ))}
             <Dropdown.Item
               className={item}
               onSelect={() => setModal("settings")}
@@ -98,6 +124,6 @@ export function UserMenu() {
           <Settings email={user?.email} />
         )}
       </Modal>
-    </>
+    </div>
   );
 }

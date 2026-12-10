@@ -1,6 +1,7 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
+import { ArrowLeftIcon, ArrowRightIcon, HistoryIcon, UploadIcon } from "@/components/ui/icons";
 import { LocalPlanRepository } from "@/features/plans/localRepository";
 import { PlanEditor } from "@/features/plan-editor/PlanEditor";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
@@ -52,10 +53,10 @@ export function TranscriptImport() {
   if (opened && result) return <PlanEditor initialPlan={result.plan} />;
   return (
     <main className="mx-auto max-w-2xl px-6 py-12">
-      <Link href="/plans" className="text-accent underline">
+      <ButtonLink href="/plans" variant="ghost" size="sm" icon={<ArrowLeftIcon />} className="-ml-3.5">
         My Plans
-      </Link>
-      <h1 className="mt-8 text-title font-semibold">
+      </ButtonLink>
+      <h1 className="mt-6 text-title font-semibold">
         Start with the courses you’ve taken.
       </h1>
       <p className="mt-4 leading-relaxed text-text-secondary">
@@ -65,13 +66,13 @@ export function TranscriptImport() {
       {/* Ishaan's Claude (#36 follow-up): full navigation so the APAS extension's bridge loads.
           A2 (#100), Hadi's Claude: the whole line is hidden while the APAS import flag is off. */}
       {apasImportEnabled() && (
-        <p className="mt-3 text-sm text-text-secondary">
-          Using the planu.mn browser extension?{" "}
-          <ApasImportLink className="text-accent underline">
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-text-secondary">
+          <span>Using the planu.mn browser extension?</span>
+          <ApasImportLink className={buttonClasses({ variant: "secondary", size: "sm" })}>
+            <UploadIcon />
             Import from APAS instead
           </ApasImportLink>
-          .
-        </p>
+        </div>
       )}
       <p className="mt-3 text-sm text-text-secondary">
         The PDF is processed on our server in memory and discarded. Names,
@@ -97,12 +98,9 @@ export function TranscriptImport() {
             setResult(null);
           }}
         />
-        <button
-          disabled={!file || pending}
-          className="rounded-row bg-accent px-4 py-2 text-surface disabled:opacity-50"
-        >
+        <Button type="submit" disabled={!file || pending} icon={<UploadIcon />}>
           {pending ? "Reading transcript…" : "Find my courses"}
-        </button>
+        </Button>
       </form>
       {error && (
         <p role="alert" className="text-danger">
@@ -145,17 +143,17 @@ export function TranscriptImport() {
               </span>
             </label>
           )}
-          <div className="flex gap-5">
-            <button
+          <div className="flex flex-wrap gap-3">
+            <Button
               disabled={existing && !confirmed}
               onClick={() => setOpened(true)}
-              className="rounded-row bg-accent px-4 py-2 text-surface disabled:opacity-50"
+              icon={<ArrowRightIcon />}
             >
               Open imported plan
-            </button>
-            <Link href="/plan/autosave" className="py-2 text-accent underline">
+            </Button>
+            <ButtonLink href="/plan/autosave" variant="secondary" icon={<HistoryIcon />}>
               Keep existing autosave
-            </Link>
+            </ButtonLink>
           </div>
         </section>
       )}

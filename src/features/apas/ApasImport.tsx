@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { ArrowLeftIcon, TrashIcon } from "@/components/ui/icons";
 import { useMemo, useRef, useState } from "react";
 import { programName } from "@/features/requirements/programOptions";
 import { AlertIcon, CheckIcon } from "@/components/ui/icons";
@@ -46,10 +47,10 @@ export function ApasImport() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-12">
-      <Link href="/plans" className="text-accent underline">
+      <ButtonLink href="/plans" variant="ghost" size="sm" icon={<ArrowLeftIcon />} className="-ml-3.5">
         My Plans
-      </Link>
-      <h1 className="mt-8 text-title font-semibold">Import from APAS</h1>
+      </ButtonLink>
+      <h1 className="mt-6 text-title font-semibold">Import from APAS</h1>
       <p className="mt-4 leading-relaxed text-text-secondary">
         The planu.mn extension opens APAS in a new tab. You sign in to UMN there
         yourself, so planu.mn never sees your password or Duo. Open the report
@@ -89,25 +90,20 @@ export function ApasImport() {
                 "Reload this page.",
               ]}
             />
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="rounded-row border border-border-strong px-4 py-2"
-            >
+            <Button variant="secondary" onClick={() => window.location.reload()}>
               Reload this page
-            </button>
+            </Button>
           </StatusRow>
         )}
 
         {state.phase === "ready" &&
           (held.length === 0 ? (
-            <button
+            <Button
               type="button"
               onClick={start}
-              className="rounded-row bg-accent px-4 py-2 font-medium text-surface hover:bg-accent-hover"
             >
               Import from APAS
-            </button>
+            </Button>
           ) : (
             <MoreReports
               onAdd={start}
@@ -146,13 +142,13 @@ export function ApasImport() {
                 Closed the APAS tab by mistake? This page will say so, and you
                 can start again.
               </p>
-              <button
+              <Button
+                variant="secondary"
                 type="button"
                 onClick={cancel}
-                className="rounded-row border border-border-strong px-4 py-2"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -179,39 +175,35 @@ export function ApasImport() {
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => downloadReport(state.report)}
-                className="rounded-row bg-accent px-4 py-2 font-medium text-surface hover:bg-accent-hover"
-              >
+              <Button onClick={() => downloadReport(state.report)}>
                 Save a copy (.html)
-              </button>
+              </Button>
               {moreComing && (
-                <button
+                <Button
+                  variant="secondary"
                   type="button"
                   onClick={cancel}
-                  className="rounded-row border border-border-strong px-4 py-2"
                 >
                   Stop waiting
-                </button>
+                </Button>
               )}
               {!moreComing && held.length > 0 && (
-                <button
+                <Button
+                  variant="secondary"
                   type="button"
                   onClick={start}
-                  className="rounded-row border border-border-strong px-4 py-2"
                 >
                   Add another report
-                </button>
+                </Button>
               )}
               {!moreComing && (
-                <button
+                <Button
+                  variant="secondary"
                   type="button"
                   onClick={discard}
-                  className="rounded-row border border-border-strong px-4 py-2"
                 >
                   {held.length > 1 ? "Discard reports" : "Discard report"}
-                </button>
+                </Button>
               )}
             </div>
             <p className="text-sm text-text-secondary">
@@ -230,13 +222,12 @@ export function ApasImport() {
             >
               <p className="text-danger">{state.message}</p>
             </StatusRow>
-            <button
+            <Button
               type="button"
               onClick={start}
-              className="rounded-row bg-accent px-4 py-2 font-medium text-surface hover:bg-accent-hover"
             >
               Try again
-            </button>
+            </Button>
           </div>
         )}
       </section>
@@ -331,20 +322,19 @@ function MoreReports({
   return (
     <div>
       <div className="flex flex-wrap gap-2">
-        <button
+        <Button
           type="button"
           onClick={onAdd}
-          className="rounded-row bg-accent px-4 py-2 font-medium text-surface hover:bg-accent-hover"
         >
           Add another report
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="secondary"
           type="button"
           onClick={onDiscard}
-          className="rounded-row border border-border-strong px-4 py-2"
         >
           {count > 1 ? "Discard reports" : "Discard report"}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -398,14 +388,15 @@ export function HeldReports({
                 ? `planu.mn program: ${programName(programId)}`
                 : "not compared: not a program planu.mn has"}
             </span>{" "}
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<TrashIcon />}
               onClick={() => remove(key, at)}
               aria-label={`Remove ${audit.program.title} report`}
-              className="inline-flex min-h-6 items-center text-accent underline"
             >
               Remove
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

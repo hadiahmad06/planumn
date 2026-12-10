@@ -1,5 +1,6 @@
 "use client";
-import Link from "next/link";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { ArrowLeftIcon, CopyIcon, PlusIcon, UndoIcon, UserIcon } from "@/components/ui/icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Plan } from "@/domain/plan";
@@ -186,9 +187,9 @@ export function PlanComparison() {
   return (
     <main className="mx-auto max-w-5xl px-6 py-8">
       <nav className="mb-10 flex items-center justify-between">
-        <Link href="/plans" className="text-accent underline">
+        <ButtonLink href="/plans" variant="ghost" icon={<ArrowLeftIcon />} className="-ml-5">
           My Plans
-        </Link>
+        </ButtonLink>
         <UserMenu />
       </nav>
       <h1 className="text-title font-semibold">Compare plans</h1>
@@ -206,38 +207,36 @@ export function PlanComparison() {
           Checking your account…
         </p>
       ) : !user ? (
-        <p className="mt-6">
-          <Link
-            href="/auth?next=%2Fplans%2Fcompare"
-            className="text-accent underline"
-          >
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <ButtonLink href="/auth?next=%2Fplans%2Fcompare" icon={<UserIcon />}>
             Sign in
-          </Link>{" "}
-          to compare your saved plans.
-        </p>
+          </ButtonLink>
+          <span>to compare your saved plans.</span>
+        </div>
       ) : current.error ? (
         <p role="alert" className="mt-6 text-danger">
           {current.error}{" "}
-          <button
-            type="button"
-            className="underline"
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<UndoIcon />}
+            className="ml-1 align-middle"
             onClick={() => setAttempt((n) => n + 1)}
           >
             Retry
-          </button>
+          </Button>
         </p>
       ) : !current.plans ? (
         <p role="status" className="mt-6">
           Loading your plans…
         </p>
       ) : !current.plans.length ? (
-        <p className="mt-6">
-          You have no active saved plans.{" "}
-          <Link href="/plan/new" className="text-accent underline">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <span>You have no active saved plans.</span>
+          <ButtonLink href="/plan/new" icon={<PlusIcon />}>
             Create a plan
-          </Link>{" "}
-          to begin.
-        </p>
+          </ButtonLink>
+        </div>
       ) : (
         <>
           <div className="my-7 grid gap-4 md:grid-cols-2">
@@ -289,16 +288,17 @@ export function PlanComparison() {
                           ? plan.programs.map(programName).join("; ")
                           : "No programs selected"}
                       </p>
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<CopyIcon />}
                         disabled={Boolean(busy)}
                         onClick={() => void duplicate(plan)}
-                        className="rounded-row border border-border-strong px-3 py-1.5 text-sm hover:bg-sunken disabled:opacity-50"
                       >
                         {busy === plan.id
                           ? "Saving copy…"
                           : "Duplicate this plan"}
-                      </button>
+                      </Button>
                     </>
                   )}
                 </section>
@@ -313,9 +313,10 @@ export function PlanComparison() {
           {catalogError && (
             <p role="alert" className="my-4 text-sm text-danger">
               Some catalog details could not load.{" "}
-              <button
-                type="button"
-                className="underline"
+              <Button
+                size="sm"
+                variant="secondary"
+                className="ml-1 align-middle"
                 onClick={() => {
                   setCatalogError(false);
                   void fetchCourses(
@@ -324,7 +325,7 @@ export function PlanComparison() {
                 }}
               >
                 Retry catalog
-              </button>
+              </Button>
             </p>
           )}
           {left && right && (

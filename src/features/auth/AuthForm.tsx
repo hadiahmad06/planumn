@@ -1,5 +1,8 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/Button";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { MailIcon } from "@/components/ui/icons";
 import { browserSupabase } from "./client";
 import { passwordRules, validPassword } from "./validation";
 const field =
@@ -80,23 +83,20 @@ export function AuthForm({ onSuccess }: { onSuccess?: () => void }) {
   }
   return (
     <form onSubmit={submit} className="space-y-4">
-      <div className="flex gap-2">
-        {(["login", "register"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={mode === value}
-            onClick={() => {
-              setMode(value);
-              setError("");
-              setMessage("");
-            }}
-            className={`flex-1 rounded-row border px-3 py-2 ${mode === value ? "border-accent bg-accent-soft text-accent" : "border-border"}`}
-          >
-            {value === "login" ? "Sign in" : "Create account"}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        label="Sign in or create an account"
+        className="flex w-full"
+        value={mode}
+        onChange={(value) => {
+          setMode(value);
+          setError("");
+          setMessage("");
+        }}
+        options={[
+          { value: "login", label: "Sign in" },
+          { value: "register", label: "Create account" },
+        ]}
+      />
       <label className="block">
         Email
         <input
@@ -150,26 +150,25 @@ export function AuthForm({ onSuccess }: { onSuccess?: () => void }) {
       {message && (
         <div role="status">
           <p>{message}</p>
-          <button
-            type="button"
-            className="mt-2 text-accent underline disabled:opacity-50"
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<MailIcon />}
+            className="mt-2"
             disabled={cooldown > 0 || pending}
             onClick={() => void resend()}
           >
             {cooldown ? `Resend in ${cooldown}s` : "Resend confirmation"}
-          </button>
+          </Button>
         </div>
       )}
-      <button
-        disabled={pending}
-        className="w-full rounded-row bg-accent px-4 py-2.5 font-medium text-surface hover:bg-accent-hover disabled:opacity-50"
-      >
+      <Button type="submit" size="lg" disabled={pending} className="w-full">
         {pending
           ? "Please wait…"
           : mode === "login"
             ? "Sign in"
             : "Create account"}
-      </button>
+      </Button>
     </form>
   );
 }
