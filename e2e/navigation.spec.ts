@@ -20,10 +20,6 @@ test("/plans offers Compare, Import and New plan as buttons, and signed-out reco
   await expect(resume).toBeVisible();
   expect((await resume.boundingBox())!.height).toBeGreaterThanOrEqual(24);
 });
-  await expect(sign).toBeVisible();
-  expect((await sign.boundingBox())!.height).toBeGreaterThanOrEqual(24);
-  await expect(page.getByRole("link", { name: "Resume browser autosave" })).toBeVisible();
-});
 
 test("site pages other than home carry My Plans and Start a plan; the menu keeps Contact on phones", async ({ stubbed: page }) => {
   await page.goto("/info/contact");
