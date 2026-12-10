@@ -18,7 +18,7 @@ test("home → new plan → pick a program → the requirements rail renders", a
 
   const rail = page.getByRole("complementary");
   await expect(rail.getByText("Add a major or minor to see its requirements")).toBeVisible();
-  await rail.getByRole("button", { name: "Add your major or minor" }).click();
+  await rail.getByRole("button", { name: "Add your major" }).click();
   await page.getByRole("textbox", { name: "Search programs" }).fill("Computer Science B.S.");
   await page.getByRole("button", { name: PROGRAM.name, exact: true }).click();
 
@@ -99,7 +99,7 @@ test("reload: the browser autosave restores the plan", async ({ stubbed: page })
   await page.goto("/plan/new");
   await page.getByRole("textbox", { name: "Plan title" }).fill("Reload me");
   await page.getByRole("textbox", { name: "Plan title" }).press("Enter");
-  await page.getByRole("button", { name: "Add your major or minor" }).click();
+  await page.getByRole("button", { name: "Add your major" }).click();
   await page.getByRole("textbox", { name: "Search programs" }).fill("Computer Science B.S.");
   await page.getByRole("button", { name: PROGRAM.name, exact: true }).click();
   await page.getByRole("button", { name: `Select ${label(fall)}: + and Enter add courses here` }).click();
@@ -255,7 +255,7 @@ test("L12: short-history courses show their seasons in the season filter and the
 
 test("program picker lists each program once and disables ones already added (#150)", async ({ stubbed: page }) => {
   await page.goto("/plan/new");
-  await page.getByRole("button", { name: "Add your major or minor" }).click();
+  await page.getByRole("button", { name: "Add your major" }).click();
   await page.getByRole("textbox", { name: "Search programs" }).fill("Computer Science Minor");
   await expect(page.getByRole("button", { name: "Computer Science Minor" })).toHaveCount(1);
   await page.getByRole("button", { name: "Computer Science Minor" }).click();
@@ -279,4 +279,22 @@ test("the search placeholder example and a hyphenated code find courses", async 
   await expect(page.getByRole("option").first()).toContainText("CSCI 2041");
   await search.fill("%");
   await expect(page.getByRole("option")).toHaveCount(0);
+});
+
+test("editor: Autofill is the primary header action and says why it is off without a program (Hadi's Claude)", async ({ stubbed: page }) => {
+  await page.goto("/plan/new");
+  const autofill = page.getByRole("button", { name: "Autofill my plan" });
+  await expect(autofill).toBeDisabled();
+  await expect(page.getByText("Add a major first")).toBeVisible();
+  await expect(autofill).toHaveAccessibleDescription("Add a major first");
+});
+
+test("rail Tools strip scrolls to, expands and focuses a finder (Hadi's Claude)", async ({ stubbed: page }) => {
+  await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+  const tools = page.getByRole("group", { name: "Planning tools" });
+  await tools.getByRole("button", { name: "Find a minor" }).click();
+  const toggle = page.getByRole("region", { name: "Minor finder" }).getByRole("button", { name: /^Minor finder/ });
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(tools.getByRole("button", { name: /^Double-dips/ })).toBeVisible();
 });

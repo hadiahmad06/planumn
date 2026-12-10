@@ -61,19 +61,30 @@ for (const [width, height] of [[320, 812], [375, 812], [414, 812], [812, 375]]) 
     await page.setViewportSize({ width, height });
     await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
     const actions = page.getByRole("group", { name: "Plan actions" });
+    const status = page.getByRole("group", { name: "Plan status" });
     await expect(actions).toBeVisible();
+    // Below 768px Export PDF and Catalog updates live in the "More" menu; the desktop layout (812x375) shows them.
+    const phone = width < 768;
     const targets = [
-      actions.getByRole("button", { name: "Export PDF" }),
-      actions.getByRole("button", { name: "Catalog updates" }),
+      actions.getByRole("button", { name: "Autofill my plan" }),
       actions.getByRole("button", { name: "Share snapshot" }),
-      actions.getByRole("button", { name: "Autofill" }),
-      actions.getByRole("button", { name: /\/120 cr/ }),
-      actions.getByRole("button", { name: "View" }),
+      ...(phone
+        ? [actions.getByRole("button", { name: "More plan actions" })]
+        : [actions.getByRole("button", { name: "Export PDF" }), status.getByRole("button", { name: "Catalog updates" })]),
+      status.getByRole("button", { name: /\/120 cr/ }),
+      status.getByRole("button", { name: "View" }),
     ];
     for (const t of targets) {
       await expect(t).toBeInViewport({ ratio: 1 });
       const box = await t.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(24);
+    }
+    if (phone) {
+      await actions.getByRole("button", { name: "More plan actions" }).click();
+      await expect(page.getByRole("menuitem", { name: "Export PDF" })).toBeVisible();
+      await page.getByRole("menuitem", { name: "Catalog updates" }).click();
+      await expect(page.getByRole("dialog", { name: "Catalog updates" })).toBeVisible();
+      await page.keyboard.press("Escape");
     }
     const m = await page.evaluate(() => ({
       doc: document.documentElement.scrollWidth,

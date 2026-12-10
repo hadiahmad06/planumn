@@ -1,6 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { DotsIcon, HistoryIcon, DownloadIcon } from "@/components/ui/icons";
+import { Menu, MenuItem } from "@/components/ui/Menu";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { CatalogUpdates } from "@/features/catalog-changes/CatalogUpdates";
+import { ExportPlanButton, ExportStatus, useExportPlan } from "@/features/export/ExportPlanButton";
 import type { Plan } from "@/domain/plan";
 import { SaveStatus } from "@/features/plans/SaveStatus";
 import { SharePlanButton } from "@/features/sharing/SharePlanButton";
@@ -34,33 +40,76 @@ function EditableTitle({ title }: { title: string }) {
       placeholder="Untitled plan"
       aria-label="Plan title"
       maxLength={120}
-      className="min-w-56 flex-1 rounded-row bg-transparent text-[24px] leading-tight font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface"
+      className="w-full rounded-row bg-transparent text-[24px] leading-tight font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface"
     />
   );
 }
 
+/**
+ * Plan header (Hadi's Claude). Three tiers: the one primary action (Autofill), secondary actions (Share,
+ * Export PDF), and a status cluster (progress, plan check, catalog updates, view) beside a muted line
+ * under the title with the course count and save status. Below 768px Export PDF and Catalog updates
+ * move into a "More" menu so the schedule stays above the fold.
+ */
 export function PlanHeader({ plan }: { plan: Plan }) {
   const courseCount = plan.semesters.reduce((n, s) => n + s.courses.length, 0);
   const slotCount = plan.semesters.reduce((n, s) => n + (s.placeholders?.length ?? 0), 0);
+  const mobile = useIsMobile();
+  const exporter = useExportPlan();
+  const [catalogRequest, setCatalogRequest] = useState(0);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <EditableTitle title={plan.title} />
-      <div className="flex items-center gap-3 text-text-secondary max-lg:min-w-0 max-lg:max-w-full max-lg:flex-wrap max-lg:gap-y-2" role="group" aria-label="Plan actions">
-        <span>
-          {courseCount} {courseCount === 1 ? "course" : "courses"}
-          {slotCount > 0 && ` + ${slotCount} ${slotCount === 1 ? "slot" : "slots"}`}
-        </span>
-        <SaveStatus />
-        {/* B15 editor action (Ishaan's Claude): guests and saved plans alike can share a snapshot. */}
-        <SharePlanButton plan={plan} compact />
-        {/* B24: suggest courses for the remaining semesters (review first). */}
-        <AutofillButton plan={plan} />
-        <ProgressWidget plan={plan} />
-        <HealthPanel plan={plan} />
-        {/* L21: opt-in APAS overlay (flag-gated, shown only with the extension installed). */}
-        <SendPlanButton plan={plan} />
-        <ViewOptions />
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="flex min-w-56 flex-1 flex-col gap-0.5">
+          <EditableTitle title={plan.title} />
+          <p className="flex flex-wrap items-center gap-x-2 px-1 text-[13px] text-text-secondary">
+            <span>
+              {courseCount} {courseCount === 1 ? "course" : "courses"}
+              {slotCount > 0 && ` + ${slotCount} ${slotCount === 1 ? "slot" : "slots"}`}
+            </span>
+            <span aria-hidden>·</span>
+            <SaveStatus />
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 max-lg:max-w-full" role="group" aria-label="Plan actions">
+          {/* B24: suggest courses for the remaining semesters (review first). */}
+          <AutofillButton plan={plan} />
+          {/* B15 editor action (Ishaan's Claude): guests and saved plans alike can share a snapshot. */}
+          <SharePlanButton plan={plan} compact />
+          {mobile ? (
+            <>
+              <Menu
+                trigger={
+                  <Button variant="secondary" size="sm" aria-label="More plan actions" className="px-3">
+                    <DotsIcon />
+                  </Button>
+                }
+              >
+                <MenuItem onSelect={() => void exporter.download()} disabled={exporter.pending || !exporter.plan}>
+                  <span className="flex items-center gap-2"><DownloadIcon /> {exporter.pending ? "Preparing PDF…" : "Export PDF"}</span>
+                </MenuItem>
+                <MenuItem onSelect={() => setCatalogRequest((n) => n + 1)}>
+                  <span className="flex items-center gap-2"><HistoryIcon /> Catalog updates</span>
+                </MenuItem>
+              </Menu>
+              <CatalogUpdates hideTrigger openRequest={catalogRequest} />
+            </>
+          ) : (
+            <ExportPlanButton exporter={exporter} />
+          )}
+        </div>
+      </div>
+      <ExportStatus exporter={exporter} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-2 max-lg:max-w-full" role="group" aria-label="Plan status">
+          <ProgressWidget plan={plan} />
+          <HealthPanel plan={plan} />
+          {!mobile && <CatalogUpdates />}
+          {/* L21: opt-in APAS overlay (flag-gated, shown only with the extension installed). */}
+          <SendPlanButton plan={plan} />
+          <ViewOptions />
+        </div>
       </div>
     </div>
   );

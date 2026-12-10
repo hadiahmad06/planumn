@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { plannedCourseIds, type Plan } from "@/domain/plan";
+import { Button } from "@/components/ui/Button";
+import { SearchIcon } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
+import { useRailTool } from "@/features/requirements/railTools";
 import { planActions } from "@/features/plan-editor/store";
 
 interface MinorResult {
@@ -29,6 +32,7 @@ const SHOWN = 5;
 export function MinorFinder({ plan }: { plan: Plan }) {
   const [state, setState] = useState<State>({ phase: "idle" });
   const [open, setOpen] = useState(true);
+  const toggleRef = useRailTool("minors", setOpen);
   const [showAll, setShowAll] = useState(false);
   const ids = plannedCourseIds(plan);
   const key = `${[...ids].sort((a, b) => a - b).join(",")}|${[...plan.programs].sort().join(",")}`;
@@ -53,8 +57,8 @@ export function MinorFinder({ plan }: { plan: Plan }) {
   const visible = state.phase === "done" ? (showAll ? state.minors : state.minors.slice(0, SHOWN)) : [];
 
   return (
-    <section className="flex flex-col gap-2 border-t border-border pt-4" aria-label="Minor finder">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
+    <section className="flex scroll-mt-2 flex-col gap-2 border-t border-border pt-4" aria-label="Minor finder">
+      <button ref={toggleRef} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Minor finder</h3>
         {state.phase === "done" && !stale && <span className="shrink-0 text-micro text-text-secondary">{state.minors.length} with overlap</span>}
         <span aria-hidden className={cn("text-micro text-text-tertiary transition-transform", open && "rotate-90")}>▶</span>
@@ -68,9 +72,9 @@ export function MinorFinder({ plan }: { plan: Plan }) {
           {ids.length === 0 ? (
             <p className="text-text-tertiary">Plan a few courses first.</p>
           ) : state.phase === "idle" || stale ? (
-            <button type="button" onClick={() => void find()} className="self-start rounded-row border border-border-strong px-3 py-1.5 text-sm hover:border-accent hover:text-accent">
+            <Button variant="secondary" size="md" icon={<SearchIcon />} className="self-start" onClick={() => void find()}>
               {stale ? "Plan changed: search again" : "Find minors that fit my plan"}
-            </button>
+            </Button>
           ) : state.phase === "loading" ? (
             <p role="status" className="text-text-tertiary">
               Checking UMN minors… the first search can take a few seconds.
@@ -91,14 +95,9 @@ export function MinorFinder({ plan }: { plan: Plan }) {
                 <li key={m.id} className="flex flex-col gap-0.5 rounded-row bg-sunken/60 px-2 py-1.5">
                   <div className="flex items-baseline gap-2">
                     <span className="min-w-0 flex-1 font-medium">{m.name}</span>
-                    <button
-                      type="button"
-                      onClick={() => planActions.addProgram(m.id)}
-                      className="shrink-0 text-micro text-accent underline"
-                      aria-label={`Add ${m.name} to my programs`}
-                    >
+                    <Button variant="secondary" size="sm" className="shrink-0" onClick={() => planActions.addProgram(m.id)} aria-label={`Add ${m.name} to my programs`}>
                       Add
-                    </button>
+                    </Button>
                   </div>
                   <span className="text-micro text-text-secondary">
                     {m.matched.length} of your courses count: {m.matched.map((c) => c.code).join(", ")}

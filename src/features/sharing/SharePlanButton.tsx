@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import type { Plan } from "@/domain/plan";
+import { Button } from "@/components/ui/Button";
+import { ShareIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/Modal";
 import { encodeSnapshot } from "./snapshot";
 
@@ -45,18 +47,16 @@ export function SharePlanButton({
   }
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={<ShareIcon />}
         disabled={disabled}
         onClick={prepare}
-        className={
-          compact
-            ? "rounded-row border border-border-strong bg-surface px-2.5 py-1 text-xs text-text-secondary hover:border-accent hover:text-accent disabled:opacity-50"
-            : "rounded-row border border-border-strong px-3 py-1.5 text-sm hover:bg-sunken disabled:opacity-50"
-        }
+        aria-label={compact ? "Share snapshot" : undefined}
       >
-        Share snapshot
-      </button>
+        {compact ? "Share" : "Share snapshot"}
+      </Button>
       <Modal
         open={open}
         onOpenChange={setOpen}
@@ -82,13 +82,7 @@ export function SharePlanButton({
               onFocus={(e) => e.currentTarget.select()}
               className="my-2 w-full break-all rounded-row border border-border-strong p-2 text-xs"
             />
-            <button
-              type="button"
-              onClick={() => void copy()}
-              className="rounded-row bg-accent px-4 py-2 text-surface"
-            >
-              Copy link
-            </button>
+            <Button onClick={() => void copy()}>Copy link</Button>
             {copied && (
               <p role="status" className="mt-3 text-sm">
                 Link copied.

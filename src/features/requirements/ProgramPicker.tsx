@@ -2,6 +2,7 @@
 
 import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
+import { buttonClasses } from "@/components/ui/Button";
 import { PlusIcon } from "@/components/ui/icons";
 import { planActions } from "@/features/plan-editor/store";
 import { searchPrograms } from "./programOptions";
@@ -14,8 +15,9 @@ export function ProgramPicker({ selected }: { selected: string[] }) {
 
   return (
     <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQuery(""); }}>
-      <Popover.Trigger className="flex items-center gap-1 rounded-full border border-dashed border-border-strong px-2.5 py-1 text-micro text-text-secondary hover:border-accent hover:text-accent">
-        <PlusIcon size={12} /> {selected.length ? "Add program" : "Add your major or minor"}
+      {/* No programs yet: this is the first thing to do, so it is the one primary button. Afterwards it steps back. */}
+      <Popover.Trigger className={selected.length ? buttonClasses({ variant: "secondary", size: "sm" }) : buttonClasses({ variant: "primary", size: "md", className: "self-start" })}>
+        <PlusIcon /> {selected.length ? "Add program" : "Add your major"}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="start" sideOffset={6} className="z-50 w-80 rounded-card border border-border bg-surface p-2 shadow-overlay">

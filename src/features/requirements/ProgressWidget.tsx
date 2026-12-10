@@ -9,7 +9,7 @@ export function ProgressWidget({ plan }: { plan: Plan }) {
   const { met, total, results } = useAudit(plan);
   if (results.length === 0 || total === 0) return null;
   return (
-    <span className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1" title="Requirements met across your programs">
+    <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface px-3 text-[13px] whitespace-nowrap text-text-secondary" title="Requirements met across your programs">
       <ProgressRing value={met} total={total} size={16} />
       <span>
         <strong className="text-text-primary">{met}</strong>/{total} requirements

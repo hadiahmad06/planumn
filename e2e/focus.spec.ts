@@ -8,7 +8,7 @@ for (const name of ["Share snapshot", "Catalog updates", "Autofill"]) {
   for (const closeWith of ["Escape", "Close dialog"] as const) {
     test(`${name} dialog returns focus to its button on ${closeWith}`, async ({ stubbed: page }) => {
       await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
-      const opener = page.getByRole("group", { name: "Plan actions" }).getByRole("button", { name });
+      const opener = page.getByRole("main").getByRole("button", { name, exact: false });
       await opener.focus();
       await page.keyboard.press("Enter");
       const dialog = page.getByRole("dialog");
