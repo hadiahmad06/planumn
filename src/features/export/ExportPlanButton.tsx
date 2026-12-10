@@ -3,13 +3,19 @@ import { useState } from "react";
 import { plannedCourseIds } from "@/domain/plan";
 import { evaluateProgram } from "@/domain/requirements";
 import { courseCode, type CourseDetails } from "@/domain/course";
+import { Button } from "@/components/ui/Button";
+import { DownloadIcon } from "@/components/ui/icons";
 import { usePlanStore } from "@/features/plan-editor/store";
 import { useCourseCache } from "@/features/catalog/courseCache";
 import { useProgramStore } from "@/features/requirements/programStore";
 import { programName } from "@/features/requirements/programOptions";
 
-/** Written by Michael's Codex. Generate locally from the clicked snapshot; lazy-load the PDF engine. */
-export function ExportPlanButton() {
+/**
+ * Written by Michael's Codex. Generate locally from the clicked snapshot; lazy-load the PDF engine.
+ * The state lives in a hook so the plan header can drive it from a button (desktop) or a menu item
+ * (mobile) and show one status line (Hadi's Claude).
+ */
+export function useExportPlan() {
   const plan = usePlanStore((state) => state.plan);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -84,26 +90,33 @@ export function ExportPlanButton() {
       setPending(false);
     }
   }
+  return { plan, pending, message, error, download };
+}
+
+export type PlanExport = ReturnType<typeof useExportPlan>;
+
+export function ExportPlanButton({ exporter }: { exporter: PlanExport }) {
   return (
-    <span className="inline-flex flex-wrap items-center gap-2 text-xs">
-      <button
-        type="button"
-        disabled={pending || !plan}
-        onClick={() => void download()}
-        className="rounded-row border border-border-strong bg-surface px-2.5 py-1 text-text-secondary hover:border-accent hover:text-accent disabled:opacity-50"
-      >
-        {pending ? "Preparing PDF…" : "Export PDF"}
-      </button>
-      {message && (
-        <span role="status" className="max-w-sm text-text-secondary">
-          {message}
-        </span>
+    <Button variant="secondary" size="sm" icon={<DownloadIcon />} disabled={exporter.pending || !exporter.plan} onClick={() => void exporter.download()}>
+      {exporter.pending ? "Preparing PDF…" : "Export PDF"}
+    </Button>
+  );
+}
+
+/** The export result, announced politely; errors as alerts. Renders nothing when there is none. */
+export function ExportStatus({ exporter }: { exporter: PlanExport }) {
+  return (
+    <>
+      {exporter.message && (
+        <p role="status" className="text-[13px] text-text-secondary">
+          {exporter.message}
+        </p>
       )}
-      {error && (
-        <span role="alert" className="max-w-sm text-danger">
-          {error}
-        </span>
+      {exporter.error && (
+        <p role="alert" className="text-[13px] text-danger">
+          {exporter.error}
+        </p>
       )}
-    </span>
+    </>
   );
 }

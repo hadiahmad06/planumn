@@ -6,7 +6,7 @@ import type { Plan } from "@/domain/plan";
 import { termLabel } from "@/domain/terms";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
 import { cn } from "@/components/ui/cn";
-import { AlertIcon } from "@/components/ui/icons";
+import { AlertIcon, ChevronDownIcon } from "@/components/ui/icons";
 import { usePreviewStore } from "@/features/preview/store";
 import { useHealth } from "./useHealth";
 
@@ -20,16 +20,17 @@ export function HealthPanel({ plan }: { plan: Plan }) {
     <Popover.Root>
       <Popover.Trigger
         className={cn(
-          "flex items-center gap-1.5 rounded-full border bg-surface px-2.5 py-1 max-lg:min-h-6 max-lg:max-w-full max-lg:rounded-2xl max-lg:text-left",
-          warnings ? "border-warning/50 text-warning" : "border-border text-text-secondary",
+          "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 sm:min-w-[17rem] rounded-full border bg-surface px-3 text-[13px] whitespace-nowrap transition-colors motion-reduce:transition-none max-sm:max-w-full max-sm:whitespace-normal max-sm:text-left",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-[state=open]:bg-sunken",
+          warnings ? "border-warning/60 text-warning hover:bg-warning-soft" : "border-border-strong text-text-secondary hover:border-accent hover:bg-accent-soft",
         )}
       >
-        {issues.length > 0 && <AlertIcon size={14} />}
+        {issues.length > 0 && <AlertIcon size={14} className="shrink-0" />}
         <span>
-          <strong className="text-text-primary">{pace.credits}</strong>/{GRADUATION_CREDITS} cr
-          {pace.finalTerm ? ` · last planned term ${termLabel(pace.finalTerm)}` : ""}
+          <span className="font-medium max-sm:sr-only">Plan check</span><span className="max-sm:hidden"> · </span><strong className="text-text-primary">{pace.credits}</strong>/{GRADUATION_CREDITS} cr
           {issues.length > 0 ? ` · ${issues.length} to check` : ""}
         </span>
+        <ChevronDownIcon size={14} className="shrink-0" />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={6} className="z-50 w-[min(24rem,calc(100vw-24px))] rounded-card border border-border bg-surface p-4 shadow-overlay">

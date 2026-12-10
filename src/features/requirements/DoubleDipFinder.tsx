@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { doubleDipCandidates, findDoubleDips, type DipTarget } from "@/domain/doubleDip";
 import { libEdCoverage } from "@/domain/libed";
 import { plannedCourseIds, type Plan } from "@/domain/plan";
 import { optionsOf, type CourseOption, type ProgramResult } from "@/domain/requirements";
 import { cn } from "@/components/ui/cn";
+import { useRailTool, publishDoubleDipCount, type DipCount } from "./railTools";
 import { useCourseCache } from "@/features/catalog/courseCache";
 import { useLibEd } from "@/features/libed/useLibEd";
 import { OptionChip } from "./RequirementItem";
@@ -33,6 +34,7 @@ function TargetChip({ target, showProgram }: { target: DipTarget; showProgram: b
  */
 export function DoubleDipFinder({ plan, results }: { plan: Plan; results: ProgramResult[] }) {
   const [open, setOpen] = useState(true);
+  const toggleRef = useRailTool("double-dips", setOpen);
   const [showAll, setShowAll] = useState(false);
   const plannedIds = plannedCourseIds(plan);
   const planned = new Set(plannedIds);
@@ -44,6 +46,11 @@ export function DoubleDipFinder({ plan, results }: { plan: Plan; results: Progra
   const covered = new Set(libEdCoverage(plan, codes).coverage.filter((c) => c.courses.length > 0).map((c) => c.designation.code));
   const { dips, pending } = findDoubleDips({ results, planned, libEd: codes, coveredLibEd: covered });
 
+  const count: DipCount = results.length === 0 || error ? null : pending > 0 ? "loading" : dips.length;
+  useEffect(() => {
+    publishDoubleDipCount(count);
+    return () => publishDoubleDipCount(null);
+  }, [count]);
   if (results.length === 0) return null;
   // L11: the listed option a dip suggests, so its chip carries every row of the course (the "also counts" tooltip).
   const listed = new Map<number, CourseOption>();
@@ -53,8 +60,8 @@ export function DoubleDipFinder({ plan, results }: { plan: Plan; results: Progra
   const visible = showAll ? dips : dips.slice(0, SHOWN);
 
   return (
-    <section className="flex flex-col gap-2 border-t border-border pt-4" aria-label="Double-dip finder">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
+    <section className="flex scroll-mt-2 flex-col gap-2 border-t border-border pt-4" aria-label="Double-dip finder">
+      <button ref={toggleRef} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Double-dip finder</h3>
         <span className="shrink-0 text-micro text-text-secondary">{dips.length} found</span>
         <span aria-hidden className={cn("text-micro text-text-tertiary transition-transform", open && "rotate-90")}>▶</span>

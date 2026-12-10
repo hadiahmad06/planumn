@@ -7,7 +7,7 @@ import { DisplaySettingsForm } from "./DisplaySettingsForm";
 export function ViewOptions() {
   return (
     <Popover.Root>
-      <Popover.Trigger className="flex items-center gap-1.5 rounded-full max-lg:min-h-6 border border-border bg-surface px-3 py-1 text-text-secondary hover:text-text-primary">
+      <Popover.Trigger className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-surface px-3 text-[13px] whitespace-nowrap text-text-secondary transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none">
         <SettingsIcon /> View
       </Popover.Trigger>
       <Popover.Portal>

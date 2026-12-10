@@ -71,3 +71,5 @@ export const BarChartIcon = (p: IconProps) => <Icon {...p}><path d="M3 13.2V8.4M
 export const ShareIcon = (p: IconProps) => <Icon {...p}><path d="M6.8 9.2l2.4-2.4M5.4 7.4l-1 1a2.4 2.4 0 003.4 3.4l1-1M10.6 8.6l1-1a2.4 2.4 0 00-3.4-3.4l-1 1" /></Icon>;
 export const CompareIcon = (p: IconProps) => <Icon {...p}><rect x="2.4" y="3" width="4.8" height="10" rx="1.2" /><rect x="8.8" y="3" width="4.8" height="10" rx="1.2" /></Icon>;
 export const RestoreIcon = (p: IconProps) => <Icon {...p}><path d="M3 5.2h10M4 5.2l.6 7c.1.6.5 1 1.1 1h4.6c.6 0 1-.4 1.1-1l.6-7M6.2 3.2h3.6" /></Icon>;
+export const DownloadIcon = (p: IconProps) => <Icon {...p}><path d="M8 2.8v7.7M5 7.6l3 3 3-3M2.8 10.5v1.7c0 .6.5 1.1 1.1 1.1h8.2c.6 0 1.1-.5 1.1-1.1v-1.7" /></Icon>;
+export const ChevronDownIcon = (p: IconProps) => <Icon {...p}><path d="M4 6.2l4 4 4-4" /></Icon>;

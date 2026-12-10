@@ -6,7 +6,8 @@ import { courseCode, type CourseId } from "@/domain/course";
 import { plannedCourseIds, type Plan } from "@/domain/plan";
 import { compareTerms, termLabel } from "@/domain/terms";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
-import { cn } from "@/components/ui/cn";
+import { Button } from "@/components/ui/Button";
+import { SparkleIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/Modal";
 import { fetchCourses, useCourseCache } from "@/features/catalog/courseCache";
 import { useAudit } from "@/features/requirements/useAudit";
@@ -52,6 +53,7 @@ function AutofillReview({ plan, onDone }: { plan: Plan; onDone: () => void }) {
     return c ? `${courseCode(c)} · ${c.title}` : `Course ${id}`;
   };
 
+  const nothing = !loading && placements.length === 0 && unplaced.length === 0;
   if (results.length === 0) return <p className="text-text-secondary">Add a major or minor first. Autofill works from its requirements.</p>;
   if (loading) return <p role="status">Looking up {picks.length} courses…</p>;
 
@@ -77,7 +79,12 @@ function AutofillReview({ plan, onDone }: { plan: Plan; onDone: () => void }) {
         Keep 3xxx+ courses out of the first year (many list upper-division standing, which planu.mn can&apos;t check)
       </label>
 
-      {placements.length === 0 && unplaced.length === 0 && <p className="text-text-secondary">Nothing to add: every requirement autofill can work with is already planned.</p>}
+      {nothing && (
+        <div role="status" className="rounded-card bg-sunken p-4">
+          <p className="font-semibold">Nothing to add</p>
+          <p className="mt-1 text-text-secondary">Every requirement autofill can work with is already planned.</p>
+        </div>
+      )}
       {terms.map((t) => (
         <section key={t} aria-label={termLabel(t)}>
           <h3 className="mb-1 text-micro font-semibold tracking-wide text-text-secondary uppercase">{termLabel(t)}</h3>
@@ -145,21 +152,21 @@ function AutofillReview({ plan, onDone }: { plan: Plan; onDone: () => void }) {
         </ul>
         <p className="mt-1">It&apos;s a starting point: check it with your advisor and APAS.</p>
       </details>
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onDone} className="rounded-full border border-border px-3 py-1.5 hover:border-accent">
-          Cancel
-        </button>
-        <button
-          type="button"
-          disabled={chosen.length === 0}
-          onClick={() => {
-            for (const p of chosen) planActions.addCourse(p.term, p.courseId);
-            onDone();
-          }}
-          className={cn("rounded-full bg-accent px-3 py-1.5 font-medium text-surface hover:bg-accent-hover", chosen.length === 0 && "opacity-50")}
-        >
-          Add {chosen.length} {chosen.length === 1 ? "course" : "courses"}
-        </button>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant={nothing ? "primary" : "secondary"} onClick={onDone}>
+          {nothing ? "Close" : "Cancel"}
+        </Button>
+        {!nothing && (
+          <Button
+            disabled={chosen.length === 0}
+            onClick={() => {
+              for (const p of chosen) planActions.addCourse(p.term, p.courseId);
+              onDone();
+            }}
+          >
+            Add {chosen.length} {chosen.length === 1 ? "course" : "courses"}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -167,11 +174,18 @@ function AutofillReview({ plan, onDone }: { plan: Plan; onDone: () => void }) {
 
 export function AutofillButton({ plan }: { plan: Plan }) {
   const [open, setOpen] = useState(false);
+  const noPrograms = plan.programs.length === 0;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="rounded-row border border-border px-2 py-1 text-micro hover:border-accent hover:text-accent">
-        Autofill
-      </button>
+      {/* The one primary action in the plan header. Without a program there is nothing to fill from: say so. */}
+      <Button icon={<SparkleIcon />} disabled={noPrograms} aria-describedby={noPrograms ? "autofill-hint" : undefined} onClick={() => setOpen(true)}>
+        Autofill my plan
+      </Button>
+      {noPrograms && (
+        <span id="autofill-hint" className="text-[13px] text-text-secondary">
+          Add a major first
+        </span>
+      )}
       <Modal open={open} onOpenChange={setOpen} title="Autofill remaining semesters" description="Suggested courses for your unmet requirements. Untick anything you don't want; nothing changes until you add.">
         {open && <AutofillReview plan={plan} onDone={() => setOpen(false)} />}
       </Modal>

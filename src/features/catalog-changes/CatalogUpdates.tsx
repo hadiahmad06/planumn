@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { Button, buttonClasses } from "@/components/ui/Button";
+import { HistoryIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/Modal";
 import { ApasImportLink } from "@/features/apas/ApasImportLink";
 import { apasImportEnabled } from "@/features/apas/flag";
@@ -16,13 +18,14 @@ import {
 
 type Result = { check: CatalogCheck; history: CatalogHistory };
 /** Written by Michael's Codex. Manual observations and explicit reference acknowledgement; no plan writes. */
-export function CatalogUpdates() {
+export function CatalogUpdates({ hideTrigger = false, openRequest = 0, returnFocusTo }: { hideTrigger?: boolean; openRequest?: number; returnFocusTo?: RefObject<HTMLElement | null> } = {}) {
   const [open, setOpen] = useState(false),
     [pending, setPending] = useState(false),
     [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null),
     [remembered, setRemembered] = useState(false);
   const controller = useRef<AbortController | null>(null);
+  const [changed, setChanged] = useState(false);
   useEffect(() => () => controller.current?.abort(), []);
   async function check() {
     controller.current?.abort();
@@ -71,7 +74,10 @@ export function CatalogUpdates() {
         combined.unavailable.push(...batch.unavailable);
         combined.checkedAt = batch.checkedAt;
       }
-      if (!abort.signal.aborted) setResult({ check: combined, history });
+      if (!abort.signal.aborted) {
+        setResult({ check: combined, history });
+        setChanged(compareCatalog(history, combined).changed.length > 0);
+      }
     } catch (e) {
       if (!abort.signal.aborted)
         setError(
@@ -103,18 +109,31 @@ export function CatalogUpdates() {
       );
     }
   }
+  // The mobile "More" menu opens this from outside: each new request runs a check (and opens the dialog).
+  const lastRequest = useRef(openRequest);
+  useEffect(() => {
+    if (openRequest !== lastRequest.current) {
+      lastRequest.current = openRequest;
+      void check();
+    }
+    // `check` only uses state setters, refs and store reads, so it is safe to run for a new request only.
+  }, [openRequest]);
   const comparison = result
     ? compareCatalog(result.history, result.check)
     : null;
   return (
     <>
-      <button
-        type="button"
-        onClick={() => void check()}
-        className="rounded-row border border-border-strong bg-surface px-2.5 py-1 text-xs text-text-secondary hover:border-accent hover:text-accent"
-      >
-        Catalog updates
-      </button>
+      {!hideTrigger && (
+        <Button variant="ghost" size="sm" icon={<HistoryIcon />} className="border-border-strong! bg-surface! text-text-secondary! hover:bg-sunken! hover:border-accent! hover:text-text-primary!" onClick={() => void check()}>
+          Catalog updates
+          {changed && (
+            <>
+              <span aria-hidden className="size-2 rounded-full bg-warning" />
+              <span className="sr-only">(changes found)</span>
+            </>
+          )}
+        </Button>
+      )}
       <Modal
         open={open}
         onOpenChange={(next) => {
@@ -122,6 +141,8 @@ export function CatalogUpdates() {
           if (!next) {
             controller.current?.abort();
             setPending(false);
+            // Opened from a menu item (no trigger of our own): give focus back to the menu's trigger.
+            if (returnFocusTo) setTimeout(() => returnFocusTo.current?.focus(), 50);
           }
         }}
         // Reviewer D on #103: "& APAS" only while the APAS import section below is shown.
@@ -136,7 +157,7 @@ export function CatalogUpdates() {
               Re-sync your APAS each term, especially after changing programs or
               courses.
             </p>
-            <ApasImportLink className="mb-5 inline-block text-sm text-accent underline">
+            <ApasImportLink className={buttonClasses({ variant: "secondary", size: "md", className: "mb-5" })}>
               Open APAS import
             </ApasImportLink>
           </>
@@ -209,27 +230,18 @@ export function CatalogUpdates() {
                 its previous reference is kept.
               </p>
             )}
-            <button
-              type="button"
-              disabled={remembered || !result.check.items.length}
-              onClick={remember}
-              className="rounded-row bg-accent px-4 py-2 text-surface disabled:opacity-50"
-            >
+            <Button disabled={remembered || !result.check.items.length} onClick={remember}>
               {remembered ? "Reference remembered" : "Remember these versions"}
-            </button>
+            </Button>
             {remembered && (
               <p role="status">This check is remembered in this browser.</p>
             )}
           </div>
         )}
         {!pending && (
-          <button
-            type="button"
-            onClick={() => void check()}
-            className="mt-4 block text-sm text-accent underline"
-          >
+          <Button variant="secondary" size="sm" className="mt-4" onClick={() => void check()}>
             Check again
-          </button>
+          </Button>
         )}
         <details className="mt-5 text-xs text-text-secondary">
           <summary className="cursor-pointer">About check history</summary>

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import type { Plan } from "@/domain/plan";
 import type { Requirement, Rule } from "@/domain/requirements";
-import { CloseIcon } from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
+import { CloseIcon, CompassIcon, LayersIcon, ListCheckIcon } from "@/components/ui/icons";
 import { LibEdCoverage } from "@/features/libed/LibEdCoverage";
 import { MinorFinder } from "@/features/minors/MinorFinder";
 import { PrereqChain } from "@/features/unlocks/PrereqChain";
@@ -16,9 +17,13 @@ import { catalogTextMode, ProgramCatalogTextBadge } from "./CatalogTextWarning";
 import { ApasProgramSummary } from "./ApasSays";
 import { DoubleDipFinder } from "./DoubleDipFinder";
 import { ProgramPicker } from "./ProgramPicker";
+import { openRailTool, useDoubleDipCount } from "./railTools";
 import { RequirementItem, type RequirementApas } from "./RequirementItem";
 import { useApasComparisons } from "./useApasComparison";
 import { useAudit } from "./useAudit";
+
+/** Tools strip buttons: quiet bordered chips with an accent icon, so the strip reads as a toolset, not as calls to action. */
+const TOOL = "gap-1.5! border-border-strong! bg-surface! hover:bg-sunken! hover:border-accent! px-2.5! text-text-primary! [&_svg]:text-accent";
 
 /** Searchable text of a rule: its name, notes, and listed course codes/titles (not JSON keys or ids). */
 function ruleText(rule: Rule): string[] {
@@ -43,17 +48,21 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
   const apas = useApasComparisons(results, planned);
   const [query, setQuery] = useState("");
   const [hideDone, setHideDone] = useState(false);
+  const dips = useDoubleDipCount();
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <h2 className="text-micro font-semibold tracking-wide text-text-secondary uppercase">Requirements</h2>
-        <div className="flex flex-wrap gap-1.5">
+        {plan.programs.length === 0 && (
+          <p className="text-text-secondary">Add a major or minor to see its requirements, then drag courses from here into your semesters.</p>
+        )}
+        <div className="flex flex-wrap items-center gap-1.5">
           {plan.programs.map((id) => (
-            <span key={id} className="flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pr-1 pl-2.5 text-micro text-accent">
+            <span key={id} className="flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pr-0.5 pl-3 text-[13px] text-accent">
               {programName(id)}
-              <button type="button" onClick={() => planActions.removeProgram(id)} aria-label={`Remove ${programName(id)}`} className="rounded-full p-0.5 hover:bg-surface max-lg:relative max-lg:before:absolute max-lg:before:-inset-1.5 max-lg:before:content-['']">
-                <CloseIcon size={10} />
+              <button type="button" onClick={() => planActions.removeProgram(id)} aria-label={`Remove ${programName(id)}`} className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
+                <CloseIcon size={12} />
               </button>
             </span>
           ))}
@@ -61,9 +70,23 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
         </div>
       </div>
 
-      {plan.programs.length === 0 && (
-        <p className="text-text-tertiary">Add a major or minor to see its requirements, then drag courses from here into your semesters.</p>
-      )}
+      {/* Tools: the finders further down the rail, one click away (scroll to, expand and focus them). */}
+      <div className="flex flex-col gap-1.5" role="group" aria-label="Planning tools">
+        <h2 className="text-micro font-semibold tracking-wide text-text-secondary uppercase">Tools</h2>
+        <div className="flex flex-wrap gap-1.5">
+          <Button variant="ghost" size="sm" className={TOOL} icon={<CompassIcon />} onClick={() => openRailTool("minors")}>
+            Find a minor
+          </Button>
+          {plan.programs.length > 0 && (
+            <Button variant="ghost" size="sm" className={TOOL} icon={<LayersIcon />} disabled={dips === "loading"} onClick={() => openRailTool("double-dips")}>
+              Double-dips{dips === "loading" ? " (…)" : dips != null ? ` (${dips})` : ""}
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" className={TOOL} icon={<ListCheckIcon />} onClick={() => openRailTool("prereq-chain")}>
+            Prereq chain
+          </Button>
+        </div>
+      </div>
 
       {plan.programs.length > 0 && (
         <div className="flex flex-col gap-2">

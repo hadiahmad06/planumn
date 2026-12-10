@@ -5,6 +5,7 @@ import { courseCode, type CourseId } from "@/domain/course";
 import type { Plan } from "@/domain/plan";
 import { firstPlannedTerms, plannedWhen, prerequisiteGraph, type UnlockCourse } from "@/domain/unlocks";
 import { cn } from "@/components/ui/cn";
+import { useRailTool } from "@/features/requirements/railTools";
 import { useCourseCache } from "@/features/catalog/courseCache";
 
 /**
@@ -14,6 +15,7 @@ import { useCourseCache } from "@/features/catalog/courseCache";
  */
 export function PrereqChain({ plan }: { plan: Plan }) {
   const [open, setOpen] = useState(true);
+  const toggleRef = useRailTool("prereq-chain", setOpen);
   const courses = useCourseCache((s) => s.courses);
   const details: Record<CourseId, UnlockCourse> = {};
   for (const [id, c] of Object.entries(courses)) details[Number(id)] = { id: c.id, code: courseCode(c), dept: c.dept, prereqText: c.prereqText };
@@ -24,8 +26,8 @@ export function PrereqChain({ plan }: { plan: Plan }) {
   const hasAlternatives = keys.some(([, later]) => later.some((u) => !u.required));
 
   return (
-    <section className="flex flex-col gap-2 border-t border-border pt-4" aria-label="Prerequisite chain">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
+    <section className="flex scroll-mt-2 flex-col gap-2 border-t border-border pt-4" aria-label="Prerequisite chain">
+      <button ref={toggleRef} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Prerequisite chain</h3>
         {criticalPath.length > 0 && <span className="shrink-0 text-micro text-text-secondary">{criticalPath.length} courses long</span>}
         <span aria-hidden className={cn("text-micro text-text-tertiary transition-transform", open && "rotate-90")}>▶</span>

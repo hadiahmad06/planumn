@@ -6,6 +6,7 @@ import { groupByYear, missingTermsInYear, type YearGroup } from "@/domain/planOp
 import type { Plan } from "@/domain/plan";
 import type { HealthIssue } from "@/domain/health";
 import { academicYearLabel, seasonOf, termLabel, toTermCode, type Season } from "@/domain/terms";
+import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { cn } from "@/components/ui/cn";
 import { DotsIcon, PlusIcon } from "@/components/ui/icons";
@@ -157,26 +158,30 @@ export function Schedule({ plan }: { plan: Plan }) {
             <SemesterColumn semester={prior} issues={issues} />
           </div>
         </div>
-      ) : (
-        <button type="button" onClick={planActions.addPriorCredit} className="flex items-center gap-1 self-start text-micro text-text-tertiary hover:text-accent">
-          <PlusIcon size={12} /> Add AP, IB or transfer credit
-        </button>
-      )}
-      <button type="button" onClick={planActions.addYearAtStart} className="flex items-center gap-1 self-start text-micro text-text-tertiary hover:text-accent">
-        <PlusIcon size={12} /> Add earlier year
-      </button>
+      ) : null}
+      {/* Schedule toolbar: things you add around the grid (were small grey text links). */}
+      <div className="-mt-3 -ml-3.5 flex flex-wrap gap-1">
+        {!prior && (
+          <Button variant="ghost" size="sm" icon={<PlusIcon />} className="text-accent!" onClick={planActions.addPriorCredit}>
+            Add AP, IB or transfer credit
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" icon={<PlusIcon />} className="text-accent!" onClick={planActions.addYearAtStart}>
+          Add earlier year
+        </Button>
+      </div>
       {layout === "seasons" && !mobile ? (
         <SeasonGrid plan={plan} years={years} seasons={seasons} issues={issues} />
       ) : (
         years.map((g) => <YearRow key={g.startYear} group={g} plan={plan} seasons={seasons} issues={issues} columns={mobile ? 1 : seasons.length} />)
       )}
-      <div className="flex flex-wrap gap-4">
-        <button type="button" onClick={planActions.addYearAtEnd} className="flex items-center gap-1 text-body text-text-secondary hover:text-accent">
-          <PlusIcon /> Add year
-        </button>
-        <button type="button" onClick={() => planActions.addNextSemester(hidden)} className="flex items-center gap-1 text-body text-text-secondary hover:text-accent">
-          <PlusIcon /> Add next semester
-        </button>
+      <div className="flex flex-wrap gap-3">
+        <Button variant="secondary" icon={<PlusIcon />} onClick={planActions.addYearAtEnd}>
+          Add year
+        </Button>
+        <Button variant="secondary" icon={<PlusIcon />} onClick={() => planActions.addNextSemester(hidden)} className="border-2 font-semibold">
+          Add next semester
+        </Button>
       </div>
     </div>
   );
