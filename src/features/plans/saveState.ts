@@ -2,7 +2,7 @@
 import { create } from "zustand";
 /** Written by Michael's Codex. */
 export const useSaveState = create<{
-  status: "idle" | "pending" | "saving" | "saved" | "error";
+  status: "idle" | "pending" | "saving" | "saved" | "error" | "conflict";
   savedAt: string | null;
   local: boolean;
   error: string | null;

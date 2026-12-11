@@ -2,8 +2,9 @@ import { Suspense } from "react";
 import { NewPlan } from "./NewPlan";
 
 /**
- * New empty plan. Owned by Michael's Codex (adds the "overwrite autosave?" prompt, A17).
- * Scaffold version: just opens the editor on an empty plan. Suspense because the plan's
+
+ * New empty plan: signed out it becomes a new plan in the browser at /plan/local/<uuid>; signed in it opens
+ * in place. Suspense because the plan's
  * start term depends on today's date, so it must render per request.
  */
 export default function NewPlanPage() {

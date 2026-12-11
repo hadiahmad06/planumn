@@ -20,7 +20,6 @@ async function chooseFile(page: Page, file: Parameters<Locator["setInputFiles"]>
 
 test("transcript import keeps keyboard focus: result heading, then the opened plan", async ({ stubbed: page }) => {
   await page.goto("/plan/import");
-  // No autosave in this browser: nothing to keep, so no "Keep existing autosave" link.
   const submit = await chooseFile(page, PDF);
   await submit.focus();
   await page.keyboard.press("Enter");

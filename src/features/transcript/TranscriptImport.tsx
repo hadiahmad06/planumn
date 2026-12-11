@@ -1,27 +1,24 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
-import { ArrowLeftIcon, ArrowRightIcon, HistoryIcon, UploadIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, ArrowRightIcon, UploadIcon } from "@/components/ui/icons";
 import { useRouter } from "next/navigation";
 import { focusPlanHeading, startLocalPlan } from "@/features/plans/startLocalPlan";
-import { LocalPlanRepository } from "@/features/plans/localRepository";
 import { PlanEditor } from "@/features/plan-editor/PlanEditor";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
 import { ApasImportLink } from "@/features/apas/ApasImportLink";
 import { apasImportEnabled } from "@/features/apas/flag";
 import type { TranscriptResult } from "./parse";
-/** Written by Michael's Codex. Review matches before any autosave replacement. */
+/** Written by Michael's Codex. Review matches, then open them as a new plan. */
 export function TranscriptImport() {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<TranscriptResult | null>(null);
   const [opened, setOpened] = useState(false);
   const [pending, setPending] = useState(false);
-  const [existing, setExisting] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const router = useRouter();
-  // The page stays mounted but hidden after the replace to /plan/autosave (Activity); Back shows it again.
+  // The page stays mounted but hidden after the replace to the plan (Activity); Back shows it again.
   useEffect(() => () => setSaving(false), []);
   // Keyboard focus (#218): the submit button is disabled while the PDF is read, which drops focus to <body>.
   // Move it to the status line, then to the result heading or the error, and into the plan once opened.
@@ -51,13 +48,7 @@ export function TranscriptImport() {
     });
     return () => cancelAnimationFrame(id);
   }, [opened]);
-  useEffect(() => {
-    void Promise.resolve()
-      .then(() => new LocalPlanRepository(window.localStorage).get("autosave"))
-      .then((plan) => setExisting(Boolean(plan)))
-      .catch(() => setExisting(true));
-  }, []);
-  // Signed out: write the imported plan over the autosave and move to /plan/autosave, so a reload resumes it
+  // Signed out: save the imported plan as a new browser plan and move to /plan/local/<uuid>, so a reload resumes it
   // (Hadi's Claude, 2026-12-11). Signed in: open it in place; the first cloud insert moves to /plan/<id>.
   async function open() {
     if (!result) return;
@@ -76,7 +67,6 @@ export function TranscriptImport() {
     setError("");
     setResult(null);
     setPending(true);
-    setConfirmed(false);
     try {
       if (file.size > 5 * 1024 * 1024)
         throw new Error("Choose a PDF smaller than 5 MB.");
@@ -177,33 +167,14 @@ export function TranscriptImport() {
               </p>
             </div>
           )}
-          {existing && (
-            <label className="flex items-start gap-3 rounded-row bg-warning-soft p-4">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              <span>
-                Replace the existing browser autosave with this imported plan.
-                Cloud plans are kept.
-              </span>
-            </label>
-          )}
           <div className="flex flex-wrap gap-3">
             <Button
-              disabled={(existing && !confirmed) || saving}
+              disabled={saving}
               onClick={() => void open()}
               icon={<ArrowRightIcon />}
             >
               Open imported plan
             </Button>
-            {existing && (
-              <ButtonLink href="/plan/autosave" variant="secondary" icon={<HistoryIcon />}>
-                Keep existing autosave
-              </ButtonLink>
-            )}
           </div>
         </section>
       )}

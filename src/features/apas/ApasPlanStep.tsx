@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ApasAudit } from "@/domain/apas";
 import {
   apasPlanFromAudits,
@@ -9,7 +9,7 @@ import {
   type ApasSkipReason,
 } from "@/domain/apasPlan";
 import { termLabel } from "@/domain/terms";
-import { LocalPlanRepository } from "@/features/plans/localRepository";
+import { createLocalPlan } from "@/features/plans/startLocalPlan";
 import {
   PROGRAM_OPTIONS,
   programName,
@@ -42,8 +42,7 @@ async function lookupCodes(codes: string[]): Promise<Map<string, number>> {
 
 /**
  * Build a new plan from a parsed APAS audit and open it (B1). Written by Hadi's Claude. The plan is shown
- * for review first; opening it replaces this browser's autosave (after confirmation, like transcript
- * import), and the editor takes it from there.
+ * for review first; opening it saves it as a new plan in this browser, and the editor takes it from there.
  */
 export function ApasPlanStep({ audits }: { audits: readonly ApasAudit[] }) {
   const router = useRouter();
@@ -57,15 +56,6 @@ export function ApasPlanStep({ audits }: { audits: readonly ApasAudit[] }) {
       : "Create a plan from this report";
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [existing, setExisting] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
-
-  useEffect(() => {
-    new LocalPlanRepository(window.localStorage)
-      .get("autosave")
-      .then((plan) => setExisting(Boolean(plan)))
-      .catch(() => setExisting(true));
-  }, []);
 
   async function build() {
     setPending(true);
@@ -91,13 +81,12 @@ export function ApasPlanStep({ audits }: { audits: readonly ApasAudit[] }) {
   async function open() {
     if (!result) return;
     try {
-      await new LocalPlanRepository(window.localStorage).save(result.plan);
-      router.push("/plan/autosave");
+      router.push(await createLocalPlan(result.plan));
     } catch (e) {
       setError(
         e instanceof Error
           ? e.message
-          : "Couldn't save the plan in this browser.",
+          : "Couldn't save the plan in your browser.",
       );
     }
   }
@@ -177,25 +166,10 @@ export function ApasPlanStep({ audits }: { audits: readonly ApasAudit[] }) {
               .
             </p>
           )}
-          {existing && (
-            <label className="flex items-start gap-3 rounded-row bg-warning-soft p-4">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              <span>
-                Replace the plan autosaved in this browser with this one. Plans
-                saved to your account are kept.
-              </span>
-            </label>
-          )}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => void open()}
-              disabled={existing && !confirmed}
               className="rounded-row bg-accent px-4 py-2 font-medium text-surface hover:bg-accent-hover disabled:opacity-60"
             >
               Open the plan

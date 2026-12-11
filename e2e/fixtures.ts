@@ -2,7 +2,7 @@ import { test as base, expect, type Browser, type Locator, type Page } from "@pl
 import { createEmptyPlan, type Plan } from "../src/domain/plan";
 import type { Program } from "../src/domain/requirements";
 import { termLabel, type TermCode } from "../src/domain/terms";
-import { AUTOSAVE_KEY } from "../src/features/plans/localRepository";
+import { PLANS_INDEX_KEY, planKey } from "../src/features/plans/localRepository";
 
 /**
  * Shared setup for the A3 smoke suite (Hadi's Claude, 2026-11-22).
@@ -183,24 +183,39 @@ export function seededPlan(courses: Partial<Record<TermCode, number[]>>, title =
   return plan;
 }
 
-/** Put `plan` in this browser's autosave and open it in the editor. */
-export async function openSeeded(page: Page, plan: Plan) {
+export const SEEDED_ID = "local-e2e-seed";
+
+/** Put `plan` in this browser's saved plans (as a browser plan) and open it in the editor at /plan/local/<uuid>. */
+export async function openSeeded(page: Page, plan: Plan, id = SEEDED_ID) {
+  const saved = { ...plan, id };
+  const entry = { id, title: saved.title, last_updated: saved.last_updated, deletion_scheduled_at: null };
   // Seed once per tab (a sessionStorage flag), so later reloads read what the app itself saved.
   await page.addInitScript(
-    ([key, value]) => {
+    ([flag, key, value, indexKey, entryJson]) => {
       try {
-        if (window.location.protocol.startsWith("http") && !sessionStorage.getItem("e2e:seeded")) {
+        if (window.location.protocol.startsWith("http") && !sessionStorage.getItem(flag)) {
           localStorage.setItem(key, value);
-          sessionStorage.setItem("e2e:seeded", "1");
+          const index = JSON.parse(localStorage.getItem(indexKey) ?? "[]");
+          localStorage.setItem(indexKey, JSON.stringify([JSON.parse(entryJson), ...index.filter((e: { id: string }) => e.id !== JSON.parse(entryJson).id)]));
+          sessionStorage.setItem(flag, "1");
         }
       } catch {
         /* about:blank and other opaque origins have no storage. */
       }
     },
-    [AUTOSAVE_KEY, JSON.stringify(plan)] as const,
+    [`e2e:seeded:${id}`, planKey(id), JSON.stringify(saved), PLANS_INDEX_KEY, JSON.stringify(entry)] as const,
   );
-  await page.goto("/plan/autosave");
+  await page.goto(`/plan/local/${id.slice("local-".length)}`);
   await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
+}
+
+/** The browser plan open at the current /plan/local/<uuid> URL, as stored. */
+export function storedPlan(page: Page) {
+  return page.evaluate(() => {
+    const uuid = window.location.pathname.split("/").pop();
+    const raw = localStorage.getItem(`planumn:plan:local-${uuid}`);
+    return raw ? (JSON.parse(raw) as { title: string; semesters: { courses: unknown[] }[] }) : null;
+  });
 }
 
 /** A semester's section in the schedule (each is a `<section aria-label="Fall 2026">`). */

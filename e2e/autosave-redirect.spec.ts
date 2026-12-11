@@ -1,51 +1,94 @@
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { AUTOSAVE_KEY } from "../src/features/plans/localRepository";
-import { expect, openSeeded, seededPlan, test } from "./fixtures";
+import { AUTOSAVE_KEY, PLANS_INDEX_KEY } from "../src/features/plans/localRepository";
+import { expect, openSeeded, seededPlan, storedPlan, test } from "./fixtures";
 
 /**
- * A new or imported plan, once chosen, is saved to the browser autosave and the URL becomes
- * /plan/autosave, so a reload resumes it instead of asking again (Hadi's Claude, 2026-12-11).
+ * Signed-out plans live in the browser, one per /plan/local/<uuid> URL. Starting, importing and copying
+ * always make a new plan; nothing is overwritten and nothing is asked (Hadi's Claude, 2026-12-11).
  */
 
 const PDF = path.resolve("src/features/transcript/fixtures/synthetic-two-column.pdf");
-const PROMPT = (page: Page) => page.getByRole("heading", { name: "Keep your current autosave?" });
-const stored = (page: Page) =>
-  page.evaluate((key) => {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { title: string; semesters: { courses: unknown[] }[] }) : null;
-  }, AUTOSAVE_KEY);
-const courseCount = (plan: NonNullable<Awaited<ReturnType<typeof stored>>>) =>
+const LOCAL_URL = /\/plan\/local\/[0-9a-f-]{36}$/;
+const SEARCH = (page: Page) => page.getByRole("combobox", { name: "Search courses" });
+const index = (page: Page) =>
+  page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "[]") as { id: string; title: string }[], PLANS_INDEX_KEY);
+const courseCount = (plan: NonNullable<Awaited<ReturnType<typeof storedPlan>>>) =>
   plan.semesters.reduce((n, s) => n + s.courses.length, 0);
 
-test("Replace autosave moves to /plan/autosave; reload resumes the empty plan and the old one is gone", async ({ stubbed: page }) => {
-  await openSeeded(page, seededPlan({}, "Old plan to replace"));
+test("starting two plans signed out makes two plans at distinct URLs; each survives a reload with no prompt", async ({ stubbed: page }) => {
   await page.goto("/plan/new");
-  await expect(PROMPT(page)).toBeVisible();
-  await page.getByRole("button", { name: "Replace autosave and start a plan" }).click();
-  await expect(page).toHaveURL(/\/plan\/autosave$/);
-  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
-  // Saved before any edit.
-  await expect.poll(async () => (await stored(page))?.title).not.toBe("Old plan to replace");
+  await expect(page).toHaveURL(LOCAL_URL);
+  await expect(SEARCH(page)).toBeVisible();
+  const first = page.url();
+  await page.getByRole("textbox", { name: "Plan title" }).fill("First plan");
+  await page.getByRole("textbox", { name: "Plan title" }).press("Enter");
+  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+
+  await page.goto("/plan/new");
+  await expect(page).toHaveURL(LOCAL_URL);
+  await expect(SEARCH(page)).toBeVisible();
+  const second = page.url();
+  expect(second).not.toBe(first);
+  await expect(page.getByRole("heading", { name: "Keep your current autosave?" })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Plan title" })).not.toHaveValue("First plan");
+  await expect.poll(async () => (await index(page)).length).toBe(2);
+
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
-  await expect(PROMPT(page)).toHaveCount(0);
-  expect(await stored(page)).not.toBeNull();
-  expect((await stored(page))?.title).not.toBe("Old plan to replace");
+  await expect(page).toHaveURL(second);
+  await expect(SEARCH(page)).toBeVisible();
+  await page.goto(first);
+  await expect(page.getByRole("textbox", { name: "Plan title" })).toHaveValue("First plan");
 });
 
-test("with no autosave, /plan/new moves to /plan/autosave and a reload keeps the plan", async ({ stubbed: page }) => {
-  await page.goto("/plan/new");
-  await expect(page).toHaveURL(/\/plan\/autosave$/);
-  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
-  await expect.poll(() => stored(page)).not.toBeNull();
-  await page.reload();
-  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
-  await expect(PROMPT(page)).toHaveCount(0);
+test("a plan at an unknown /plan/local/ URL says so", async ({ stubbed: page }) => {
+  await page.goto("/plan/local/00000000-0000-0000-0000-000000000000");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("This plan was not found in your browser.");
 });
 
-test("Open imported plan moves to /plan/autosave and a reload keeps the imported plan", async ({ stubbed: page }) => {
-  await openSeeded(page, seededPlan({}, "Old plan to replace"));
+test("an old autosave becomes the first browser plan, keeping its title, and the old key goes", async ({ stubbed: page }) => {
+  const old = seededPlan({}, "Autosave from before");
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem("e2e:legacy")) {
+        localStorage.setItem(key, value);
+        sessionStorage.setItem("e2e:legacy", "1");
+      }
+    },
+    [AUTOSAVE_KEY, JSON.stringify(old)] as const,
+  );
+  await page.goto("/plan/autosave");
+  await expect(page).toHaveURL(LOCAL_URL);
+  await expect(page.getByRole("textbox", { name: "Plan title" })).toHaveValue("Autosave from before");
+  expect(await page.evaluate((key) => localStorage.getItem(key), AUTOSAVE_KEY)).toBeNull();
+  expect((await index(page)).map((e) => e.title)).toEqual(["Autosave from before"]);
+  // Starting a new plan keeps it.
+  await page.goto("/plan/new");
+  await expect(page).toHaveURL(LOCAL_URL);
+  await expect.poll(async () => (await index(page)).length).toBe(2);
+  expect((await index(page)).map((e) => e.title)).toContain("Autosave from before");
+});
+
+test("/plan/autosave opens the most recently edited plan, or /plan/new when there are none", async ({ stubbed: page }) => {
+  await page.goto("/plan/autosave");
+  await expect(page).toHaveURL(LOCAL_URL); // /plan/new, which starts a plan
+  await page.getByRole("textbox", { name: "Plan title" }).fill("Older");
+  await page.getByRole("textbox", { name: "Plan title" }).press("Enter");
+  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  await page.waitForTimeout(20);
+  await page.goto("/plan/new");
+  await expect(page).toHaveURL(LOCAL_URL);
+  await page.getByRole("textbox", { name: "Plan title" }).fill("Newer");
+  await page.getByRole("textbox", { name: "Plan title" }).press("Enter");
+  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  const newer = page.url();
+  await page.goto("/plan/autosave");
+  await expect(page).toHaveURL(newer);
+  await expect(page.getByRole("textbox", { name: "Plan title" })).toHaveValue("Newer");
+});
+
+test("Open imported plan adds a new plan and keeps the existing one; a reload keeps the import", async ({ stubbed: page }) => {
+  await openSeeded(page, seededPlan({}, "Existing plan"));
   await page.goto("/plan/import");
   const input = page.getByLabel("Unofficial transcript PDF");
   const submit = page.getByRole("button", { name: "Find my courses" });
@@ -55,62 +98,50 @@ test("Open imported plan moves to /plan/autosave and a reload keeps the imported
   }).toPass();
   await submit.click();
   await expect(page.getByRole("heading", { name: /course entries matched/ })).toBeVisible();
-  await page.getByRole("checkbox").check();
+  // No replace checkbox, no "keep" link: importing never overwrites.
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Keep existing autosave" })).toHaveCount(0);
   await page.getByRole("button", { name: "Open imported plan" }).click();
-  await expect(page).toHaveURL(/\/plan\/autosave$/);
-  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
+  await expect(page).toHaveURL(LOCAL_URL);
+  await expect(SEARCH(page)).toBeVisible();
   await expect(page.locator("main h1:visible")).toBeFocused();
-  await expect.poll(async () => courseCount((await stored(page))!)).toBeGreaterThan(0);
-  const before = courseCount((await stored(page))!);
+  await expect.poll(async () => courseCount((await storedPlan(page))!)).toBeGreaterThan(0);
+  const before = courseCount((await storedPlan(page))!);
+  expect((await index(page)).length).toBe(2);
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
-  expect(courseCount((await stored(page))!)).toBe(before);
+  await expect(SEARCH(page)).toBeVisible();
+  expect(courseCount((await storedPlan(page))!)).toBe(before);
 });
 
-test("After Replace, going back and opening /plan/new again is not stuck on the old page state", async ({ stubbed: page }) => {
-  await openSeeded(page, seededPlan({}, "Old plan to replace"));
+test("After starting a plan, going back and starting another works", async ({ stubbed: page }) => {
+  await openSeeded(page, seededPlan({}, "Old plan"));
   await page.goto("/plans");
   await page.locator('a[href="/plan/new"]:visible').first().click();
-  await page.getByRole("button", { name: "Replace autosave and start a plan" }).click();
-  await expect(page).toHaveURL(/\/plan\/autosave$/);
-  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
+  await expect(page).toHaveURL(LOCAL_URL);
+  await expect(SEARCH(page)).toBeVisible();
+  const first = page.url();
   await page.goBack();
   await expect(page).toHaveURL(/\/plans$/);
   await page.locator('a[href="/plan/new"]:visible').first().click();
-  await expect(page).toHaveURL(/\/plan\/new$/);
-  await expect(page.getByText("Starting your plan…")).toHaveCount(0);
-  const replace = page.getByRole("button", { name: "Replace autosave and start a plan" });
-  await expect(replace).toBeEnabled();
-  await replace.click();
-  await expect(page).toHaveURL(/\/plan\/autosave$/);
-  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
+  await expect(page).toHaveURL(LOCAL_URL);
+  expect(page.url()).not.toBe(first);
+  await expect(page.getByText("Starting your plan…").filter({ visible: true })).toHaveCount(0);
+  await expect(SEARCH(page)).toBeVisible();
 });
 
-test("After Open imported plan, going back and opening /plan/import again is usable", async ({ stubbed: page }) => {
-  await openSeeded(page, seededPlan({}, "Old plan to replace"));
-  await page.goto("/plans");
-  await page.locator('a[href="/plan/import"]:visible').first().click();
-  const input = page.getByLabel("Unofficial transcript PDF");
-  const submit = page.getByRole("button", { name: "Find my courses" });
-  await expect(async () => {
-    await input.setInputFiles(PDF);
-    await expect(submit).toBeEnabled({ timeout: 500 });
-  }).toPass();
-  await submit.click();
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Open imported plan" }).click();
-  await expect(page).toHaveURL(/\/plan\/autosave$/);
-  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(/\/plans$/);
-  await page.locator('a[href="/plan/import"]:visible').first().click();
-  await expect(page).toHaveURL(/\/plan\/import$/);
-  // Whether the page is fresh or restored, uploading again must lead to an enabled Open button.
-  await expect(async () => {
-    await page.getByLabel("Unofficial transcript PDF").setInputFiles(PDF);
-    await expect(page.getByRole("button", { name: "Find my courses" })).toBeEnabled({ timeout: 500 });
-  }).toPass();
-  await page.getByRole("button", { name: "Find my courses" }).click();
-  await page.getByRole("checkbox").check();
-  await expect(page.getByRole("button", { name: "Open imported plan" })).toBeEnabled();
+test("a plan changed in another tab says so and is not overwritten", async ({ stubbed: page }) => {
+  await page.goto("/plan/new");
+  await expect(page).toHaveURL(LOCAL_URL);
+  await expect(SEARCH(page)).toBeVisible();
+  const url = page.url();
+  const other = await page.context().newPage();
+  await other.goto(url);
+  await expect(other.getByRole("textbox", { name: "Plan title" })).toBeVisible();
+  await other.getByRole("textbox", { name: "Plan title" }).fill("Edited in tab two");
+  await other.getByRole("textbox", { name: "Plan title" }).press("Enter");
+  await expect(other.getByText(/^Saved in your browser/)).toBeVisible();
+  await expect(page.getByText("Changed in another tab")).toBeVisible();
+  await page.getByRole("button", { name: "Reload" }).click();
+  await expect(page.getByRole("textbox", { name: "Plan title" })).toHaveValue("Edited in tab two");
+  expect((await storedPlan(page))?.title).toBe("Edited in tab two");
 });

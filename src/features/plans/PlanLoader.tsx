@@ -46,7 +46,7 @@ export function PlanLoader({
         if (!plan)
           setState({
             error: local
-              ? "No autosave was found in this browser."
+              ? "This plan was not found in your browser."
               : "Plan not found, or you do not have access.",
           });
         else if (plan.deletion_scheduled_at)

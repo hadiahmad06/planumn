@@ -2,12 +2,28 @@
 import { useEffect } from "react";
 import { useAuth } from "@/features/auth/useAuth";
 import { CloudPlanRepository } from "./clientRepository";
-import { LocalPlanRepository } from "./localRepository";
+import { LocalPlanRepository, isLocalPlanId, planKey } from "./localRepository";
+import type { PlanRepository } from "@/contracts/plan-repository";
 import { useSaveState } from "./saveState";
 import { connectAutosave } from "./autosaveController";
 import { useRouter } from "next/navigation";
 import { usePlanStore } from "@/features/plan-editor/store";
 import { savedPlanPath } from "./savedPlanPath";
+/** Browser plans (`local-` ids) always save to the browser, even when signed in; other plans use the cloud. */
+function routedRepository(owner: string | null): PlanRepository {
+  const local = new LocalPlanRepository(window.localStorage);
+  if (!owner) return local;
+  const cloud = new CloudPlanRepository();
+  return {
+    list: () => cloud.list(),
+    get: (id) => (isLocalPlanId(id) ? local : cloud).get(id),
+    save: (plan) => (isLocalPlanId(plan.id) ? local : cloud).save(plan),
+    softDelete: (id) => (isLocalPlanId(id) ? local : cloud).softDelete(id),
+    recover: (id) => (isLocalPlanId(id) ? local : cloud).recover(id),
+    hardDelete: (id) => (isLocalPlanId(id) ? local : cloud).hardDelete(id),
+  };
+}
+
 /** Written by Michael's Codex. One connection for the active auth identity. */
 export function Autosave() {
   const router = useRouter();
@@ -29,12 +45,7 @@ export function Autosave() {
     if (loading) return;
     let cleanup: (() => void) | undefined;
     try {
-      cleanup = connectAutosave(
-        owner,
-        owner
-          ? new CloudPlanRepository()
-          : new LocalPlanRepository(window.localStorage),
-      );
+      cleanup = connectAutosave(owner, routedRepository(owner));
     } catch {
       useSaveState.setState({
         status: "error",
@@ -50,8 +61,17 @@ export function Autosave() {
         event.returnValue = "";
       }
     }
+    // Another tab wrote the plan open here (or removed it): stop saving over it and say so.
+    function storageChanged(event: StorageEvent) {
+      const id = usePlanStore.getState().plan?.id;
+      if (event.storageArea !== window.localStorage || !isLocalPlanId(id)) return;
+      if (event.key !== null && event.key !== planKey(id)) return;
+      useSaveState.setState({ status: "conflict", error: null });
+    }
     window.addEventListener("beforeunload", beforeUnload);
+    window.addEventListener("storage", storageChanged);
     return () => {
+      window.removeEventListener("storage", storageChanged);
       cleanup?.();
       window.removeEventListener("beforeunload", beforeUnload);
     };
