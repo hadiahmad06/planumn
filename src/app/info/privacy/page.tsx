@@ -56,9 +56,10 @@ export default function Page() {
             <p>
               Cloudflare Web Analytics measures page views and general usage.
               Cloudflare says it does not collect or use visitors&apos;
-              personal data and does not log query strings. Sign-in and shared
-              plan pages do not load it at all. Plan contents, transcript text
-              and account email are not added to analytics events. Hosting and
+              personal data and does not log query strings. The script isn&apos;t
+              loaded on sign-in or shared-plan pages, so sign-in codes and
+              shared plans never reach it. Plan contents, transcript text and
+              account email are not added to analytics events. Hosting and
               service providers may process operational request information
               under their own policies.
             </p>
