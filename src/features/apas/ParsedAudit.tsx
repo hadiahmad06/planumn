@@ -8,6 +8,7 @@ import type {
   ApasRequirement,
   ApasStatus,
 } from "@/domain/apas";
+import { apasGradeShown, apasInProgressCredits } from "@/domain/apas";
 import { compareTerms, termLabel } from "@/domain/terms";
 import { cn } from "@/components/ui/cn";
 import { addImportedAudit } from "./importedAudit";
@@ -16,7 +17,7 @@ import { parseApasHtml } from "./parseReport";
 const KIND_LABEL: Record<ApasCourseKind, string> = {
   completed: "Completed",
   "in-progress": "In progress",
-  planned: "Planned",
+  planned: "Registered (future term)",
   exam: "AP/IB/exam",
   transfer: "Transfer",
   withdrawn: "Withdrawn",
@@ -42,9 +43,7 @@ function CreditCheck({ audit }: { audit: ApasAudit }) {
     earned: audit.courses
       .filter((c) => c.earnedCredit)
       .reduce((n, c) => n + c.credits, 0),
-    inProgress: audit.courses
-      .filter((c) => c.kind === "in-progress")
-      .reduce((n, c) => n + c.credits, 0),
+    inProgress: apasInProgressCredits(audit.courses),
   };
   const degree = audit.requirements.find((r) =>
     /minimum degree credits/i.test(r.title),
@@ -154,8 +153,8 @@ export function ParsedAudit({ html }: { html: string }) {
             Check this against your APAS before anything becomes a plan.
             It&apos;s read from the report in this tab and isn&apos;t saved or
             uploaded. Until you close or reload this tab, plans with this
-            program also show what this report says next to planu.mn&apos;s
-            own requirement estimates.
+            program also show what this report says next to planu.mn&apos;s own
+            requirement estimates.
           </p>
         </div>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -218,7 +217,14 @@ export function ParsedAudit({ html }: { html: string }) {
                         )}
                       </td>
                       <td className="py-1 pr-3">{c.credits}</td>
-                      <td className="py-1 pr-3">{c.grade}</td>
+                      <td className="py-1 pr-3">
+                        {apasGradeShown(c) || (
+                          <span className="text-text-tertiary">
+                            <span aria-hidden>—</span>
+                            <span className="sr-only">No grade yet</span>
+                          </span>
+                        )}
+                      </td>
                       <td className="py-1 whitespace-nowrap">
                         {KIND_LABEL[c.kind]}
                       </td>

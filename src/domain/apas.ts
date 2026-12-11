@@ -146,3 +146,20 @@ export function classifyApasCourse(row: { grade: string; condition: string; cred
   const failed = grade === "F" || grade === "N";
   return { kind, earnedCredit: (kind === "completed" || kind === "exam" || kind === "transfer") && !failed && row.credits > 0 };
 }
+
+/**
+ * Credits APAS reports as "in-progress" in its degree totals: this term's courses (IP) and
+ * registered future-term courses (FT) both count. Written by Hadi's Claude.
+ */
+export function apasInProgressCredits(courses: readonly Pick<ApasCourse, "kind" | "credits">[]): number {
+  return courses.filter((c) => c.kind === "in-progress" || c.kind === "planned").reduce((n, c) => n + c.credits, 0);
+}
+
+/**
+ * The grade to show: in-progress and future-term rows hold the grading basis (A-F, S/N) in the grade
+ * column, not a grade, so a basis there is hidden. Any other value is shown as it is.
+ */
+export function apasGradeShown(c: Pick<ApasCourse, "kind" | "grade">): string {
+  const basis = GRADING_BASES.has(c.grade.trim().toUpperCase());
+  return basis && (c.kind === "in-progress" || c.kind === "planned") ? "" : c.grade;
+}
