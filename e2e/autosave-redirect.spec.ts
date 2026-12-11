@@ -148,7 +148,7 @@ async function twoTabs(page: Page, dirty: boolean) {
     });
     await title.fill("Edited in tab one");
     await title.press("Enter");
-    await expect(page.getByText("Quota exceeded")).toBeVisible();
+    await expect(page.getByText("Your browser's storage for planu.mn is full", { exact: false })).toBeVisible();
   }
   const other = await page.context().newPage();
   await other.goto(page.url());

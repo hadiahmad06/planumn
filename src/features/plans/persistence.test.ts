@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { STORAGE_FULL_MESSAGE } from "./storageErrors";
 import { createEmptyPlan, type Plan } from "@/domain/plan";
 import { usePlanStore } from "@/features/plan-editor/store";
 import { useSaveState } from "./saveState";
@@ -48,7 +49,7 @@ describe("browser persistence", () => {
       throw new Error("Quota exceeded");
     };
     await expect(repo.save(createEmptyPlan())).rejects.toThrow(
-      "Quota exceeded",
+      STORAGE_FULL_MESSAGE,
     );
   });
   it("rejects malformed semesters and lock states before saving", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { STORAGE_FULL_MESSAGE } from "./storageErrors";
 import { createEmptyPlan } from "@/domain/plan";
 import {
   AUTOSAVE_KEY,
@@ -90,7 +91,7 @@ describe("LocalPlanRepository", () => {
     store.setItem = () => {
       throw new Error("Quota exceeded");
     };
-    await expect(new LocalPlanRepository(store).save(titled("A"))).rejects.toThrow("Quota exceeded");
+    await expect(new LocalPlanRepository(store).save(titled("A"))).rejects.toThrow(STORAGE_FULL_MESSAGE);
   });
 
   it("keeps a damaged plan on disk and still lists the others", async () => {
@@ -138,7 +139,7 @@ describe("migration of the old single autosave", () => {
     store.setItem = () => {
       throw new Error("Quota exceeded");
     };
-    await expect(new LocalPlanRepository(store).list()).rejects.toThrow("Quota exceeded");
+    await expect(new LocalPlanRepository(store).list()).rejects.toThrow(STORAGE_FULL_MESSAGE);
     expect(store.getItem(AUTOSAVE_KEY)).not.toBeNull();
     store.setItem = real;
     expect(await new LocalPlanRepository(store).list()).toHaveLength(1);

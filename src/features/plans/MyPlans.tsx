@@ -27,6 +27,7 @@ import {
 import { CloudPlanRepository } from "./clientRepository";
 import { PlanRow } from "./PlanRow";
 import { BrowserPlans, focusBackedUpPlan } from "./BrowserPlans";
+import { focusAfterRowRemoved, neighbourId } from "./rowFocus";
 import { openPlanFile, PLAN_FILE_EXTENSION } from "./planFile";
 
 const repo = new CloudPlanRepository();
@@ -159,8 +160,9 @@ export function MyPlans() {
       active = false;
     };
   }, [owner, update]);
-  async function perform(run: () => Promise<unknown>) {
-    if (!owner || useAuthStore.getState().user?.id !== owner) return;
+  async function perform(run: () => Promise<unknown>): Promise<boolean> {
+    if (!owner || useAuthStore.getState().user?.id !== owner) return false;
+    let ok = true;
     setBusy(true);
     setError("");
     try {
@@ -168,6 +170,7 @@ export function MyPlans() {
       await refresh();
       setConfirm(null);
     } catch (e) {
+      ok = false;
       setError(
         e instanceof Error ? e.message : "The change could not be saved.",
       );
@@ -179,6 +182,7 @@ export function MyPlans() {
     } finally {
       setBusy(false);
     }
+    return ok;
   }
   function action(plan: Plan, action: "delete" | "recover" | "permanent") {
     if (!plan.id) return;
@@ -188,10 +192,14 @@ export function MyPlans() {
         title: `Permanently delete “${plan.title || "Untitled plan"}”?`,
         run: () => repo.hardDelete(id),
       });
-    else
+    else {
+      const next = neighbourId(visible.map((v) => v.id), id);
       void perform(() =>
         action === "delete" ? repo.softDelete(id) : repo.recover(id),
-      );
+      ).then((ok) => {
+        if (ok) focusAfterRowRemoved(id, next, null);
+      });
+    }
   }
   const visible =
     plans?.filter((p) => Boolean(p.deletion_scheduled_at) === deleted) ?? [];
@@ -315,7 +323,7 @@ export function MyPlans() {
                   key={plan.id}
                   plan={plan}
                   busy={busy}
-                  onSave={(p) => void perform(() => repo.save(p))}
+                  onSave={(p) => perform(() => repo.save(p))}
                   onAction={action}
                 />
               ))}

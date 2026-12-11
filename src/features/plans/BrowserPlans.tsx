@@ -10,6 +10,7 @@ import { LocalPlanRepository, PLANS_INDEX_KEY, isLocalPlanId } from "./localRepo
 import { CloudPlanRepository } from "./clientRepository";
 import { BACKUP_FAILED, backUpAll, backUpPlan, backupProblemMessage, backupSummary, type BackupDeps } from "./backup";
 import { announceBackup } from "./backupAnnouncer";
+import { focusAfterRowRemoved, neighbourId } from "./rowFocus";
 import { UploadIcon } from "@/components/ui/icons";
 
 /**
@@ -63,17 +64,24 @@ export function BrowserPlans({
     };
   }, [refresh]);
 
-  async function perform(run: (repo: LocalPlanRepository) => Promise<unknown>) {
+  /**
+   * Runs a change on one row. A failure (storage full) shows on that row, where the student acted, and
+   * nothing looks changed. Resolves whether it worked.
+   */
+  async function perform(rowId: string, run: (repo: LocalPlanRepository) => Promise<unknown>) {
     setBusy(true);
-    setError("");
+    setRowErrors((e) => ({ ...e, [rowId]: "" }));
+    let ok = true;
     try {
       await run(new LocalPlanRepository(window.localStorage));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The change could not be saved.");
+      ok = false;
+      setRowErrors((errors) => ({ ...errors, [rowId]: e instanceof Error ? e.message : "The change could not be saved." }));
     } finally {
       await refresh();
       setBusy(false);
     }
+    return ok;
   }
 
   const deps = (): BackupDeps => ({
@@ -199,9 +207,9 @@ export function BrowserPlans({
               onBackUp={signedIn && !plan.deletion_scheduled_at ? (p) => void backUpOne(p) : undefined}
               backUpLabel={uploading === plan.id ? "Backing up…" : working ? "Back up to your account" : undefined}
               note={rowErrors[plan.id ?? ""] ? { kind: "error", text: rowErrors[plan.id ?? ""] } : undefined}
-              onSave={(p) => void perform((repo) => repo.save(p))}
+              onSave={(p) => perform(plan.id ?? "", (repo) => repo.save(p))}
               onDuplicate={(p) =>
-                void perform((repo) =>
+                void perform(plan.id ?? "", (repo) =>
                   repo.save({
                     ...p,
                     id: null,
@@ -215,7 +223,10 @@ export function BrowserPlans({
                 if (!id || !isLocalPlanId(id)) return;
                 // Irreversible, and the browser holds the only copy: ask first (same dialog as account plans).
                 if (action === "permanent") return setConfirm({ id, title: p.title.trim() || "Untitled plan" });
-                void perform((repo) => (action === "delete" ? repo.softDelete(id) : repo.recover(id)));
+                const next = neighbourId(visible.map((v) => v.id), id);
+                void perform(id, (repo) => (action === "delete" ? repo.softDelete(id) : repo.recover(id))).then((ok) => {
+                  if (ok) focusAfterRowRemoved(id, next, "in-your-browser");
+                });
               }}
             />
           ))}
@@ -243,7 +254,7 @@ export function BrowserPlans({
             disabled={busy}
             onClick={() => {
               const target = confirm;
-              if (target) void perform((repo) => repo.hardDelete(target.id)).then(() => setConfirm(null));
+              if (target) void perform(target.id, (repo) => repo.hardDelete(target.id)).then(() => setConfirm(null));
             }}
           >
             {busy ? "Deleting…" : "Delete forever"}

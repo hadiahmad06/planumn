@@ -2,6 +2,7 @@ import type { Plan } from "@/domain/plan";
 import type { PlanRepository } from "@/contracts/plan-repository";
 import { isPlan } from "./validation";
 import { requestPersistentStorage } from "./persistentStorage";
+import { guardWrite } from "./storageErrors";
 
 /** Legacy single-autosave key (migrated into the first browser plan) and the 2025 `plan` key. */
 export const AUTOSAVE_KEY = "planumn:autosave:v1";
@@ -62,7 +63,7 @@ export class LocalPlanRepository implements PlanRepository {
   }
 
   private writeIndex(entries: LocalIndexEntry[]) {
-    this.storage.setItem(PLANS_INDEX_KEY, JSON.stringify(entries));
+    guardWrite(() => this.storage.setItem(PLANS_INDEX_KEY, JSON.stringify(entries)));
   }
 
   private entryOf(plan: Plan): LocalIndexEntry {
@@ -75,9 +76,22 @@ export class LocalPlanRepository implements PlanRepository {
   }
 
   private put(plan: Plan) {
-    this.storage.setItem(planKey(plan.id!), JSON.stringify(plan));
-    const entries = this.readIndex().filter((e) => e.id !== plan.id);
-    this.writeIndex([this.entryOf(plan), ...entries]);
+    const key = planKey(plan.id!);
+    const previous = this.storage.getItem(key);
+    guardWrite(() => this.storage.setItem(key, JSON.stringify(plan)));
+    try {
+      const entries = this.readIndex().filter((e) => e.id !== plan.id);
+      this.writeIndex([this.entryOf(plan), ...entries]);
+    } catch (e) {
+      // The index write failed (storage full): put the plan back as it was, so nothing looks half-changed.
+      try {
+        if (previous === null) this.storage.removeItem(key);
+        else this.storage.setItem(key, previous);
+      } catch {
+        /* Best effort. */
+      }
+      throw e;
+    }
   }
 
   /**
