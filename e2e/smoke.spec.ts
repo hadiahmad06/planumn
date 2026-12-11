@@ -108,11 +108,10 @@ test("reload: the browser autosave restores the plan", async ({ stubbed: page })
   await expect(card(page, fall, COURSES.csci2011)).toBeVisible();
   await expect(page.getByText(/^Saved in this browser/)).toBeVisible();
 
-  // /plan/new asks before replacing an autosave; resume it.
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Keep your current autosave?" })).toBeVisible();
-  await page.getByRole("link", { name: "Resume autosave" }).click();
+  // The new plan moved to /plan/autosave when it started, so a reload resumes it with no replace prompt.
   await expect(page).toHaveURL(/\/plan\/autosave$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Keep your current autosave?" })).toHaveCount(0);
   await expect(card(page, fall, COURSES.csci2011)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Plan title" })).toHaveValue("Reload me");
   await expect(page.getByRole("complementary").getByRole("heading", { name: PROGRAM.name })).toBeVisible();

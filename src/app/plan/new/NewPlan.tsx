@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createEmptyPlan } from "@/domain/plan";
 import type { Plan } from "@/domain/plan";
 import { PlanEditor } from "@/features/plan-editor/PlanEditor";
+import { startLocalPlan } from "@/features/plans/startLocalPlan";
 import { LocalPlanRepository } from "@/features/plans/localRepository";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { HistoryIcon, PlusIcon } from "@/components/ui/icons";
@@ -12,6 +14,21 @@ export function NewPlan() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [existing, setExisting] = useState(false);
   const [error, setError] = useState("");
+  const [starting, setStarting] = useState(false);
+  const router = useRouter();
+  // Signed out: save the empty plan over the autosave and move to /plan/autosave, so a reload resumes it
+  // (Hadi's Claude, 2026-12-11). Signed in: edit in place; the first cloud insert moves to /plan/<id>.
+  const begin = useCallback(async () => {
+    setStarting(true);
+    const fresh = createEmptyPlan();
+    try {
+      if (!(await startLocalPlan(fresh, router.replace))) setPlan(fresh);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The plan could not be saved.");
+      setExisting(true);
+      setStarting(false);
+    }
+  }, [router]);
   useEffect(() => {
     let active = true;
     new LocalPlanRepository(window.localStorage)
@@ -19,7 +36,7 @@ export function NewPlan() {
       .then((saved) => {
         if (active) {
           if (saved) setExisting(true);
-          else setPlan(createEmptyPlan());
+          else void begin();
         }
       })
       .catch((e) => {
@@ -33,12 +50,12 @@ export function NewPlan() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [begin]);
   if (plan) return <PlanEditor initialPlan={plan} />;
-  if (!existing)
+  if (!existing || starting)
     return (
       <p role="status" className="p-8">
-        Checking for an autosave…
+        {starting ? "Starting your plan…" : "Checking for an autosave…"}
       </p>
     );
   return (
@@ -52,7 +69,7 @@ export function NewPlan() {
         <ButtonLink href="/plan/autosave" icon={<HistoryIcon />}>
           Resume autosave
         </ButtonLink>
-        <Button variant="secondary" icon={<PlusIcon />} onClick={() => setPlan(createEmptyPlan())}>
+        <Button variant="secondary" icon={<PlusIcon />} onClick={() => void begin()}>
           Replace autosave and start a plan
         </Button>
       </div>

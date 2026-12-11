@@ -31,7 +31,8 @@ test("transcript import keeps keyboard focus: result heading, then the opened pl
   const open = page.getByRole("button", { name: "Open imported plan" });
   await expect(open).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.locator("main h1")).toBeFocused();
+  // The import page can stay mounted but hidden under the plan, so only count the visible heading.
+  await expect(page.locator("main h1:visible")).toBeFocused();
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
 });
 
