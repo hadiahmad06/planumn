@@ -207,6 +207,11 @@ test("with unsaved edits, a plan moved to the recycle bin in another tab says so
   await expect(page.getByText(/recycle bin or removed in another tab/)).toBeVisible();
   await expect(page.getByText(/^Saved|^Updated/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "My Plans" }).first()).toBeVisible();
+  // The long status must wrap on a phone, not run off the right edge (#228 review).
+  await page.setViewportSize({ width: 375, height: 800 });
+  const status = page.getByRole("status").filter({ hasText: /recycle bin or removed/ });
+  await expect.poll(async () => (await status.boundingBox())!.x + (await status.boundingBox())!.width).toBeLessThanOrEqual(375);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("button", { name: "Keep this version" }).click();
   await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
   expect((await storedPlan(page))?.title).toBe("Edited in tab one");

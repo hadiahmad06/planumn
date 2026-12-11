@@ -25,7 +25,7 @@ export function SaveStatus() {
   return (
     <span
       role="status"
-      className={`inline-flex flex-wrap items-center gap-x-2 ${status === "error" ? "text-danger" : "text-text-secondary"}`}
+      className={`inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-2 ${status === "error" ? "text-danger" : "text-text-secondary"}`}
     >
       {status === "conflict" ? (
         <>
