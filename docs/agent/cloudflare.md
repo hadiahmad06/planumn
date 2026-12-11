@@ -48,7 +48,7 @@ Not yet run on Cloudflare itself:
 
   That's roughly 450 such reads a day. If usage gets near the limit, move title search to FTS5 or an in-memory index per isolate.
 - **Experimental vinext feature:** vinext reports `cacheComponents` as experimental. `partialPrefetching` is a Next.js-only setting.
-- **Analytics (Hadi's Claude, 2026-12-11):** Vercel Analytics is removed. `CloudflareBeacon` (`src/features/marketing`) loads the Cloudflare Web Analytics beacon with the public planu.mn site token, except on `/auth/*` and `/share` (see `beaconRoutes.ts`). The zone's automatic injection setting is on, but it does not add the beacon to Worker responses, so the app has to include it. Cloudflare documents that it drops query strings; it does not say what it does with URL fragments, hence the exclusions.
+- **Analytics (Hadi's Claude, 2026-12-11):** Vercel Analytics is removed. `CloudflareBeacon` (`src/features/marketing`) loads the Cloudflare Web Analytics beacon with the public planu.mn site token, except on `/auth/*` and `/share` (see `beaconRoutes.ts`). Cloudflare's automatic injection does reach Worker responses for browsers (it skips `curl`, which is why it looked absent at first): with it on, every page, `/auth` and `/share` included, got Cloudflare's own beacon as well, and other pages counted each visit twice. Hadi switched the planu.mn Web Analytics site to JS-snippet installation on 2026-12-11; keep it that way, or the exclusions below stop working. Cloudflare documents that it drops query strings; it does not say what it does with URL fragments, hence the exclusions.
 
 ## Setup and cutover
 
