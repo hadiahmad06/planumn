@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { keepThisVersion, reloadFromOtherTab } from "./tabConflict";
 import { usePlanStore } from "@/features/plan-editor/store";
 import { useSaveState } from "./saveState";
 import { isLocalPlanId } from "./localRepository";
@@ -29,19 +30,20 @@ export function SaveStatus() {
       {status === "conflict" ? (
         <>
           <strong className="font-semibold text-warning">
-            Not saved: changed in another tab
+            {state.conflictKind === "deleted"
+              ? "Not saved: moved to the recycle bin or removed in another tab"
+              : "Not saved: changed in another tab"}
           </strong>
-          <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              useSaveState.setState({ status: "pending", error: null });
-              retry();
-            }}
-          >
+          {state.conflictKind === "deleted" ? (
+            <ButtonLink href="/plans" variant="secondary" size="sm">
+              My Plans
+            </ButtonLink>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={() => void reloadFromOtherTab()}>
+              Reload
+            </Button>
+          )}
+          <Button variant="secondary" size="sm" onClick={keepThisVersion}>
             Keep this version
           </Button>
         </>

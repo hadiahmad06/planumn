@@ -157,7 +157,7 @@ async function twoTabs(page: Page, dirty: boolean) {
   await otherTitle.fill("Edited in tab two");
   await otherTitle.press("Enter");
   await expect(other.getByText(/^Saved in your browser/)).toBeVisible();
-  return title;
+  return Object.assign(title, { other });
 }
 
 test("a plan changed in another tab with nothing unsaved here updates by itself", async ({ stubbed: page }) => {
@@ -174,6 +174,8 @@ test("with unsaved edits, another tab's change pauses saving; Reload takes the o
   await page.evaluate(() => ((window as unknown as { failWrites: boolean }).failWrites = false));
   await page.getByRole("button", { name: "Reload" }).click();
   await expect(title).toHaveValue("Edited in tab two");
+  await expect(page.getByText("Updated from another tab")).toBeVisible();
+  await expect(page.locator("main h1:visible")).toBeFocused();
   expect((await storedPlan(page))?.title).toBe("Edited in tab two");
 });
 
@@ -183,9 +185,43 @@ test("with unsaved edits, Keep this version writes this tab's plan over the othe
   await page.evaluate(() => ((window as unknown as { failWrites: boolean }).failWrites = false));
   await page.getByRole("button", { name: "Keep this version" }).click();
   await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  await expect(page.locator("main h1:visible")).toBeFocused();
   await expect(title).toHaveValue("Edited in tab one");
   expect((await storedPlan(page))?.title).toBe("Edited in tab one");
   await title.fill("Edited again");
   await title.press("Enter");
   await expect.poll(async () => (await storedPlan(page))?.title).toBe("Edited again");
+});
+
+test("with unsaved edits, a plan moved to the recycle bin in another tab says so and never says Saved", async ({ stubbed: page }) => {
+  const title = await twoTabs(page, true);
+  await expect(page.getByText("Not saved: changed in another tab")).toBeVisible();
+  await page.evaluate(() => ((window as unknown as { failWrites: boolean }).failWrites = false));
+  const other = (title as unknown as { other: Page }).other;
+  await other.evaluate(() => {
+    const key = `planumn:plan:local-${window.location.pathname.split("/").pop()}`;
+    const plan = JSON.parse(localStorage.getItem(key)!);
+    plan.deletion_scheduled_at = new Date(Date.now() + 30 * 86400000).toISOString();
+    localStorage.setItem(key, JSON.stringify(plan));
+  });
+  await expect(page.getByText(/recycle bin or removed in another tab/)).toBeVisible();
+  await expect(page.getByText(/^Saved|^Updated/)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "My Plans" }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Keep this version" }).click();
+  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  expect((await storedPlan(page))?.title).toBe("Edited in tab one");
+});
+
+test("with nothing unsaved, a plan moved to the recycle bin in another tab is flagged, not marked Updated", async ({ stubbed: page }) => {
+  const title = await twoTabs(page, false);
+  await expect(page.getByText("Updated from another tab")).toBeVisible();
+  const other = (title as unknown as { other: Page }).other;
+  await other.evaluate(() => {
+    const key = `planumn:plan:local-${window.location.pathname.split("/").pop()}`;
+    const plan = JSON.parse(localStorage.getItem(key)!);
+    plan.deletion_scheduled_at = new Date(Date.now() + 30 * 86400000).toISOString();
+    localStorage.setItem(key, JSON.stringify(plan));
+  });
+  await expect(page.getByText(/recycle bin or removed in another tab/)).toBeVisible();
+  await expect(page.getByText(/^Saved|^Updated/)).toHaveCount(0);
 });

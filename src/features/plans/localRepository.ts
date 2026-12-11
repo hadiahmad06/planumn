@@ -98,9 +98,18 @@ export class LocalPlanRepository implements PlanRepository {
       }
       if (!isPlan(parsed)) continue;
       // A fixed id makes two tabs migrating at once write the same plan, not two.
-      if (this.storage.getItem(planKey(id)) === null)
-        this.put({ ...parsed, id, user_id: null, can_view: [] });
-      this.storage.removeItem(key);
+      let existing: Plan | null = null;
+      try {
+        existing = this.readPlan(id);
+      } catch {
+        continue; // A damaged plan is already there: leave both keys alone.
+      }
+      if (existing === null) this.put({ ...parsed, id, user_id: null, can_view: [] });
+      // The plan key may be there while the index lost it (a tab died between the two writes): re-add it.
+      else if (!this.readIndex().some((e) => e.id === id)) this.writeIndex([this.entryOf(existing), ...this.readIndex()]);
+      // Drop the old key only once both the plan and its index entry are confirmed.
+      if (this.storage.getItem(planKey(id)) !== null && this.readIndex().some((e) => e.id === id))
+        this.storage.removeItem(key);
     }
   }
 
@@ -126,9 +135,23 @@ export class LocalPlanRepository implements PlanRepository {
       (e) => e.deletion_scheduled_at && Date.parse(e.deletion_scheduled_at) <= now,
     );
     if (expired.length) {
-      entries = entries.filter((e) => !expired.includes(e));
+      // The index entry can be stale (another tab recovered the plan): purge only what the plan itself says is expired.
+      const purge: LocalIndexEntry[] = [];
+      const repaired = new Map<string, LocalIndexEntry>();
+      for (const e of expired) {
+        let plan: Plan | null = null;
+        try {
+          plan = this.readPlan(e.id);
+        } catch {
+          continue; // Damaged: keep it.
+        }
+        if (!plan) purge.push(e);
+        else if (plan.deletion_scheduled_at && Date.parse(plan.deletion_scheduled_at) <= now) purge.push(e);
+        else repaired.set(e.id, this.entryOf(plan));
+      }
+      entries = entries.filter((e) => !purge.includes(e)).map((e) => repaired.get(e.id) ?? e);
       this.writeIndex(entries);
-      for (const e of expired) this.storage.removeItem(planKey(e.id));
+      for (const e of purge) this.storage.removeItem(planKey(e.id));
     }
     const plans: Plan[] = [];
     for (const e of entries) {

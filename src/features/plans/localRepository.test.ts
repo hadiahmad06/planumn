@@ -149,10 +149,54 @@ describe("migration of the old single autosave", () => {
     expect(await new LocalPlanRepository(store).list()).toHaveLength(1);
   });
 
+  it("re-adds a migrated plan the index lost, and only then removes the old key", async () => {
+    const store = storage();
+    const raw = JSON.stringify(titled("Half done"));
+    store.setItem(AUTOSAVE_KEY, raw);
+    await new LocalPlanRepository(store).list();
+    const id = JSON.parse(store.values.get(PLANS_INDEX_KEY)!)[0].id;
+    // A tab died after writing the plan key but before the index: the old key is still there.
+    store.values.delete(PLANS_INDEX_KEY);
+    store.setItem(AUTOSAVE_KEY, raw);
+    const plans = await new LocalPlanRepository(store).list();
+    expect(plans.map((p) => p.id)).toEqual([id]);
+    expect(JSON.parse(store.values.get(PLANS_INDEX_KEY)!)).toHaveLength(1);
+    expect(store.getItem(AUTOSAVE_KEY)).toBeNull();
+  });
+
   it("leaves an unreadable autosave alone", async () => {
     const store = storage();
     store.setItem(AUTOSAVE_KEY, "broken");
     expect(await new LocalPlanRepository(store).list()).toEqual([]);
     expect(store.getItem(AUTOSAVE_KEY)).toBe("broken");
+  });
+});
+
+describe("purging expired plans", () => {
+  it("does not purge a plan whose own data says it was recovered (stale index), and repairs the index", async () => {
+    const store = storage();
+    const repo = new LocalPlanRepository(store);
+    const a = await repo.save(titled("A"));
+    store.setItem(
+      PLANS_INDEX_KEY,
+      JSON.stringify([{ id: a.id, title: "A", last_updated: a.last_updated, deletion_scheduled_at: "2020-01-01T00:00:00.000Z" }]),
+    );
+    const plans = await repo.list();
+    expect(plans.map((p) => p.id)).toEqual([a.id]);
+    expect(store.getItem(planKey(a.id!))).not.toBeNull();
+    expect(JSON.parse(store.values.get(PLANS_INDEX_KEY)!)[0].deletion_scheduled_at).toBeNull();
+  });
+
+  it("does not purge a damaged plan", async () => {
+    const store = storage();
+    const repo = new LocalPlanRepository(store);
+    const a = await repo.save(titled("A"));
+    store.setItem(planKey(a.id!), "broken");
+    store.setItem(
+      PLANS_INDEX_KEY,
+      JSON.stringify([{ id: a.id, title: "A", last_updated: a.last_updated, deletion_scheduled_at: "2020-01-01T00:00:00.000Z" }]),
+    );
+    await repo.list();
+    expect(store.getItem(planKey(a.id!))).toBe("broken");
   });
 });

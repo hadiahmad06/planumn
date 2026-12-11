@@ -69,17 +69,19 @@ export function Autosave() {
       if (event.storageArea !== window.localStorage || !isLocalPlanId(id)) return;
       if (event.key !== null && event.key !== planKey(id)) return;
       const unsaved = () => ["pending", "saving", "error", "conflict"].includes(useSaveState.getState().status);
-      const pause = () => useSaveState.setState({ status: "conflict", error: null });
-      if (unsaved()) return pause();
+      const pause = (conflictKind: "changed" | "deleted") =>
+        useSaveState.setState({ status: "conflict", conflictKind, error: null });
       new LocalPlanRepository(window.localStorage)
         .get(id)
         .then((stored) => {
           if (usePlanStore.getState().plan?.id !== id) return;
-          if (!stored || unsaved()) return pause();
+          // Moved to the recycle bin or removed elsewhere: never drop this tab's edits silently, and never say "Saved".
+          if (!stored || stored.deletion_scheduled_at) return pause("deleted");
+          if (unsaved()) return pause("changed");
           usePlanStore.getState().loadPlan(stored);
           useSaveState.setState({ status: "saved", savedAt: stored.last_updated, updatedElsewhere: true, error: null });
         })
-        .catch(pause);
+        .catch(() => pause("changed"));
     }
     window.addEventListener("beforeunload", beforeUnload);
     window.addEventListener("storage", storageChanged);
