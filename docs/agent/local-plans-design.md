@@ -74,8 +74,12 @@ Nothing needs a click to get past. The toast leaves by itself, and the banner ca
 
 ### Thin banner, in the editor for device plans
 
-- **Shape:** one line, about 36px, at the top of the schedule area, under the plan header. Neutral
-  colour, not a warning colour, and it doesn't cover anything.
+- **Shape:** one line, about 36px, at the top of the schedule area, under the plan header. It doesn't
+  cover anything.
+- **Colour (Hadi, 2026-12-11):** the accent colour, not neutral, so it stands out. Solid `--accent`
+  (UMN maroon) with white text in light mode; in dark mode `--accent-soft` with `--accent` text, or
+  whichever pair meets 4.5:1 contrast for text and 3:1 for the × and links' focus rings. The rest of
+  the cues stay neutral.
 - **Text:** "This plan is only saved in your browser." with links to **Sign in to back up** and
   **Download plan file**.
 - **Controls:** **Don't show this again** and an **×** button.
@@ -89,7 +93,7 @@ Nothing needs a click to get past. The toast leaves by itself, and the banner ca
 **Not included, on purpose:**
 - "I understand" checkboxes;
 - modals before creating a plan;
-- red or warning styling.
+- red or warning styling on the chip, save status or My Plans. Only the banner uses a strong colour.
 
 Being stored on the device is a normal state, not an error.
 
