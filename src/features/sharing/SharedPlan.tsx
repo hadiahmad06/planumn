@@ -12,10 +12,7 @@ import { useAuth } from "@/features/auth/useAuth";
 import { fetchCourses, useCourseCache } from "@/features/catalog/courseCache";
 import { programName } from "@/features/requirements/programOptions";
 import { CloudPlanRepository } from "@/features/plans/clientRepository";
-import {
-  AUTOSAVE_KEY,
-  LocalPlanRepository,
-} from "@/features/plans/localRepository";
+import { startLocalPlan } from "@/features/plans/startLocalPlan";
 import { copySnapshot, decodeSnapshot } from "./snapshot";
 
 /** Written by Michael's Codex. Read-only view; no editor, store replacement or saving until Copy. */
@@ -26,15 +23,11 @@ export function SharedPlan() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [catalogError, setCatalogError] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
   const courses = useCourseCache((state) => state.courses);
   useEffect(() => {
     let active = true;
     function read() {
       if (!active) return;
-      setConfirm(false);
-      setConfirmed(false);
       setError("");
       try {
         setSnapshot({ plan: decodeSnapshot(window.location.hash.slice(1)) });
@@ -70,24 +63,15 @@ export function SharedPlan() {
     if (!plan || loading || busy) return;
     setError("");
     try {
-      if (
-        !user &&
-        !confirmed &&
-        (localStorage.getItem(AUTOSAVE_KEY) || localStorage.getItem("plan"))
-      ) {
-        setConfirm(true);
-        return;
-      }
       setBusy(true);
       const draft = copySnapshot(plan);
-      const saved = await (
-        user ? new CloudPlanRepository() : new LocalPlanRepository(localStorage)
-      ).save(draft);
-      router.push(
-        user && saved.id
-          ? `/plan/${encodeURIComponent(saved.id)}`
-          : "/plan/autosave",
-      );
+      // Signed out: a new plan in the browser, never over an existing one.
+      if (!user) {
+        await startLocalPlan(draft, router.replace);
+        return;
+      }
+      const saved = await new CloudPlanRepository().save(draft);
+      router.push(`/plan/${encodeURIComponent(saved.id!)}`);
     } catch (e) {
       setError(
         e instanceof Error
@@ -148,7 +132,7 @@ export function SharedPlan() {
           >
             <Button
               icon={<CopyIcon />}
-              disabled={loading || busy || (confirm && !confirmed)}
+              disabled={loading || busy}
               onClick={() => void copy()}
             >
               {busy
@@ -157,7 +141,7 @@ export function SharedPlan() {
                   ? "Checking your account…"
                   : user
                     ? "Copy to My Plans"
-                    : "Copy to browser autosave"}
+                    : "Save a copy in your browser"}
             </Button>
             {!loading && !user && (
               <div className="flex flex-wrap items-center gap-3 text-sm text-text-secondary">
@@ -173,20 +157,6 @@ export function SharedPlan() {
                 </ButtonLink>
                 <span>to save a new copy to My Plans, then return here.</span>
               </div>
-            )}
-            {confirm && !user && (
-              <label className="flex items-start gap-3 rounded-row bg-warning-soft p-3 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={confirmed}
-                  onChange={(e) => setConfirmed(e.target.checked)}
-                />
-                <span>
-                  Replace this browser’s existing autosave with a copy of the
-                  shared snapshot. Cloud plans are kept.
-                </span>
-              </label>
             )}
             {error && (
               <p role="alert" className="text-sm text-danger">

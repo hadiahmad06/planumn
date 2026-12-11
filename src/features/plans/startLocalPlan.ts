@@ -1,6 +1,6 @@
 import type { Plan } from "@/domain/plan";
 import { useAuthStore } from "@/features/auth/useAuth";
-import { LocalPlanRepository } from "./localRepository";
+import { LocalPlanRepository, localPlanPath } from "./localRepository";
 
 /** Hadi's Claude, 2026-12-11. Resolves with the signed-in user once auth has settled (null when signed out). */
 function settledUser() {
@@ -16,27 +16,31 @@ function settledUser() {
   });
 }
 
+/** Create a new browser plan from `plan` (always a new one, never an overwrite). Returns its URL path. */
+export async function createLocalPlan(plan: Plan) {
+  const saved = await new LocalPlanRepository(window.localStorage).save({ ...plan, id: null });
+  return localPlanPath(saved.id!);
+}
+
 /**
- * A signed-out user has chosen `plan` (a new or imported one). Write it over the browser autosave now,
- * so a reload or leaving before the first edit never brings back the old autosave or the replace prompt,
- * then move to /plan/autosave, which loads it through PlanLoader like any resume. Returns false for a
- * signed-in user: their plan is inserted in the cloud on load and `savedPlanPath` moves them to /plan/<id>.
- * Storage errors propagate; the caller keeps its prompt.
+ * A signed-out user has chosen `plan` (a new, imported or copied one). Save it as a new browser plan now,
+ * so a reload or leaving before the first edit still finds it, then replace the URL with /plan/local/<uuid>.
+ * Returns false for a signed-in user: their plan is inserted in the cloud on load and `savedPlanPath`
+ * moves them to /plan/<id>. Storage errors propagate; the caller keeps its page.
  */
 export async function startLocalPlan(plan: Plan, replace: (path: string) => void) {
   if (await settledUser()) return false;
-  await new LocalPlanRepository(window.localStorage).save(plan);
-  replace("/plan/autosave");
+  replace(await createLocalPlan(plan));
   return true;
 }
 
-/** Focus the plan's heading once /plan/autosave has rendered it. */
+/** Focus the plan's heading once the plan route has rendered it. */
 export function focusPlanHeading() {
   const deadline = Date.now() + 5000;
   const step = () => {
     // The opener's page can stay mounted but hidden after the route change, so take the visible heading.
     const heading =
-      window.location.pathname === "/plan/autosave"
+      window.location.pathname.startsWith("/plan/local/")
         ? Array.from(document.querySelectorAll<HTMLElement>("main h1")).find((h) => h.checkVisibility())
         : undefined;
     if (heading) {

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { AUTOSAVE_KEY } from "../src/features/plans/localRepository";
-import { card, COURSES, expect, freshTerms, label, openSeeded, PROGRAM, seededPlan, semester, test } from "./fixtures";
+import { planKey } from "../src/features/plans/localRepository";
+import { card, COURSES, expect, freshTerms, label, openSeeded, PROGRAM, SEEDED_ID, seededPlan, semester, test } from "./fixtures";
 
 /**
  * A3 smoke tests, desktop (Hadi's Claude, 2026-11-22): the main signed-out flows of issue #101.
@@ -14,7 +14,8 @@ const nextFall = freshTerms()[3];
 test("home → new plan → pick a program → the requirements rail renders", async ({ stubbed: page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Start planning" }).click();
-  await expect(page).toHaveURL(/\/plan\/new$/);
+  // Signed out, /plan/new saves a browser plan and moves to its own URL straight away (#228).
+  await expect(page).toHaveURL(/\/plan\/local\/[0-9a-f-]{36}$/);
 
   const rail = page.getByRole("complementary");
   await expect(rail.getByText("Add a major or minor to see its requirements")).toBeVisible();
@@ -106,18 +107,20 @@ test("reload: the browser autosave restores the plan", async ({ stubbed: page })
   await page.getByRole("combobox", { name: "Search courses" }).fill(COURSES.csci2011.code);
   await page.getByRole("button", { name: `Add ${COURSES.csci2011.code} to ${label(fall)}`, exact: true }).click();
   await expect(card(page, fall, COURSES.csci2011)).toBeVisible();
-  await expect(page.getByText(/^Saved in this browser/)).toBeVisible();
+  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
 
-  // The new plan moved to /plan/autosave when it started, so a reload resumes it with no replace prompt.
-  await expect(page).toHaveURL(/\/plan\/autosave$/);
+  // The new plan moved to /plan/local/<uuid> when it started, so a reload resumes it with no replace prompt.
+  await expect(page).toHaveURL(/\/plan\/local\/[0-9a-f-]{36}$/);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Keep your current autosave?" })).toHaveCount(0);
   await expect(card(page, fall, COURSES.csci2011)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Plan title" })).toHaveValue("Reload me");
   await expect(page.getByRole("complementary").getByRole("heading", { name: PROGRAM.name })).toBeVisible();
 
-  // And straight from /plan/autosave.
-  await page.reload();
+  // And /plan/autosave resumes the same plan.
+  const planUrl = page.url();
+  await page.goto("/plan/autosave");
+  await expect(page).toHaveURL(planUrl);
   await expect(card(page, fall, COURSES.csci2011)).toBeVisible();
 });
 
@@ -151,8 +154,10 @@ test("share link opens a read-only /share# view", async ({ stubbed: page }) => {
   // Edit after sharing, so the browser autosave differs from the snapshot.
   await page.getByRole("textbox", { name: "Plan title" }).fill("Local edits");
   await page.getByRole("textbox", { name: "Plan title" }).press("Enter");
-  await expect(page.getByText(/^Saved in this browser/)).toBeVisible();
-  const autosave = () => page.evaluate((key) => localStorage.getItem(key), AUTOSAVE_KEY);
+  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  const editorUrl = page.url();
+  const key = planKey(SEEDED_ID);
+  const autosave = () => page.evaluate((k) => localStorage.getItem(k), key);
   const before = await autosave();
   expect(JSON.parse(before ?? "{}")).toMatchObject({ title: "Local edits" });
 
@@ -166,7 +171,7 @@ test("share link opens a read-only /share# view", async ({ stubbed: page }) => {
       if (k === key) writes.push(v);
       return setItem.call(this, k, v);
     };
-  }, AUTOSAVE_KEY);
+  }, key);
   const writesToAutosave = () => page.evaluate(() => (window as unknown as { autosaveWrites: string[] }).autosaveWrites.length);
   await page.goto(url);
   await expect(page.getByText("Read-only plan snapshot")).toBeVisible();
@@ -183,23 +188,16 @@ test("share link opens a read-only /share# view", async ({ stubbed: page }) => {
   expect(await writesToAutosave(), "writes to the autosave while viewing").toBe(0);
   expect(await autosave()).toBe(before);
 
-  // Copying over an existing autosave asks first, and nothing is written until it's confirmed.
-  const copy = page.getByRole("button", { name: "Copy to browser autosave" });
+  // Copying makes a new browser plan, with no prompt, and leaves the plan being edited alone.
+  const copy = page.getByRole("button", { name: "Save a copy in your browser" });
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await copy.click();
-  const replace = page.getByRole("checkbox", { name: /Replace this browser’s existing autosave/ });
-  await expect(replace).toBeVisible();
-  await expect(copy).toBeDisabled();
-  expect(await autosave()).toBe(before);
-  await page.waitForTimeout(1500);
-  expect(await writesToAutosave(), "writes to the autosave before the copy is confirmed").toBe(0);
-  expect(await autosave()).toBe(before);
-  await replace.check();
-  await copy.click();
-  await expect(page).toHaveURL(/\/plan\/autosave$/);
-  // The copy is titled "<title> (copy)" (copySnapshot) and replaced the local edits.
+  await expect(page).toHaveURL(/\/plan\/local\/[0-9a-f-]{36}$/);
+  expect(page.url()).not.toBe(editorUrl);
+  // The copy is titled "<title> (copy)" (copySnapshot).
   await expect(page.getByRole("textbox", { name: "Plan title" })).toHaveValue("Smoke test plan (copy)");
   await expect(card(page, spring, COURSES.csci1933)).toBeVisible();
-  expect(JSON.parse((await autosave()) ?? "{}")).toMatchObject({ title: "Smoke test plan (copy)" });
+  expect(await autosave()).toBe(before);
 });
 
 test("Export PDF starts a download", async ({ stubbed: page }) => {

@@ -38,24 +38,11 @@ describe("browser persistence", () => {
     expect(savedPlanPath(saved, saved, "/plan/new")).toBeNull();
     expect(savedPlanPath(fresh, fresh, "/plan/new")).toBeNull();
   });
-  it("loads 2025 browser autosaves and strips cloud ownership", async () => {
-    const store = storage();
-    store.setItem(
-      "plan",
-      JSON.stringify({
-        ...createEmptyPlan(),
-        id: "remote",
-        user_id: "previous-owner",
-      }),
-    );
-    const saved = await new LocalPlanRepository(store).get("autosave");
-    expect(saved).toMatchObject({ id: null, user_id: null });
-  });
   it("keeps corrupt data intact and reports quota failures", async () => {
     const store = storage();
     store.setItem(AUTOSAVE_KEY, "broken");
     const repo = new LocalPlanRepository(store);
-    await expect(repo.get("autosave")).rejects.toThrow();
+    await expect(repo.list()).resolves.toEqual([]);
     expect(store.getItem(AUTOSAVE_KEY)).toBe("broken");
     store.setItem = () => {
       throw new Error("Quota exceeded");

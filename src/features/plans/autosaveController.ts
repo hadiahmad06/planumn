@@ -43,6 +43,7 @@ export function connectAutosave(owner: string | null, repo: PlanRepository) {
     status: "idle",
     savedAt: null,
     local: !owner,
+    updatedElsewhere: false,
     error: null,
   });
   async function flush() {
@@ -57,6 +58,7 @@ export function connectAutosave(owner: string | null, repo: PlanRepository) {
       plan.deletion_scheduled_at
     )
       return;
+    if (useSaveState.getState().status === "conflict") return;
     busy = true;
     queued = false;
     const current = generation;
@@ -75,6 +77,7 @@ export function connectAutosave(owner: string | null, repo: PlanRepository) {
         });
         applyingMeta = false;
         useSaveState.setState({
+          updatedElsewhere: false,
           status: queued ? "pending" : "saved",
           savedAt: saved.last_updated,
         });
@@ -99,6 +102,8 @@ export function connectAutosave(owner: string | null, repo: PlanRepository) {
   }
   function schedule() {
     clearTimeout(timer);
+    // Another tab changed this plan: don't write over it. The student reloads (SaveStatus).
+    if (useSaveState.getState().status === "conflict") return;
     if (busy) {
       queued = true;
       useSaveState.setState({ status: "pending" });
