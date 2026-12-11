@@ -255,7 +255,13 @@ export function BrowserPlans({
             disabled={busy}
             onClick={() => {
               const target = confirm;
-              if (target) void perform(target.id, (repo) => repo.hardDelete(target.id)).then(() => setConfirm(null));
+              if (!target) return;
+              // The row (and its Delete forever button, the dialog's opener) goes away: keep focus in the list.
+              const next = neighbourId(visible.map((v) => v.id), target.id);
+              void perform(target.id, (repo) => repo.hardDelete(target.id)).then((ok) => {
+                setConfirm(null);
+                if (ok) focusAfterRowRemoved(target.id, next, "in-your-browser");
+              });
             }}
           >
             {busy ? "Deleting…" : "Delete forever"}

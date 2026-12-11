@@ -265,6 +265,8 @@ test("Delete forever asks first: Cancel keeps the plan, confirming removes it", 
   await page.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Doomed plan" })).toHaveCount(0);
+  // The dialog's opener went with the row: focus stays in the list (the section heading), not <body>.
+  await expect(page.locator("#in-your-browser")).toBeFocused();
   await page.reload();
   await page.getByRole("radio", { name: /Recycle bin \(0\)/ }).click();
   await expect(page.getByText("Your recycle bin is empty.")).toBeVisible();
