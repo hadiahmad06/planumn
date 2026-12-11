@@ -148,6 +148,18 @@ test("the preview header can be dragged twice in a row", async ({ stubbed: page 
   const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
   const heading = dialog.getByRole("heading").first();
   const pos = async () => (await dialog.boundingBox())!;
+  // Wait for the loaded details (the loading skeleton swaps for taller content, and the panel re-clamps
+  // its position on resize), then for the box to hold still across two reads 100 ms apart. A drag that
+  // started before that measured 0 on CI twice (2026-12-11).
+  await expect(dialog.getByRole("status", { name: "Loading course details" })).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const a = await pos();
+      await page.waitForTimeout(100);
+      const b = await pos();
+      return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+    })
+    .toBe(true);
   for (const dx of [-120, 80]) {
     const before = await pos();
     const h = (await heading.boundingBox())!;
@@ -157,8 +169,7 @@ test("the preview header can be dragged twice in a row", async ({ stubbed: page 
     await page.mouse.move(x + dx / 3, y, { steps: 4 });
     await page.mouse.move(x + dx, y, { steps: 4 });
     await page.mouse.up();
-    const after = await pos();
-    expect(Math.round(after.x - before.x)).toBe(dx);
+    await expect.poll(async () => Math.round((await pos()).x - before.x)).toBe(dx);
   }
 });
 
