@@ -140,16 +140,18 @@ export function PlanEditor({ initialPlan }: { initialPlan: Plan }) {
         setDragging(null);
         useEditorUi.setState({ dragging: false });
       }}>
+      {/* `relative` on the two scroll areas keeps absolutely positioned descendants (sr-only labels deep in the
+          rail) inside them; without it they escape to the page and make the whole page scroll past its end. */}
       <div className="flex h-dvh flex-col">
         <TopBar />
         {plan && (
           <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[300px_minmax(0,1fr)]">
             {!mobile && (
-              <aside className="min-h-0 overflow-y-auto border-r border-border p-4">
+              <aside className="relative min-h-0 overflow-y-auto border-r border-border p-4">
                 <RequirementsRail plan={plan} />
               </aside>
             )}
-            <main className="min-h-0 overflow-y-auto p-4 md:p-6">
+            <main className="relative min-h-0 overflow-y-auto p-4 md:p-6">
               <div className="mx-auto flex max-w-6xl flex-col gap-6">
                 {/* Page heading for screen readers; the visible title is the editable field below (#144). */}
                 <h1 className="sr-only">{plan.title.trim() || "Untitled plan"}</h1>
