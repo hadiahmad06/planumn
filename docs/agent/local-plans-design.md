@@ -32,7 +32,7 @@ in is the only way to have two plans, which is a lot to ask of someone trying th
 - **Reloads:** a reload always comes back to the same plan.
 - **My Plans:** works signed out. It lists the plans on this device, with rename, duplicate and the
   recycle bin, in the same rows signed-in students see.
-- **Files:** "Download plan file" (More menu) and "Open a plan file" (My Plans) keep a copy outside the
+- **Files:** "Download plan file" (with the plan editor's export controls; on phones, in the More menu) and "Open a plan file" (My Plans) keep a copy outside the
   browser.
 
 **Signing in**
@@ -68,7 +68,10 @@ Nothing needs a click to get past. The toast leaves by itself, and the banner ca
   - It pauses while the pointer is over the toast or it has keyboard focus. That meets WCAG 2.2.1,
     timing adjustable.
   - It has an × to close early.
-  - With reduced motion, the bar is shown static, and the toast still leaves after the time.
+  - With reduced motion, the bar shrinks in one-second steps instead of a smooth animation, and the
+    toast still leaves after the time.
+  - On touch screens, which can't hover, tapping the toast body pauses the timer.
+  - If focus was inside the toast when it closes (× or timeout), focus moves to the plan heading.
 - **Announced:** through a polite live region, without moving focus.
 - **Not repeated:** it doesn't come back on reload or on later edits to that plan.
 
@@ -78,7 +81,9 @@ Nothing needs a click to get past. The toast leaves by itself, and the banner ca
   cover anything.
 - **Colour (Hadi, 2026-12-11):** the accent colour, not neutral, so it stands out. Solid `--accent`
   (UMN maroon) with white text in light mode; in dark mode `--accent-soft` with `--accent` text, or
-  whichever pair meets 4.5:1 contrast for text and 3:1 for the × and links' focus rings. The rest of
+  whichever pair meets 4.5:1 contrast for text and 3:1 for the × and links' focus rings. Measured:
+  white on `#811331` is 10.14:1; `#f2a4b8` on `#4b2937` is 6.45:1. The dark fill is only 1.35:1
+  against the page, so in dark mode the banner gets a 1px `--accent` border. The rest of
   the cues stay neutral.
 - **Text:** "This plan is only saved in your browser." with links to **Sign in to back up** and
   **Download plan file**.
@@ -103,7 +108,8 @@ Being stored on the device is a normal state, not an error.
   there are no quota concerns.
   - Index key: `planumn:plans:v1`, holding `[{ id, title, last_updated, deletion_scheduled_at }]`.
   - One key per plan: `planumn:plan:<id>`, holding the plan JSON, validated with `isPlan` as now.
-- **IDs:** `local-<uuid>`, with `user_id: null`. The `local-` prefix decides which repository a route
+- **IDs:** `local-<uuid>`, with `user_id: null`. The URL uses the bare uuid, `/plan/local/<uuid>`, so
+  "local" isn't doubled; the route adds the prefix back. The `local-` prefix decides which repository a route
   uses, so `CloudPlanRepository` never sees a local id.
 - **Repository:** `LocalPlanRepository` implements the whole `PlanRepository` contract.
   - `softDelete` uses a 30-day `deletion_scheduled_at` like the cloud recycle bin, with client time.
@@ -112,8 +118,10 @@ Being stored on the device is a normal state, not an error.
   never shown as saved.
 - **Two tabs:** each tab listens for the `storage` event.
   - My Plans refreshes.
-  - An open editor whose plan changed in another tab shows the existing inline save-status line
-    "Changed in another tab", with a Reload link. Nothing blocks the page.
+  - An open editor whose plan changed in another tab shows a new save-status state, "Changed in
+    another tab", with a Reload link. `SaveStatus.tsx` has no such state today, and nothing listens
+    for the `storage` event yet; PR 1 adds both. Nothing blocks the page. It uses its own polite
+    live region, separate from the toast's.
   - Last write wins otherwise, as today.
 - **Persistence:** call `navigator.storage.persist()` silently, only when
   `navigator.permissions.query({ name: "persistent-storage" })` isn't `"prompt"`.
@@ -136,8 +144,6 @@ Being stored on the device is a normal state, not an error.
 
 - **Syncing device plans across devices without an account.** That's what signing in is for.
 - **Automatic upload on sign-in.** See "Signing in" above for why it's a button.
-- **Plan comparison for device plans.** `/plans/compare` stays account-only in the first two PRs and
-  comes in PR 3.
 
 ## Plan of work (3 PRs, each with two reviews and green CI)
 
