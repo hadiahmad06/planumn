@@ -148,16 +148,16 @@ test("the preview header can be dragged twice in a row", async ({ stubbed: page 
   const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
   const heading = dialog.getByRole("heading").first();
   const pos = async () => (await dialog.boundingBox())!;
-  // Wait until the dialog has finished opening (its box stops changing), or the first drag can start
-  // mid-animation and measure 0 (e2e flake on v2/main, 2026-12-11).
-  await expect(dialog).toBeVisible();
-  let last = await pos();
+  // Wait for the loaded details (the loading skeleton swaps for taller content, and the panel re-clamps
+  // its position on resize), then for the box to hold still across two reads 100 ms apart. A drag that
+  // started before that measured 0 on CI twice (2026-12-11).
+  await expect(dialog.getByRole("status", { name: "Loading course details" })).toHaveCount(0);
   await expect
     .poll(async () => {
-      const now = await pos();
-      const still = now.x === last.x && now.y === last.y && now.width === last.width;
-      last = now;
-      return still;
+      const a = await pos();
+      await page.waitForTimeout(100);
+      const b = await pos();
+      return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
     })
     .toBe(true);
   for (const dx of [-120, 80]) {
