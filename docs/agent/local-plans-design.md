@@ -70,7 +70,8 @@ Nothing needs a click to get past. The toast leaves by itself, and the banner ca
   - It has an × to close early.
   - With reduced motion, the bar shrinks in one-second steps instead of a smooth animation, and the
     toast still leaves after the time.
-  - On touch screens, which can't hover, tapping the toast body pauses the timer.
+  - On touch screens, which can't hover, tapping the toast body pauses the timer. It stays paused until
+    the × is tapped; the bar shows as paused (stopped, at its current length).
   - If focus was inside the toast when it closes (× or timeout), focus moves to the plan heading.
 - **Announced:** through a polite live region, without moving focus.
 - **Not repeated:** it doesn't come back on reload or on later edits to that plan.
@@ -153,7 +154,8 @@ Being stored on the device is a normal state, not an error.
    - `/plan/new`, transcript import, APAS import and share-copy create new plans, with no prompts or
      replace checkboxes;
    - migration plus the `/plan/autosave` redirect;
-   - save status says "Saved in your browser".
+   - save status says "Saved in your browser";
+   - the `storage` listener and the "Changed in another tab" save-status state.
    - e2e: start two plans and both survive a reload; import adds a plan and doesn't replace one; the
      migration keeps an old autosave.
 2. **My Plans and the cues:**
@@ -162,8 +164,7 @@ Being stored on the device is a normal state, not an error.
    - the timed toast and the thin banner with "Don't show this again" and ×;
    - "Sign in to back up";
    - the "In your browser" heading and caption;
-   - download and open a plan file;
-   - the multi-tab notice.
+   - download and open a plan file.
 3. **Back up to account:**
    - per-plan and "Back up all" uploads, then the device copy is removed;
    - plan comparison for device plans;
