@@ -21,6 +21,8 @@ export function TranscriptImport() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const router = useRouter();
+  // The page stays mounted but hidden after the replace to /plan/autosave (Activity); Back shows it again.
+  useEffect(() => () => setSaving(false), []);
   // Keyboard focus (#218): the submit button is disabled while the PDF is read, which drops focus to <body>.
   // Move it to the status line, then to the result heading or the error, and into the plan once opened.
   // Hadi's Claude, 2026-12-10.

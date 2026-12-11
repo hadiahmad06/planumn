@@ -14,6 +14,10 @@ import { apasImportEnabled, apasImportFlag } from "./flag";
 
 // The account menu needs a mounted app router; the Catalog updates modal is shown open so its B21
 // reminder renders.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ replace: () => undefined }),
+}));
 vi.mock("@/features/auth/UserMenu", () => ({ UserMenu: () => null }));
 vi.mock("@/components/ui/Modal", async () => {
   const { createElement: h } = await import("react");

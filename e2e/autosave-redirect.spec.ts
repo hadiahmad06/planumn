@@ -66,3 +66,51 @@ test("Open imported plan moves to /plan/autosave and a reload keeps the imported
   await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
   expect(courseCount((await stored(page))!)).toBe(before);
 });
+
+test("After Replace, going back and opening /plan/new again is not stuck on the old page state", async ({ stubbed: page }) => {
+  await openSeeded(page, seededPlan({}, "Old plan to replace"));
+  await page.goto("/plans");
+  await page.locator('a[href="/plan/new"]:visible').first().click();
+  await page.getByRole("button", { name: "Replace autosave and start a plan" }).click();
+  await expect(page).toHaveURL(/\/plan\/autosave$/);
+  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/plans$/);
+  await page.locator('a[href="/plan/new"]:visible').first().click();
+  await expect(page).toHaveURL(/\/plan\/new$/);
+  await expect(page.getByText("Starting your plan…")).toHaveCount(0);
+  const replace = page.getByRole("button", { name: "Replace autosave and start a plan" });
+  await expect(replace).toBeEnabled();
+  await replace.click();
+  await expect(page).toHaveURL(/\/plan\/autosave$/);
+  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
+});
+
+test("After Open imported plan, going back and opening /plan/import again is usable", async ({ stubbed: page }) => {
+  await openSeeded(page, seededPlan({}, "Old plan to replace"));
+  await page.goto("/plans");
+  await page.locator('a[href="/plan/import"]:visible').first().click();
+  const input = page.getByLabel("Unofficial transcript PDF");
+  const submit = page.getByRole("button", { name: "Find my courses" });
+  await expect(async () => {
+    await input.setInputFiles(PDF);
+    await expect(submit).toBeEnabled({ timeout: 500 });
+  }).toPass();
+  await submit.click();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Open imported plan" }).click();
+  await expect(page).toHaveURL(/\/plan\/autosave$/);
+  await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/plans$/);
+  await page.locator('a[href="/plan/import"]:visible').first().click();
+  await expect(page).toHaveURL(/\/plan\/import$/);
+  // Whether the page is fresh or restored, uploading again must lead to an enabled Open button.
+  await expect(async () => {
+    await page.getByLabel("Unofficial transcript PDF").setInputFiles(PDF);
+    await expect(page.getByRole("button", { name: "Find my courses" })).toBeEnabled({ timeout: 500 });
+  }).toPass();
+  await page.getByRole("button", { name: "Find my courses" }).click();
+  await page.getByRole("checkbox").check();
+  await expect(page.getByRole("button", { name: "Open imported plan" })).toBeEnabled();
+});

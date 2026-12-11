@@ -16,6 +16,8 @@ export function NewPlan() {
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
   const router = useRouter();
+  // The page stays mounted but hidden after the replace to /plan/autosave (Activity); Back shows it again.
+  useEffect(() => () => setStarting(false), []);
   // Signed out: save the empty plan over the autosave and move to /plan/autosave, so a reload resumes it
   // (Hadi's Claude, 2026-12-11). Signed in: edit in place; the first cloud insert moves to /plan/<id>.
   const begin = useCallback(async () => {
