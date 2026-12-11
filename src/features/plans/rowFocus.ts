@@ -30,10 +30,28 @@ export function focusAfterRowRemoved(removedId: string, nextId: string | null, h
   const step = () => {
     const gone = !document.querySelector(`[data-plan-row="${CSS.escape(removedId)}"]`);
     if (gone || Date.now() >= deadline) {
-      if (nextId && focusRow(nextId)) return;
-      return focusHeading(headingId);
+      if (!(nextId && focusRow(nextId))) focusHeading(headingId);
+      keepFocusInPage();
+      return;
     }
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
+}
+
+/**
+ * The element we just focused can unmount a moment later: signed in, moving the last browser plan to the
+ * bin hides the whole "In your browser" section, heading included (#236 review). If focus has fallen to
+ * <body> by the next frames, put it on the page heading.
+ */
+function keepFocusInPage() {
+  let frames = 3;
+  const check = () => {
+    if (document.activeElement && document.activeElement !== document.body) {
+      if (--frames > 0) requestAnimationFrame(check);
+      return;
+    }
+    focusHeading(null);
+  };
+  requestAnimationFrame(check);
 }
