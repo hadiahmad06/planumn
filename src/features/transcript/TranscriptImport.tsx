@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
 import { ArrowLeftIcon, ArrowRightIcon, HistoryIcon, UploadIcon } from "@/components/ui/icons";
+import { useRouter } from "next/navigation";
+import { focusPlanHeading, startLocalPlan } from "@/features/plans/startLocalPlan";
 import { LocalPlanRepository } from "@/features/plans/localRepository";
 import { PlanEditor } from "@/features/plan-editor/PlanEditor";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
@@ -17,6 +19,10 @@ export function TranscriptImport() {
   const [existing, setExisting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const router = useRouter();
+  // The page stays mounted but hidden after the replace to /plan/autosave (Activity); Back shows it again.
+  useEffect(() => () => setSaving(false), []);
   // Keyboard focus (#218): the submit button is disabled while the PDF is read, which drops focus to <body>.
   // Move it to the status line, then to the result heading or the error, and into the plan once opened.
   // Hadi's Claude, 2026-12-10.
@@ -51,6 +57,19 @@ export function TranscriptImport() {
       .then((plan) => setExisting(Boolean(plan)))
       .catch(() => setExisting(true));
   }, []);
+  // Signed out: write the imported plan over the autosave and move to /plan/autosave, so a reload resumes it
+  // (Hadi's Claude, 2026-12-11). Signed in: open it in place; the first cloud insert moves to /plan/<id>.
+  async function open() {
+    if (!result) return;
+    setSaving(true);
+    try {
+      if (await startLocalPlan(result.plan, router.replace)) focusPlanHeading();
+      else setOpened(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The imported plan could not be saved.");
+      setSaving(false);
+    }
+  }
   async function upload(event: FormEvent) {
     event.preventDefault();
     if (!file) return;
@@ -174,8 +193,8 @@ export function TranscriptImport() {
           )}
           <div className="flex flex-wrap gap-3">
             <Button
-              disabled={existing && !confirmed}
-              onClick={() => setOpened(true)}
+              disabled={(existing && !confirmed) || saving}
+              onClick={() => void open()}
               icon={<ArrowRightIcon />}
             >
               Open imported plan
