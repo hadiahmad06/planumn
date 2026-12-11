@@ -148,6 +148,18 @@ test("the preview header can be dragged twice in a row", async ({ stubbed: page 
   const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
   const heading = dialog.getByRole("heading").first();
   const pos = async () => (await dialog.boundingBox())!;
+  // Wait until the dialog has finished opening (its box stops changing), or the first drag can start
+  // mid-animation and measure 0 (e2e flake on v2/main, 2026-12-11).
+  await expect(dialog).toBeVisible();
+  let last = await pos();
+  await expect
+    .poll(async () => {
+      const now = await pos();
+      const still = now.x === last.x && now.y === last.y && now.width === last.width;
+      last = now;
+      return still;
+    })
+    .toBe(true);
   for (const dx of [-120, 80]) {
     const before = await pos();
     const h = (await heading.boundingBox())!;
@@ -157,8 +169,7 @@ test("the preview header can be dragged twice in a row", async ({ stubbed: page 
     await page.mouse.move(x + dx / 3, y, { steps: 4 });
     await page.mouse.move(x + dx, y, { steps: 4 });
     await page.mouse.up();
-    const after = await pos();
-    expect(Math.round(after.x - before.x)).toBe(dx);
+    await expect.poll(async () => Math.round((await pos()).x - before.x)).toBe(dx);
   }
 });
 
