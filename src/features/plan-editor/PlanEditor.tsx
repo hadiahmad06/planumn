@@ -62,7 +62,9 @@ const termOf = (d: unknown): string | null => {
 };
 const nameOf = (d: unknown): string => {
   const id = (d as { courseId?: CourseId } | undefined)?.courseId;
-  const c = id == null ? undefined : useCourseCache.getState().courses[id];
+  // Same lookup as the cards (useCourseInfo): full details, or the summary if only that has loaded.
+  const cache = useCourseCache.getState();
+  const c = id == null ? undefined : (cache.courses[id] ?? cache.summaries[id]);
   return c ? courseCode(c) : "Course";
 };
 /** Live announcements with course codes and term names, never raw sortable ids (#145). */
