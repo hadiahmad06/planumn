@@ -2,13 +2,17 @@
 
 import { useRef, useState } from "react";
 import { buttonClasses } from "@/components/ui/Button";
-import { DotsIcon, HistoryIcon, DownloadIcon } from "@/components/ui/icons";
+import { BrowserIcon, DotsIcon, HistoryIcon, DownloadIcon } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/Menu";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { CatalogUpdates } from "@/features/catalog-changes/CatalogUpdates";
 import { ExportPlanButton, ExportStatus, useExportPlan } from "@/features/export/ExportPlanButton";
 import type { Plan } from "@/domain/plan";
 import { SaveStatus } from "@/features/plans/SaveStatus";
+import { isLocalPlanId } from "@/features/plans/localRepository";
+import { downloadPlanFile } from "@/features/plans/planFile";
+import { InfoTip } from "@/components/ui/InfoTip";
+import { Button } from "@/components/ui/Button";
 import { SharePlanButton } from "@/features/sharing/SharePlanButton";
 import { AutofillButton } from "./AutofillButton";
 import { ProgressWidget } from "@/features/requirements/ProgressWidget";
@@ -40,7 +44,7 @@ function EditableTitle({ title }: { title: string }) {
       placeholder="Untitled plan"
       aria-label="Plan title"
       maxLength={120}
-      className="w-full rounded-row bg-transparent text-[24px] leading-tight font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface"
+      className="min-w-0 flex-1 rounded-row bg-transparent text-[24px] leading-tight max-sm:w-full font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface"
     />
   );
 }
@@ -58,12 +62,25 @@ export function PlanHeader({ plan }: { plan: Plan }) {
   const exporter = useExportPlan();
   const [catalogRequest, setCatalogRequest] = useState(0);
   const moreTrigger = useRef<HTMLButtonElement>(null);
+  const inBrowser = isLocalPlanId(plan.id);
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex min-w-[19rem] flex-1 flex-col gap-0.5 max-sm:min-w-0 max-sm:basis-full">
-          <EditableTitle title={plan.title} />
+          <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1">
+            <EditableTitle title={plan.title} />
+            {inBrowser && (
+              // Neutral on purpose: being stored in the browser is a normal state, not an error.
+              <InfoTip
+                content="Only saved in this browser. Clearing browser data or using another browser or device won't have it. Sign in to back it up."
+                className="inline-flex shrink-0 items-center gap-1 border border-border bg-surface px-2 py-0.5 text-[12px] font-medium text-text-secondary"
+              >
+                <BrowserIcon size={13} />
+                In your browser
+              </InfoTip>
+            )}
+          </div>
           <p className="flex flex-wrap items-center gap-x-2 px-1 text-[13px] text-text-secondary [&>span:not([role=status])]:whitespace-nowrap">
             <span>
               {courseCount} {courseCount === 1 ? "course" : "courses"}
@@ -90,6 +107,11 @@ export function PlanHeader({ plan }: { plan: Plan }) {
                 <MenuItem onSelect={() => void exporter.download()} disabled={exporter.pending || !exporter.plan}>
                   <span className="flex items-center gap-2"><DownloadIcon /> {exporter.pending ? "Preparing PDF…" : "Export PDF"}</span>
                 </MenuItem>
+                {inBrowser && (
+                  <MenuItem onSelect={() => downloadPlanFile(plan)}>
+                    <span className="flex items-center gap-2"><DownloadIcon /> Download plan file</span>
+                  </MenuItem>
+                )}
                 <MenuItem onSelect={() => setCatalogRequest((n) => n + 1)}>
                   <span className="flex items-center gap-2"><HistoryIcon /> Catalog updates</span>
                 </MenuItem>
@@ -97,7 +119,14 @@ export function PlanHeader({ plan }: { plan: Plan }) {
               <CatalogUpdates hideTrigger openRequest={catalogRequest} returnFocusTo={moreTrigger} />
             </>
           ) : (
-            <ExportPlanButton exporter={exporter} />
+            <>
+              <ExportPlanButton exporter={exporter} />
+              {inBrowser && (
+                <Button variant="secondary" size="sm" icon={<DownloadIcon />} onClick={() => downloadPlanFile(plan)}>
+                  Download plan file
+                </Button>
+              )}
+            </>
           )}
         </div>
       </div>

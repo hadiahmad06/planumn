@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Plan } from "@/domain/plan";
 import {
   updatePlanList,
@@ -8,8 +9,6 @@ import {
   type OwnedPlanListView,
   type PlanListView,
 } from "./ownerState";
-import { plannedCourseIds } from "@/domain/plan";
-import { useCourses } from "@/features/catalog/courseCache";
 import { useAuth, useAuthStore } from "@/features/auth/useAuth";
 import { UserMenu } from "@/features/auth/UserMenu";
 import { ApasImportLink } from "@/features/apas/ApasImportLink";
@@ -19,148 +18,18 @@ import { Modal } from "@/components/ui/Modal";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   CompareIcon,
-  PencilIcon,
+  FolderIcon,
   PlusIcon,
   TrashIcon,
-  UndoIcon,
   UploadIcon,
   UserIcon,
-  HistoryIcon,
 } from "@/components/ui/icons";
-import { SharePlanButton } from "@/features/sharing/SharePlanButton";
-import { planListSummary } from "./summary";
 import { CloudPlanRepository } from "./clientRepository";
+import { PlanRow } from "./PlanRow";
+import { BrowserPlans } from "./BrowserPlans";
+import { openPlanFile, PLAN_FILE_EXTENSION } from "./planFile";
 
 const repo = new CloudPlanRepository();
-function PlanRow({
-  plan,
-  busy,
-  onSave,
-  onAction,
-}: {
-  plan: Plan;
-  busy: boolean;
-  onSave: (p: Plan) => void;
-  onAction: (p: Plan, action: "delete" | "recover" | "permanent") => void;
-}) {
-  const [renaming, setRenaming] = useState(false);
-  const [title, setTitle] = useState(plan.title);
-  const courses = useCourses(plannedCourseIds(plan));
-  const { courseEntries, placeholderSlots, minimumCredits, creditsReady } =
-    planListSummary(plan, courses);
-  function rename(event: FormEvent) {
-    event.preventDefault();
-    onSave({ ...plan, title: title.trim() });
-    setRenaming(false);
-  }
-  return (
-    <li className="border-b border-border py-5 last:border-b-0">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          {renaming ? (
-            <form onSubmit={rename} className="flex flex-wrap gap-2">
-              <label className="sr-only" htmlFor={`title-${plan.id}`}>
-                Plan title
-              </label>
-              <input
-                id={`title-${plan.id}`}
-                autoFocus
-                maxLength={300}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="min-h-8 rounded-row border border-border-strong bg-surface px-3 py-1 focus-visible:outline-2 focus-visible:outline-accent"
-              />
-              <Button type="submit" size="sm" disabled={busy}>
-                Save name
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setRenaming(false)}
-              >
-                Cancel
-              </Button>
-            </form>
-          ) : plan.deletion_scheduled_at ? (
-            <h2 className="text-lg font-medium">
-              {plan.title || "Untitled plan"}
-            </h2>
-          ) : (
-            <Link
-              className="text-lg font-medium text-accent hover:underline"
-              href={`/plan/${plan.id}`}
-            >
-              {plan.title || "Untitled plan"}
-            </Link>
-          )}
-          <p className="mt-1 text-sm text-text-secondary">
-            {courseEntries} course {courseEntries === 1 ? "entry" : "entries"}
-            {placeholderSlots > 0 &&
-              ` · ${placeholderSlots} placeholder ${placeholderSlots === 1 ? "slot" : "slots"}`}
-            {" · "}
-            {creditsReady
-              ? `${minimumCredits} scheduled minimum credits`
-              : "Loading credits…"}
-          </p>
-          <p className="mt-1 text-xs text-text-secondary">
-            {plan.deletion_scheduled_at
-              ? `Recovery ends ${new Date(plan.deletion_scheduled_at).toLocaleDateString()}`
-              : `Updated ${new Date(plan.last_updated).toLocaleDateString()}`}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {plan.deletion_scheduled_at ? (
-            <>
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<UndoIcon />}
-                disabled={busy}
-                onClick={() => onAction(plan, "recover")}
-              >
-                Recover
-              </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                icon={<TrashIcon />}
-                disabled={busy}
-                onClick={() => onAction(plan, "permanent")}
-              >
-                Delete forever
-              </Button>
-            </>
-          ) : (
-            <>
-              <SharePlanButton plan={plan} disabled={busy} />
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<PencilIcon />}
-                disabled={busy}
-                onClick={() => {
-                  setTitle(plan.title);
-                  setRenaming(true);
-                }}
-              >
-                Rename
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={<TrashIcon />}
-                disabled={busy}
-                onClick={() => onAction(plan, "delete")}
-              >
-                Move to bin
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-    </li>
-  );
-}
 /** Hadi's Claude: three ways to start, shown when a signed-in account has no active plans. */
 function EmptyPlans() {
   const card = "flex flex-col gap-3 rounded-card border border-border bg-surface p-5";
@@ -196,6 +65,36 @@ function EmptyPlans() {
     </section>
   );
 }
+/** Hadi's Claude: "Open a plan file" opens a downloaded `.planumn.json` as a NEW plan in the browser. */
+function OpenPlanFile({ onError }: { onError: (message: string) => void }) {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept={`${PLAN_FILE_EXTENSION},.json,application/json`}
+        aria-label="Plan file"
+        tabIndex={-1}
+        className="sr-only"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (!file) return;
+          onError("");
+          openPlanFile(file).then(
+            (path) => router.push(path),
+            (e) => onError(e instanceof Error ? e.message : "That file could not be opened."),
+          );
+        }}
+      />
+      <Button variant="secondary" icon={<FolderIcon />} onClick={() => input.current?.click()}>
+        Open a plan file
+      </Button>
+    </>
+  );
+}
 /** Written by Michael's Codex. Counts include repeated courses, as saved in semesters. */
 export function MyPlans() {
   const { user, loading, error: authError, unavailable } = useAuth();
@@ -207,6 +106,7 @@ export function MyPlans() {
   );
   const [deleted, setDeleted] = useState(false);
   const [skipped, setSkipped] = useState(0);
+  const [fileError, setFileError] = useState("");
   const update = useCallback(
     (patch: Partial<PlanListView>) => {
       setState((previous) =>
@@ -311,32 +211,37 @@ export function MyPlans() {
             <UploadIcon />
             Import from APAS
           </ApasImportLink>
+          <OpenPlanFile onError={setFileError} />
           <ButtonLink href="/plan/new" icon={<PlusIcon />} className="max-sm:order-first">
             New plan
           </ButtonLink>
         </div>
       </div>
+      {fileError && (
+        <p role="alert" className="mt-4 text-danger">
+          {fileError}
+        </p>
+      )}
       {loading ? (
         <p role="status" className="mt-8">
           Checking your account…
         </p>
       ) : !user ? (
-        <div className="mt-8 max-w-xl space-y-5 rounded-card border border-border bg-surface p-4 sm:p-6">
-          <p>
-            {authError ||
-              "Sign in to see your cloud plans. Your browser autosave is available without an account."}
-          </p>
-          <div className="flex flex-wrap gap-3">
-            {!unavailable && (
-              <ButtonLink href="/auth?next=%2Fplans" icon={<UserIcon />} className="max-sm:w-full">
-                Sign in
-              </ButtonLink>
-            )}
-            <ButtonLink href="/plan/autosave" variant={unavailable ? "primary" : "secondary"} icon={<HistoryIcon />} className="max-sm:w-full">
-              Resume browser autosave
-            </ButtonLink>
-          </div>
-        </div>
+        <>
+          {(authError || !unavailable) && (
+            <div className="mt-8 flex max-w-xl flex-wrap items-center gap-3">
+              <p className="min-w-0 flex-1 basis-60">
+                {authError || "Sign in to see plans saved in your account."}
+              </p>
+              {!unavailable && (
+                <ButtonLink href="/auth?next=%2Fplans" icon={<UserIcon />} className="max-sm:w-full">
+                  Sign in
+                </ButtonLink>
+              )}
+            </div>
+          )}
+          <BrowserPlans signedIn={false} empty={<EmptyPlans />} />
+        </>
       ) : (
         <>
           <div className="my-6 flex flex-wrap items-center gap-3">
@@ -416,6 +321,7 @@ export function MyPlans() {
           ) : (
             <EmptyPlans />
           )}
+          <BrowserPlans signedIn />
         </>
       )}
       <Modal

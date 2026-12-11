@@ -6,19 +6,21 @@ test("the editor top bar shows My Plans and a one-click Sign in", async ({ stubb
   await page.goto("/plan/new");
   const bar = page.getByRole("navigation", { name: "Account" });
   await expect(bar.getByRole("link", { name: "My Plans" })).toHaveAttribute("href", "/plans");
-  await bar.getByRole("button", { name: "Sign in", exact: true }).click();
+  // A plan saved in this browser makes it "Sign in to back up".
+  await bar.getByRole("button", { name: "Sign in to back up", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Your plans, wherever you study" })).toBeVisible();
 });
 
-test("/plans offers Compare, Import and New plan as buttons, and signed-out recovery buttons", async ({ stubbed: page }) => {
+test("/plans offers Compare, Import and New plan as buttons, and signed-out plan-file button", async ({ stubbed: page }) => {
   await page.goto("/plans");
   await expect(page.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/plans/compare");
   await expect(page.getByRole("link", { name: "Import transcript" })).toHaveAttribute("href", "/plan/import");
   // Sign-in is unavailable in this build (no Supabase): no Sign in button next to that message.
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
-  const resume = page.getByRole("link", { name: "Resume browser autosave" });
-  await expect(resume).toBeVisible();
-  expect((await resume.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+  const open = page.getByRole("button", { name: "Open a plan file" });
+  await expect(open).toBeVisible();
+  expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+  await expect(page.getByRole("heading", { name: "In your browser" })).toBeVisible();
 });
 
 test("site pages other than home carry My Plans and Start a plan; the menu keeps Contact on phones", async ({ stubbed: page }) => {

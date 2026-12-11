@@ -143,3 +143,44 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   font-size: 14px;
 }
+
+/*
+ * Hadi's Claude, 2026-12-11: cues for plans saved in the browser (docs/agent/local-plans-design.md).
+ * The banner is the only strong colour: solid accent with white text in light mode (10.14:1); in dark mode
+ * the accent-soft fill with accent text (6.45:1) plus a 1px accent border, as the fill alone is 1.35:1
+ * against the page. The toast's timer bar shrinks over 6s; with reduced motion it steps once a second.
+ */
+.cue-banner {
+  background: var(--accent);
+  color: #fff;
+  border: 1px solid transparent;
+}
+:root[data-theme="dark"] .cue-banner {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cue-banner {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+}
+@keyframes cue-toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.cue-toast-bar {
+  transform-origin: left center;
+  animation: cue-toast-timer 6s linear forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cue-toast-bar {
+    animation-timing-function: steps(6, end);
+  }
+}

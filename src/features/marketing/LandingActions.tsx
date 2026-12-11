@@ -39,9 +39,12 @@ export function LandingActions() {
             Sign in
           </Button>
         )}
-        <ButtonLink href="/plan/autosave" variant="ghost" size="sm" icon={<HistoryIcon />}>
-          Resume browser autosave
-        </ButtonLink>
+        {/* Signed out, My Plans lists the plans saved in this browser (the old single autosave is one of them). */}
+        {!user && (
+          <ButtonLink href="/plans" variant="ghost" size="sm" icon={<HistoryIcon />}>
+            Plans in your browser
+          </ButtonLink>
+        )}
         <DemoVideo />
       </div>
       <Modal

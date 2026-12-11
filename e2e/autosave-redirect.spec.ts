@@ -23,7 +23,7 @@ test("starting two plans signed out makes two plans at distinct URLs; each survi
   const first = page.url();
   await page.getByRole("textbox", { name: "Plan title" }).fill("First plan");
   await page.getByRole("textbox", { name: "Plan title" }).press("Enter");
-  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved in your browser/ })).toBeVisible();
 
   await page.goto("/plan/new");
   await expect(page).toHaveURL(LOCAL_URL);
@@ -74,13 +74,13 @@ test("/plan/autosave opens the most recently edited plan, or /plan/new when ther
   await expect(page).toHaveURL(LOCAL_URL); // /plan/new, which starts a plan
   await page.getByRole("textbox", { name: "Plan title" }).fill("Older");
   await page.getByRole("textbox", { name: "Plan title" }).press("Enter");
-  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved in your browser/ })).toBeVisible();
   await page.waitForTimeout(20);
   await page.goto("/plan/new");
   await expect(page).toHaveURL(LOCAL_URL);
   await page.getByRole("textbox", { name: "Plan title" }).fill("Newer");
   await page.getByRole("textbox", { name: "Plan title" }).press("Enter");
-  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved in your browser/ })).toBeVisible();
   const newer = page.url();
   await page.goto("/plan/autosave");
   await expect(page).toHaveURL(newer);
@@ -156,7 +156,7 @@ async function twoTabs(page: Page, dirty: boolean) {
   await expect(otherTitle).toBeVisible();
   await otherTitle.fill("Edited in tab two");
   await otherTitle.press("Enter");
-  await expect(other.getByText(/^Saved in your browser/)).toBeVisible();
+  await expect(other.getByRole("status").filter({ hasText: /^Saved in your browser/ })).toBeVisible();
   return Object.assign(title, { other });
 }
 
@@ -184,7 +184,7 @@ test("with unsaved edits, Keep this version writes this tab's plan over the othe
   await expect(page.getByText("Not saved: changed in another tab")).toBeVisible();
   await page.evaluate(() => ((window as unknown as { failWrites: boolean }).failWrites = false));
   await page.getByRole("button", { name: "Keep this version" }).click();
-  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved in your browser/ })).toBeVisible();
   await expect(page.locator("main h1:visible")).toBeFocused();
   await expect(title).toHaveValue("Edited in tab one");
   expect((await storedPlan(page))?.title).toBe("Edited in tab one");
@@ -213,7 +213,7 @@ test("with unsaved edits, a plan moved to the recycle bin in another tab says so
   await expect.poll(async () => (await status.boundingBox())!.x + (await status.boundingBox())!.width).toBeLessThanOrEqual(375);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("button", { name: "Keep this version" }).click();
-  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved in your browser/ })).toBeVisible();
   expect((await storedPlan(page))?.title).toBe("Edited in tab one");
 });
 
