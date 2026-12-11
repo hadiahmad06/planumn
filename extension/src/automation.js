@@ -75,4 +75,33 @@ var PLANUMN_AUTO = {
     const stable = same ? prev.stable + (isLoad ? 1 : 0) : 0;
     return { ids, stable, done: ids.length > 0 && stable >= PLANUMN_AUTO.SETTLE_LOADS };
   },
+
+  /**
+   * Declared programs APAS is about to run (Hadi's Claude): how many audits Run Declared Programs creates, read from the
+   * create page's table (columns Degree Program | Title | Catalog Year | Program Status). tables: [{ headers: string[],
+   * rows: string[] (the first cell's text of each body row), inSection?: boolean (the table sits in the Run Declared
+   * Programs section) }]. Counts the rows whose first cell holds a 10-digit program code, duplicates included (a program
+   * listed twice runs twice). Returns the count, or null when there is no such table or no such row.
+   */
+  declaredCount(tables) {
+    for (const t of tables || []) {
+      const header = (t.headers || []).some((h) => /degree\s*program/i.test(String(h)));
+      if (!header && !t.inSection) continue;
+      const n = (t.rows || []).filter((c) => /^\s*\d{10}\s*$/.test(String(c))).length;
+      if (n > 0) return n;
+    }
+    return null;
+  },
+
+  /**
+   * The completeness rule with a known count (heuristics.md section 8): when `expected` is a positive number, the new
+   * audits are all there once there are at least min(expected, MAX_BATCH) of them, at once and without waiting for the
+   * set to settle. When expected is not a positive number, this is `settle`. Same shape as settle's result.
+   */
+  complete(prev, ids, isLoad, expected) {
+    const s = PLANUMN_AUTO.settle(prev, ids, isLoad);
+    if (typeof expected !== "number" || !(expected > 0)) return s;
+    const want = Math.min(Math.floor(expected), PLANUMN_AUTO.MAX_BATCH);
+    return { ids: s.ids, stable: s.stable, done: ids.length >= want };
+  },
 };

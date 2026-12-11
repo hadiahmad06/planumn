@@ -10,6 +10,8 @@ interface Auto {
   isDegreeProgram(code: string): boolean;
   pickNewAudits(rows: { id: string | null; program: string; code?: string }[], baseline: string[]): { id: string | null; program: string }[];
   settle(prev: { ids: string[]; stable: number } | null, ids: string[], isLoad: boolean): { ids: string[]; stable: number; done: boolean };
+  complete(prev: { ids: string[]; stable: number } | null, ids: string[], isLoad: boolean, expected: number | null): { ids: string[]; stable: number; done: boolean };
+  declaredCount(tables: { headers: string[]; rows: string[]; inSection?: boolean }[]): number | null;
   MAX_BATCH: number;
 }
 const ctx: { PLANUMN_AUTO?: Auto } = {};
@@ -79,5 +81,30 @@ describe("APAS audit automation helpers (extension/src/automation.js)", () => {
     s = auto.settle(s, ["a", "b"], true);
     expect(s).toMatchObject({ stable: 2, done: true });
     expect(auto.settle(null, [], true).done).toBe(false);
+  });
+
+  it("complete: with a known count, done as soon as that many audits exist; without one, settle", () => {
+    expect(auto.complete(null, ["a"], true, 4).done).toBe(false);
+    let s = auto.complete(null, ["a"], true, 4);
+    for (let i = 0; i < 5; i++) s = auto.complete(s, ["a"], true, 4); // never settles early
+    expect(s.done).toBe(false);
+    expect(auto.complete(s, ["a", "b", "c", "d"], true, 4).done).toBe(true);
+    expect(auto.complete(null, ["a", "b"], true, 2).done).toBe(true);
+    const ten = Array.from({ length: auto.MAX_BATCH }, (_, i) => `x${i}`);
+    expect(auto.complete(null, ten, true, 20).done).toBe(true); // capped at MAX_BATCH
+    expect(auto.complete(null, ["a"], true, null)).toEqual(auto.settle(null, ["a"], true));
+    let n = auto.complete(null, ["a"], true, null);
+    n = auto.complete(n, ["a"], true, null);
+    expect(auto.complete(n, ["a"], true, null).done).toBe(true);
+  });
+
+  it("declaredCount: counts 10-digit code rows of the Degree Program table, duplicates included", () => {
+    const rows = ["1019600271", "1026400217", "1230100000", "1230100000"];
+    expect(auto.declaredCount([{ headers: ["Degree Program", "Title"], rows }])).toBe(4);
+    expect(auto.declaredCount([{ headers: ["Other"], rows: ["x"] }, { headers: ["DEGREE PROGRAM"], rows: [" 1019600271 ", "n/a"] }])).toBe(1);
+    expect(auto.declaredCount([{ headers: ["Other"], rows, inSection: true }])).toBe(4);
+    expect(auto.declaredCount([{ headers: ["Other"], rows }])).toBeNull();
+    expect(auto.declaredCount([{ headers: ["Degree Program"], rows: [] }])).toBeNull();
+    expect(auto.declaredCount([])).toBeNull();
   });
 });

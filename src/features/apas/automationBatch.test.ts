@@ -29,7 +29,7 @@ interface SiteAudit {
   at: number;
 }
 
-function world(opts: { audits: SiteAudit[]; replyToReport?: (n: number) => unknown; override?: (m: Msg) => unknown }) {
+function world(opts: { audits: SiteAudit[]; /** First-cell codes of the create page's Run Declared Programs table (none: the page has no such table). */ declared?: string[]; replyToReport?: (n: number) => unknown; override?: (m: Msg) => unknown }) {
   let clock = 0;
   const navs: { url: string; at: number }[] = [];
   const reloads: number[] = [];
@@ -175,7 +175,15 @@ function world(opts: { audits: SiteAudit[]; replyToReport?: (n: number) => unkno
           if (sel === "#runAudit" && u.pathname.endsWith("/audit/create.html")) return { click: () => void (site.ranAt = clock) };
           return null;
         },
-        querySelectorAll: () => (u.pathname.endsWith("/audit/list.html") ? rowsNow() : []),
+        querySelectorAll: (sel: string) => {
+          if (sel === "table" && u.pathname.endsWith("/audit/create.html") && opts.declared) {
+            const cell = (t: string) => ({ textContent: t });
+            const head = { querySelector: (q: string) => (q === "th" ? cell("Degree Program") : null), querySelectorAll: () => ["Degree Program", "Title", "Catalog Year", "Program Status"].map(cell) };
+            const trs = opts.declared.map((code) => ({ querySelector: (q: string) => (q === "th" ? null : cell(code)), querySelectorAll: () => [cell(code)] }));
+            return [{ querySelectorAll: () => [head, ...trs] }];
+          }
+          return u.pathname.endsWith("/audit/list.html") && sel === "#JobQueueRun tbody tr" ? rowsNow() : [];
+        },
       },
       window: {
         sessionStorage,
@@ -521,5 +529,52 @@ describe("all-audits import: navigation between audits stays bounded (#202's cap
     const p = await w.open(LIST);
     await p.advance(5000);
     expect(w.navs.map((n) => n.url)).toEqual([`${APAS}/selfservice/audit/read.html?id=CS`]);
+  });
+});
+
+describe("declared programs: wait for every audit (Hadi's Claude)", () => {
+  // Modelled on a real report: 4 declared rows (Honors listed twice), CS done first, the rest 70-150 s later.
+  const DECLARED = ["1019600271", "1026400217", "1230100000", "1230100000"];
+  const staggered = (): SiteAudit[] => [
+    { id: "OLD1", program: "1027100001", at: -1 },
+    { id: "CS", program: "1019600271", at: 20_000 },
+    { id: "EE", program: "1026400217", at: 70_000 },
+    { id: "HON1", program: "1230100000", at: 110_000 },
+    { id: "HON2", program: "1230100000", at: 150_000 },
+  ];
+
+  it("sends all 4 (degree programs first) although the audits finish minutes apart", async () => {
+    const w = world({ audits: staggered(), declared: DECLARED });
+    await w.start();
+    const last = await w.follow(await w.runAutomatically());
+    expect(ids(w)).toEqual(["EE", "CS", "HON2", "HON1"]);
+    expect(batches(w)).toEqual([1, 2, 3, 4].map((index) => ({ index, total: 4 })));
+    expect(w.titles).toContain("1 of 4 audits ready");
+    expect(w.titles).toContain("3 of 4 audits ready");
+    expect(last.title()).toBe("Sent 4 reports to planu.mn");
+  });
+
+  it("without a declared-programs table the old settle rule applies: only the audits there ~30 s after the first are sent", async () => {
+    const w = world({ audits: staggered() });
+    await w.start();
+    await w.follow(await w.runAutomatically());
+    expect(ids(w)).toEqual(["CS"]);
+  });
+
+  it("when fewer audits appear than declared, whatever exists is sent at the timeout", async () => {
+    const w = world({
+      audits: [
+        { id: "OLD1", program: "1027100001", at: -1 },
+        { id: "CS", program: "1019600271", at: 1000 },
+        { id: "EE", program: "1026400217", at: 4000 },
+        { id: "HON1", program: "1230100000", at: 60_000 }, // after the deadline
+      ],
+      declared: DECLARED,
+    });
+    w.site.ranAt = 0;
+    await w.start();
+    await w.bg({ kind: "autoState", auto: { phase: "wait", baseline: ["OLD1"], startedAt: -234_000, expected: 4 } }, { tab: { id: 100 }, url: LIST });
+    await w.follow(await w.open(LIST));
+    expect(ids(w)).toEqual(["EE", "CS"]);
   });
 });
