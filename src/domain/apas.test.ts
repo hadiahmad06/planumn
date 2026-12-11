@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apasOption, classifyApasCourse, parseApasCourseCode, parseApasTerm, parseApasTermLabel, parseUachieveTerm } from "./apas";
+import { apasGradeShown, apasInProgressCredits, apasOption, classifyApasCourse, parseApasCourseCode, parseApasTerm, parseApasTermLabel, parseUachieveTerm } from "./apas";
 
 describe("APAS conversions (B1 step 2)", () => {
   it("reads report term codes", () => {
@@ -40,5 +40,16 @@ describe("APAS conversions (B1 step 2)", () => {
     expect(c("T4", "", 4, ["AP EXAM: BIOL"])).toEqual({ kind: "exam", earnedCredit: true });
     expect(c("T", "", 4, ["SW STATE: CHEM232"])).toEqual({ kind: "transfer", earnedCredit: true });
     expect(c("N2", "", 0, ["AP EXAM: POLA"])).toEqual({ kind: "no-credit", earnedCredit: false });
+  });
+});
+
+describe("in-progress credits and grade shown (registered future-term courses)", () => {
+  const row = (grade: string, condition: string, credits: number) => ({ grade, credits, ...classifyApasCourse({ grade, condition, credits, notes: [] }) });
+  const courses = [row("AF", "IP", 4), row("SN", "IP", 3), row("AF", "FT", 4), row("A", "", 4), row("W", "", 3)];
+  it("counts this term's (IP) and registered future-term (FT) courses, like APAS's degree total", () => {
+    expect(apasInProgressCredits(courses)).toBe(11);
+  });
+  it("hides the grading basis on IP and FT rows and keeps real grades", () => {
+    expect(courses.map(apasGradeShown)).toEqual(["", "", "", "A", "W"]);
   });
 });
