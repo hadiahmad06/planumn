@@ -225,3 +225,39 @@ test("at 375px the banner and toast cause no horizontal overflow and stay on scr
   await page.getByRole("button", { name: "More plan actions" }).click();
   await expect(page.getByRole("menuitem", { name: "Download plan file" })).toBeVisible();
 });
+
+test("Delete forever asks first: Cancel keeps the plan, confirming removes it", async ({ stubbed: page }) => {
+  await startPlan(page, "Doomed plan");
+  await page.goto("/plans");
+  await page.getByRole("button", { name: "Move to bin" }).click();
+  await page.getByRole("radio", { name: /Recycle bin \(1\)/ }).click();
+
+  await page.getByRole("button", { name: "Delete forever" }).click();
+  const dialog = page.getByRole("dialog", { name: "Permanently delete “Doomed plan”?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Doomed plan" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete forever" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Doomed plan" })).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("radio", { name: /Recycle bin \(0\)/ }).click();
+  await expect(page.getByText("Your recycle bin is empty.")).toBeVisible();
+});
+
+test("on desktop the In your browser chip sits right after the title text, and works from the keyboard", async ({ stubbed: page }) => {
+  await startPlan(page, "Short");
+  const title = (await TITLE(page).boundingBox())!;
+  const chip = page.getByRole("button", { name: /In your browser/ });
+  const box = (await chip.boundingBox())!;
+  expect(box.x - (title.x + title.width)).toBeLessThan(24);
+  expect(box.x).toBeLessThan(title.x + 500);
+  await TITLE(page).press("Escape");
+  await chip.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("status").filter({ hasText: "Only saved in this browser." })).toBeVisible();
+});

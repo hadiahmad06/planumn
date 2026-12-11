@@ -69,8 +69,10 @@ export function UserMenu({
       {showSignIn && !loading && !user && (
         <div className="max-[419px]:hidden">
           <Button size="sm" icon={<UserIcon />} onClick={() => setModal("auth")}>
-            Sign in
-            {hasBrowserPlans && <span className="max-sm:hidden">to back up</span>}
+            <span>
+              Sign in
+              {hasBrowserPlans && <span className="max-sm:hidden"> to back up</span>}
+            </span>
           </Button>
         </div>
       )}

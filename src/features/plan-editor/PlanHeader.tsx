@@ -44,7 +44,7 @@ function EditableTitle({ title }: { title: string }) {
       placeholder="Untitled plan"
       aria-label="Plan title"
       maxLength={120}
-      className="min-w-0 flex-1 rounded-row bg-transparent text-[24px] leading-tight max-sm:w-full font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface"
+      className="min-w-0 rounded-row bg-transparent text-[24px] leading-tight [field-sizing:content] max-sm:w-full sm:max-w-[calc(100%-9rem)] sm:min-w-40 font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface"
     />
   );
 }

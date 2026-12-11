@@ -1,8 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Plan } from "@/domain/plan";
+import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { BrowserIcon } from "@/components/ui/icons";
+import { BrowserIcon, TrashIcon } from "@/components/ui/icons";
 import { PlanRow } from "./PlanRow";
 import { LocalPlanRepository, PLANS_INDEX_KEY, isLocalPlanId } from "./localRepository";
 
@@ -10,13 +12,14 @@ import { LocalPlanRepository, PLANS_INDEX_KEY, isLocalPlanId } from "./localRepo
  * Hadi's Claude, 2026-12-11. The "In your browser" section of My Plans: plans saved in this browser, with
  * rename, duplicate and the 30-day recycle bin. Signed out it is the whole list; signed in it stays
  * until those plans are backed up (a later PR) or deleted. Neutral styling: being in the browser is normal.
- * Deleting forever has no dialog: a plan has to be in the recycle bin first, which is the safety net.
+ * Deleting forever asks first (the browser holds the only copy) and only works on plans already in the recycle bin.
  */
 export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: ReactNode }) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [bin, setBin] = useState(false);
+  const [confirm, setConfirm] = useState<{ id: string; title: string } | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -110,9 +113,9 @@ export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: R
               onAction={(p, action) => {
                 const id = p.id;
                 if (!id || !isLocalPlanId(id)) return;
-                void perform((repo) =>
-                  action === "delete" ? repo.softDelete(id) : action === "recover" ? repo.recover(id) : repo.hardDelete(id),
-                );
+                // Irreversible, and the browser holds the only copy: ask first (same dialog as account plans).
+                if (action === "permanent") return setConfirm({ id, title: p.title.trim() || "Untitled plan" });
+                void perform((repo) => (action === "delete" ? repo.softDelete(id) : repo.recover(id)));
               }}
             />
           ))}
@@ -122,6 +125,31 @@ export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: R
       ) : (
         empty ?? <p className="py-6 text-text-secondary">No plans are saved in your browser.</p>
       )}
+      <Modal
+        open={Boolean(confirm)}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirm(null);
+        }}
+        title={`Permanently delete “${confirm?.title ?? ""}”?`}
+        description="This removes the selected plan data permanently. It cannot be recovered."
+      >
+        <div className="flex flex-wrap gap-3">
+          <Button variant="secondary" disabled={busy} onClick={() => setConfirm(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            icon={<TrashIcon />}
+            disabled={busy}
+            onClick={() => {
+              const target = confirm;
+              if (target) void perform((repo) => repo.hardDelete(target.id)).then(() => setConfirm(null));
+            }}
+          >
+            {busy ? "Deleting…" : "Delete forever"}
+          </Button>
+        </div>
+      </Modal>
     </section>
   );
 }
