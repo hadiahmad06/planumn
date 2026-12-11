@@ -52,20 +52,23 @@ export default function Page() {
           </section>
           <section>
             <h2 className="mb-2 text-xl font-semibold">Page-view analytics</h2>
+            {/* Hadi's Claude: Cloudflare Web Analytics replaced Vercel Analytics. */}
             <p>
-              Vercel Web Analytics measures page views and general usage. Before
-              sending a page URL, the app removes query strings and fragments
-              and replaces saved-plan IDs with a generic path. Plan contents,
-              transcript text and account email are not added to analytics
-              events. Hosting and service providers may process operational
-              request information under their own policies.
+              Cloudflare Web Analytics measures page views and general usage.
+              Cloudflare says it does not collect or use visitors&apos;
+              personal data and does not log query strings. The script isn&apos;t
+              loaded on sign-in or shared-plan pages, so sign-in codes and
+              shared plans never reach it. Plan contents, transcript text and
+              account email are not added to analytics events. Hosting and
+              service providers may process operational request information
+              under their own policies.
             </p>
             <p className="mt-2">
               <a
                 className="text-accent underline"
-                href="https://vercel.com/docs/analytics/privacy-policy"
+                href="https://developers.cloudflare.com/web-analytics/about/"
               >
-                Vercel Analytics privacy information
+                Cloudflare Web Analytics privacy information
               </a>{" "}
               ·{" "}
               <a

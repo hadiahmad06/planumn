@@ -126,14 +126,14 @@ describe("with the flag off, no link to /plan/apas renders", () => {
     expect(apasPath.test('"/plan/autosave"')).toBe(false);
   });
 
-  it("no file names /plan/apas except ApasImportLink (and analytics' list of paths, which is not a link)", () => {
+  it("no file names /plan/apas except ApasImportLink", () => {
     const root = path.resolve(__dirname, "../..");
     const files = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
         const p = path.join(dir, e.name);
         return e.isDirectory() ? files(p) : /\.(tsx?|jsx?)$/.test(e.name) && !/\.test\./.test(e.name) ? [p] : [];
       });
-    const allowed = [path.join("features", "apas", "ApasImportLink.tsx"), path.join("features", "marketing", "analytics.ts")];
+    const allowed = [path.join("features", "apas", "ApasImportLink.tsx")];
     // Comments may mention the path; code may not.
     const code = (f: string) =>
       readFileSync(f, "utf8")
@@ -144,9 +144,6 @@ describe("with the flag off, no link to /plan/apas renders", () => {
       .map((f) => path.relative(root, f))
       .sort();
     expect(naming).toEqual([...allowed].sort());
-    // analytics.ts only lists it among the paths it skips; it must never navigate there.
-    const analytics = readFileSync(path.join(root, allowed[1]), "utf8");
-    expect(analytics).not.toMatch(/(href|assign|push|replace|redirect|prefetch|location)\b[^\n]*\/plan\/apas/);
     // Every entry point that used to link there now goes through the gated link.
     for (const f of ["features/plans/MyPlans.tsx", "features/transcript/TranscriptImport.tsx", "features/catalog-changes/CatalogUpdates.tsx"])
       expect(readFileSync(path.join(root, f), "utf8")).toContain("<ApasImportLink");

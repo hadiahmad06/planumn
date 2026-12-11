@@ -62,3 +62,15 @@ test("no horizontal scroll on a phone", async ({ stubbed: page }) => {
   await page.goto("/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+/** Cloudflare Web Analytics (Hadi's Claude): the beacon is on public pages and off sign-in and share pages. */
+test("the Cloudflare beacon loads on the home page but not on /auth or /share", async ({ stubbed: page }) => {
+  const beacon = 'script[src="https://static.cloudflareinsights.com/beacon.min.js"]';
+  await page.goto("/");
+  await expect(page.locator(beacon)).toHaveAttribute("data-cf-beacon", /"token":"b2e48285a8b04e26aee0bbc6ada9b260"/);
+  for (const path of ["/auth", "/share"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator(beacon)).toHaveCount(0);
+  }
+});
