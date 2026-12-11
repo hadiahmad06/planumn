@@ -51,5 +51,6 @@ describe("in-progress credits and grade shown (registered future-term courses)",
   });
   it("hides the grading basis on IP and FT rows and keeps real grades", () => {
     expect(courses.map(apasGradeShown)).toEqual(["", "", "", "A", "W"]);
+    expect(apasGradeShown({ kind: "in-progress", grade: "B+" })).toBe("B+");
   });
 });

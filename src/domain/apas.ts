@@ -155,7 +155,11 @@ export function apasInProgressCredits(courses: readonly Pick<ApasCourse, "kind" 
   return courses.filter((c) => c.kind === "in-progress" || c.kind === "planned").reduce((n, c) => n + c.credits, 0);
 }
 
-/** The grade to show: in-progress and future-term rows hold the grading basis (A-F, S/N), not a grade. */
+/**
+ * The grade to show: in-progress and future-term rows hold the grading basis (A-F, S/N) in the grade
+ * column, not a grade, so a basis there is hidden. Any other value is shown as it is.
+ */
 export function apasGradeShown(c: Pick<ApasCourse, "kind" | "grade">): string {
-  return c.kind === "in-progress" || c.kind === "planned" ? "" : c.grade;
+  const basis = GRADING_BASES.has(c.grade.trim().toUpperCase());
+  return basis && (c.kind === "in-progress" || c.kind === "planned") ? "" : c.grade;
 }
