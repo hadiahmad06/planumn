@@ -82,3 +82,4 @@ export const ArrowLeftIcon = (p: IconProps) => <Icon {...p}><path d="M13 8H3.5M7
 export const FolderIcon = (p: IconProps) => <Icon {...p}><path d="M2.4 4.6c0-.6.5-1.1 1.1-1.1h2.7l1.4 1.6h4.9c.6 0 1.1.5 1.1 1.1v5.6c0 .6-.5 1.1-1.1 1.1H3.5c-.6 0-1.1-.5-1.1-1.1z" /></Icon>;
 export const CopyIcon = (p: IconProps) => <Icon {...p}><rect x="5.6" y="5.6" width="7.4" height="7.4" rx="1.4" /><path d="M10.4 5.6V4.4c0-.6-.5-1.1-1.1-1.1H4.5c-.6 0-1.1.5-1.1 1.1v4.8c0 .6.5 1.1 1.1 1.1h1.1" /></Icon>;
 export const MailIcon = (p: IconProps) => <Icon {...p}><rect x="2.4" y="3.6" width="11.2" height="8.8" rx="1.4" /><path d="M2.8 4.6L8 8.6l5.2-4" /></Icon>;
+export const BrowserIcon = (p: IconProps) => <Icon {...p}><rect x="2.2" y="3" width="11.6" height="10" rx="1.6" /><path d="M2.2 6h11.6M4.6 4.5h.1M6.5 4.5h.1" /></Icon>;

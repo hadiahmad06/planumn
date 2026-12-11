@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { UserIcon } from "@/components/ui/icons";
@@ -10,8 +10,25 @@ import { Modal } from "@/components/ui/Modal";
 import { AuthForm } from "./AuthForm";
 import { Settings } from "./Settings";
 import { useAuth } from "./useAuth";
+import { browserPlanCount } from "@/features/plans/cues";
+import { PLANS_INDEX_KEY } from "@/features/plans/localRepository";
 import { browserSupabase } from "./client";
 import { useRouter } from "next/navigation";
+
+/** Hadi's Claude: whether this browser holds plans (read after mount; refreshed when another tab changes them). */
+function useHasBrowserPlans() {
+  const [has, setHas] = useState(false);
+  useEffect(() => {
+    const read = () => setHas(browserPlanCount(window.localStorage) > 0);
+    read();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === PLANS_INDEX_KEY) read();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  return has;
+}
 
 /**
  * Written by Michael's Codex. Mounted by the editor and site navigation.
@@ -34,6 +51,7 @@ export function UserMenu({
   const { user, loading } = useAuth();
   const [modal, setModal] = useState<"auth" | "settings" | null>(null);
   const [error, setError] = useState("");
+  const hasBrowserPlans = useHasBrowserPlans();
   const item =
     "flex min-h-9 cursor-pointer items-center rounded-row px-3 py-2 outline-none focus:bg-accent-soft";
   async function signOut() {
@@ -51,7 +69,10 @@ export function UserMenu({
       {showSignIn && !loading && !user && (
         <div className="max-[419px]:hidden">
           <Button size="sm" icon={<UserIcon />} onClick={() => setModal("auth")}>
-            Sign in
+            <span>
+              Sign in
+              {hasBrowserPlans && <span className="max-sm:hidden"> to back up</span>}
+            </span>
           </Button>
         </div>
       )}

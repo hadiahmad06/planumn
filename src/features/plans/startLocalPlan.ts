@@ -1,6 +1,7 @@
 import type { Plan } from "@/domain/plan";
 import { useAuthStore } from "@/features/auth/useAuth";
 import { LocalPlanRepository, localPlanPath } from "./localRepository";
+import { markToastPending } from "./cues";
 
 /** Hadi's Claude, 2026-12-11. Resolves with the signed-in user once auth has settled (null when signed out). */
 function settledUser() {
@@ -19,6 +20,7 @@ function settledUser() {
 /** Create a new browser plan from `plan` (always a new one, never an overwrite). Returns its URL path. */
 export async function createLocalPlan(plan: Plan) {
   const saved = await new LocalPlanRepository(window.localStorage).save({ ...plan, id: null });
+  markToastPending(saved.id!, window.localStorage); // the editor shows its one "Saved in your browser" toast
   return localPlanPath(saved.id!);
 }
 

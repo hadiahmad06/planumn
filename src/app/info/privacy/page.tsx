@@ -33,10 +33,13 @@ export default function Page() {
               Planning without an account
             </h2>
             <p>
-              Your autosave and display preferences are stored in your browser.
-              Anyone using the same browser profile may be able to open that
-              autosave. Clearing browser site data removes the local copy.
-              Browser autosaves do not automatically appear on another device.
+              Without an account, your plans and display preferences are kept in
+              this browser&apos;s local storage; nothing is uploaded. Anyone
+              using the same browser profile may be able to open them. Clearing
+              browser site data removes them, and they do not appear in another
+              browser or on another device. You can download a plan as a
+              .planumn.json file from the plan editor and open it again from My
+              Plans.
             </p>
           </section>
           <section>
@@ -88,8 +91,9 @@ export default function Page() {
               after 30 days and can be recovered before that deadline. You can
               permanently remove individual deleted plans or clear the bin
               earlier. Automatic removal after the deadline depends on the
-              configured backend cleanup. Clearing local browser data removes
-              browser autosaves.
+              configured backend cleanup. Plans kept in your browser have a
+              recycle bin there too, and clearing local browser data removes
+              them.
             </p>
             <p className="mt-2">
               Account deletion is available in Settings when enabled by the

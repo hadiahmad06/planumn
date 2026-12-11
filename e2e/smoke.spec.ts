@@ -107,7 +107,7 @@ test("reload: the browser autosave restores the plan", async ({ stubbed: page })
   await page.getByRole("combobox", { name: "Search courses" }).fill(COURSES.csci2011.code);
   await page.getByRole("button", { name: `Add ${COURSES.csci2011.code} to ${label(fall)}`, exact: true }).click();
   await expect(card(page, fall, COURSES.csci2011)).toBeVisible();
-  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved in your browser/ })).toBeVisible();
 
   // The new plan moved to /plan/local/<uuid> when it started, so a reload resumes it with no replace prompt.
   await expect(page).toHaveURL(/\/plan\/local\/[0-9a-f-]{36}$/);
@@ -154,7 +154,7 @@ test("share link opens a read-only /share# view", async ({ stubbed: page }) => {
   // Edit after sharing, so the browser autosave differs from the snapshot.
   await page.getByRole("textbox", { name: "Plan title" }).fill("Local edits");
   await page.getByRole("textbox", { name: "Plan title" }).press("Enter");
-  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved in your browser/ })).toBeVisible();
   const editorUrl = page.url();
   const key = planKey(SEEDED_ID);
   const autosave = () => page.evaluate((k) => localStorage.getItem(k), key);

@@ -196,7 +196,11 @@ export class LocalPlanRepository implements PlanRepository {
   async recover(id: string) {
     await this.schedule(id, null);
   }
+  /** Only a plan already in the recycle bin can be removed for good; anything else is refused and kept. */
   async hardDelete(id: string) {
+    const plan = this.readPlan(id); // throws for a damaged plan: keep it
+    if (plan && !plan.deletion_scheduled_at)
+      throw new Error("Move this plan to the recycle bin before deleting it permanently.");
     this.storage.removeItem(planKey(id));
     this.writeIndex(this.readIndex().filter((e) => e.id !== id));
   }

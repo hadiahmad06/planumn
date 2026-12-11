@@ -76,6 +76,10 @@ describe("LocalPlanRepository", () => {
     expect(await repo.list()).toEqual([]);
     expect(store.getItem(planKey(a.id!))).toBeNull();
     const b = await repo.save(titled("B"));
+    await expect(repo.hardDelete(b.id!)).rejects.toThrow("recycle bin");
+    expect(store.getItem(planKey(b.id!))).not.toBeNull();
+    expect((await repo.list()).map((p) => p.id)).toEqual([b.id]);
+    await repo.softDelete(b.id!);
     await repo.hardDelete(b.id!);
     expect(await repo.list()).toEqual([]);
     expect(store.getItem(planKey(b.id!))).toBeNull();

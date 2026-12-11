@@ -31,7 +31,7 @@ test("calls to action are real buttons that go where they say", async ({ stubbed
   expect(box.height).toBeGreaterThanOrEqual(44);
   await expect(start).toHaveAttribute("href", "/plan/new");
   await expect(page.getByRole("link", { name: "Import a transcript" }).first()).toHaveAttribute("href", "/plan/import");
-  await expect(page.getByRole("link", { name: "Resume browser autosave" })).toHaveAttribute("href", "/plan/autosave");
+  await expect(page.getByRole("link", { name: "Plans in your browser" })).toHaveAttribute("href", "/plans");
   await expect(page.getByRole("button", { name: "Watch demo" })).toBeVisible();
 
   // Keyboard focus shows a ring.

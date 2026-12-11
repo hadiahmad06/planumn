@@ -32,6 +32,7 @@ import { PlanHeader } from "./PlanHeader";
 import { Schedule } from "./Schedule";
 import { hoverCourse, planActions, useEditorUi, usePlanStore } from "./store";
 import { TopBar } from "./TopBar";
+import { BrowserPlanBanner, BrowserPlanToast } from "@/features/plans/BrowserPlanCues";
 
 // Prefer the droppable under the pointer; fall back to overlap (keyboard drags have no pointer).
 // An overlay that cancels drops (the search dropdown) wins over the semesters underneath it.
@@ -156,6 +157,8 @@ export function PlanEditor({ initialPlan }: { initialPlan: Plan }) {
                 {/* Page heading for screen readers; the visible title is the editable field below (#144). */}
                 <h1 className="sr-only">{plan.title.trim() || "Untitled plan"}</h1>
                 <PlanHeader plan={plan} />
+                {/* Hadi's Claude: plans saved in the browser say so, quietly; the banner can be dismissed. */}
+                <BrowserPlanBanner key={plan.id ?? "new"} plan={plan} />
                 {mobile && <MobileRailSection plan={plan} />}
                 <Schedule plan={plan} />
               </div>
@@ -165,6 +168,7 @@ export function PlanEditor({ initialPlan }: { initialPlan: Plan }) {
       </div>
       <DragOverlay dropAnimation={null}>{dragging != null && <DragPreview id={dragging} />}</DragOverlay>
       <PreviewLayer />
+      <BrowserPlanToast planId={plan?.id} />
     </DndContext>
   );
 }
