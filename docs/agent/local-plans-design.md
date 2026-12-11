@@ -2,8 +2,10 @@
 
 > Written by **Hadi's Claude**, 2026-12-11. Design for Hadi's approval; no code yet.
 > Hadi's direction: signed-out students get a full list of plans, sign-in becomes optional backup and sync,
-> and it must be clear that plans aren't backed up **without** asking the student to acknowledge anything:
-> no confirm buttons, no modals, no dismiss-to-continue banners. Visual cues only.
+> and it must be clear that plans aren't backed up **without** asking the student to acknowledge anything.
+> No confirm buttons and no modals. Revised 2026-12-11 after Hadi's review:
+> - toasts are fine if they show a visible timer;
+> - a thin banner is fine if it has "Don't show this again" and an × button.
 
 ## Why
 
@@ -44,7 +46,7 @@ in is the only way to have two plans, which is a lot to ask of someone trying th
 
 ## Making "not backed up" clear without obstructing
 
-Each cue is passive: it informs and never needs a click to get past.
+Nothing needs a click to get past. The toast leaves by itself, and the banner can be ignored.
 
 | Where | Cue |
 |---|---|
@@ -54,10 +56,36 @@ Each cue is passive: it informs and never needs a click to get past.
 | **Top bar, signed out with device plans** | The "Sign in" button reads **"Sign in to back up"**. Same button and same place: no modal, no badge. |
 | **Plan file actions** | "Download plan file" sits next to "Export PDF", so a manual backup is one obvious click away. |
 
+### Toast, once per new device plan
+
+- **When:** a plan is first saved on the device, whether new, imported or copied from a share link.
+- **Where:** bottom corner. On phones it sits above the plan's bottom edge, clear of the schedule.
+- **Text:** "Saved on this device. Sign in to back it up.", with "Sign in" as a link.
+- **Timer:** a thin bar along the toast's bottom edge shrinks over about 6 seconds, then the toast goes.
+  - It pauses while the pointer is over the toast or it has keyboard focus. That meets WCAG 2.2.1,
+    timing adjustable.
+  - It has an × to close early.
+  - With reduced motion, the bar is shown static, and the toast still leaves after the time.
+- **Announced:** through a polite live region, without moving focus.
+- **Not repeated:** it doesn't come back on reload or on later edits to that plan.
+
+### Thin banner, in the editor for device plans
+
+- **Shape:** one line, about 36px, at the top of the schedule area, under the plan header. Neutral
+  colour, not a warning colour, and it doesn't cover anything.
+- **Text:** "This plan is only saved on this device." with links to **Sign in to back up** and
+  **Download plan file**.
+- **Controls:** **Don't show this again** and an **×** button.
+  - × hides it for this plan until the next visit, stored in sessionStorage.
+  - "Don't show this again" hides it on every device plan in this browser, stored in localStorage.
+  - Focus moves to the plan heading afterwards, so keyboard users aren't left on a removed button.
+- **Mobile:** the links shorten to "Sign in" and "Download". The buttons stay at least 24px.
+- **Persistence:** the chip and save-status cues stay even after the banner is turned off, so the
+  information never disappears entirely.
+
 **Not included, on purpose:**
-- toasts after N edits;
 - "I understand" checkboxes;
-- interstitials before creating a plan;
+- modals before creating a plan;
 - red or warning styling.
 
 Being stored on the device is a normal state, not an error.
@@ -118,6 +146,7 @@ Being stored on the device is a normal state, not an error.
 2. **My Plans and the cues:**
    - signed-out My Plans list (rename, duplicate, recycle bin, purge);
    - the "This device" chip and tooltip;
+   - the timed toast and the thin banner with "Don't show this again" and ×;
    - "Sign in to back up";
    - the "On this device" heading and caption;
    - download and open a plan file;
