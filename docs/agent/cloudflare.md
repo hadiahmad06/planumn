@@ -48,7 +48,7 @@ Not yet run on Cloudflare itself:
 
   That's roughly 450 such reads a day. If usage gets near the limit, move title search to FTS5 or an in-memory index per isolate.
 - **Experimental vinext feature:** vinext reports `cacheComponents` as experimental. `partialPrefetching` is a Next.js-only setting.
-- **Vercel Analytics:** it only collects data on Vercel. Remove it at cutover, or replace it with Cloudflare Web Analytics.
+- **Analytics (Hadi's Claude, 2026-12-11):** Vercel Analytics is removed. `CloudflareBeacon` (`src/features/marketing`) loads the Cloudflare Web Analytics beacon with the public planu.mn site token, except on `/auth/*` and `/share` (see `beaconRoutes.ts`). The zone's automatic injection setting is on, but it does not add the beacon to Worker responses, so the app has to include it. Cloudflare documents that it drops query strings; it does not say what it does with URL fragments, hence the exclusions.
 
 ## Setup and cutover
 

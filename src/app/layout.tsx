@@ -1,9 +1,10 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { THEME_BOOTSTRAP } from "@/features/theme/preferences";
 import { ThemeController } from "@/features/theme/ThemeController";
-import { SiteAnalytics } from "@/features/marketing/SiteAnalytics";
+import { CloudflareBeacon } from "@/features/marketing/CloudflareBeacon";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
@@ -48,7 +49,9 @@ export default function RootLayout({
       <body className="min-h-full">
         <ThemeController />
         {children}
-        <SiteAnalytics />
+        <Suspense fallback={null}>
+          <CloudflareBeacon />
+        </Suspense>
       </body>
     </html>
   );
