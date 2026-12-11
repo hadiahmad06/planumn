@@ -28,9 +28,21 @@ export function SaveStatus() {
     >
       {status === "conflict" ? (
         <>
-          Changed in another tab
+          <strong className="font-semibold text-warning">
+            Not saved: changed in another tab
+          </strong>
           <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>
             Reload
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              useSaveState.setState({ status: "pending", error: null });
+              retry();
+            }}
+          >
+            Keep this version
           </Button>
         </>
       ) : status === "error" ? (
@@ -43,7 +55,9 @@ export function SaveStatus() {
       ) : status === "pending" || status === "saving" ? (
         "Saving…"
       ) : status === "saved" ? (
-        `${local ? "Saved in your browser" : "Saved"}${minutes ? ` ${minutes} min ago` : " just now"}`
+        state.updatedElsewhere
+          ? "Updated from another tab"
+          : `${local ? "Saved in your browser" : "Saved"}${minutes ? ` ${minutes} min ago` : " just now"}`
       ) : local ? (
         "Saves in your browser"
       ) : (

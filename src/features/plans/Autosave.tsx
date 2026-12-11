@@ -62,11 +62,24 @@ export function Autosave() {
       }
     }
     // Another tab wrote the plan open here (or removed it): stop saving over it and say so.
+    // With nothing unsaved here, take the other tab's version. With unsaved edits, pause and let the
+    // student choose: "Reload" (theirs) or "Keep this version" (SaveStatus).
     function storageChanged(event: StorageEvent) {
       const id = usePlanStore.getState().plan?.id;
       if (event.storageArea !== window.localStorage || !isLocalPlanId(id)) return;
       if (event.key !== null && event.key !== planKey(id)) return;
-      useSaveState.setState({ status: "conflict", error: null });
+      const unsaved = () => ["pending", "saving", "error", "conflict"].includes(useSaveState.getState().status);
+      const pause = () => useSaveState.setState({ status: "conflict", error: null });
+      if (unsaved()) return pause();
+      new LocalPlanRepository(window.localStorage)
+        .get(id)
+        .then((stored) => {
+          if (usePlanStore.getState().plan?.id !== id) return;
+          if (!stored || unsaved()) return pause();
+          usePlanStore.getState().loadPlan(stored);
+          useSaveState.setState({ status: "saved", savedAt: stored.last_updated, updatedElsewhere: true, error: null });
+        })
+        .catch(pause);
     }
     window.addEventListener("beforeunload", beforeUnload);
     window.addEventListener("storage", storageChanged);

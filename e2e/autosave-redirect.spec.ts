@@ -129,19 +129,63 @@ test("After starting a plan, going back and starting another works", async ({ st
   await expect(SEARCH(page)).toBeVisible();
 });
 
-test("a plan changed in another tab says so and is not overwritten", async ({ stubbed: page }) => {
+/** Two tabs on one new plan; the second tab has already renamed it to "Edited in tab two". */
+async function twoTabs(page: Page, dirty: boolean) {
   await page.goto("/plan/new");
   await expect(page).toHaveURL(LOCAL_URL);
   await expect(SEARCH(page)).toBeVisible();
-  const url = page.url();
+  const title = page.getByRole("textbox", { name: "Plan title" });
+  if (dirty) {
+    // Writes fail in this tab, so its edit stays unsaved.
+    await page.evaluate(() => {
+      const w = window as unknown as { failWrites: boolean };
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k: string, v: string) {
+        if (w.failWrites) throw new Error("Quota exceeded");
+        return setItem.call(this, k, v);
+      };
+      w.failWrites = true;
+    });
+    await title.fill("Edited in tab one");
+    await title.press("Enter");
+    await expect(page.getByText("Quota exceeded")).toBeVisible();
+  }
   const other = await page.context().newPage();
-  await other.goto(url);
-  await expect(other.getByRole("textbox", { name: "Plan title" })).toBeVisible();
-  await other.getByRole("textbox", { name: "Plan title" }).fill("Edited in tab two");
-  await other.getByRole("textbox", { name: "Plan title" }).press("Enter");
+  await other.goto(page.url());
+  const otherTitle = other.getByRole("textbox", { name: "Plan title" });
+  await expect(otherTitle).toBeVisible();
+  await otherTitle.fill("Edited in tab two");
+  await otherTitle.press("Enter");
   await expect(other.getByText(/^Saved in your browser/)).toBeVisible();
-  await expect(page.getByText("Changed in another tab")).toBeVisible();
+  return title;
+}
+
+test("a plan changed in another tab with nothing unsaved here updates by itself", async ({ stubbed: page }) => {
+  const title = await twoTabs(page, false);
+  await expect(page.getByText("Updated from another tab")).toBeVisible();
+  await expect(title).toHaveValue("Edited in tab two");
+  await expect(page.getByRole("button", { name: "Keep this version" })).toHaveCount(0);
+});
+
+test("with unsaved edits, another tab's change pauses saving; Reload takes the other tab's version", async ({ stubbed: page }) => {
+  const title = await twoTabs(page, true);
+  await expect(page.getByText("Not saved: changed in another tab")).toBeVisible();
+  await expect(page.getByText(/^Saved/)).toHaveCount(0);
+  await page.evaluate(() => ((window as unknown as { failWrites: boolean }).failWrites = false));
   await page.getByRole("button", { name: "Reload" }).click();
-  await expect(page.getByRole("textbox", { name: "Plan title" })).toHaveValue("Edited in tab two");
+  await expect(title).toHaveValue("Edited in tab two");
   expect((await storedPlan(page))?.title).toBe("Edited in tab two");
+});
+
+test("with unsaved edits, Keep this version writes this tab's plan over the other and resumes saving", async ({ stubbed: page }) => {
+  const title = await twoTabs(page, true);
+  await expect(page.getByText("Not saved: changed in another tab")).toBeVisible();
+  await page.evaluate(() => ((window as unknown as { failWrites: boolean }).failWrites = false));
+  await page.getByRole("button", { name: "Keep this version" }).click();
+  await expect(page.getByText(/^Saved in your browser/)).toBeVisible();
+  await expect(title).toHaveValue("Edited in tab one");
+  expect((await storedPlan(page))?.title).toBe("Edited in tab one");
+  await title.fill("Edited again");
+  await title.press("Enter");
+  await expect.poll(async () => (await storedPlan(page))?.title).toBe("Edited again");
 });

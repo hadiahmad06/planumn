@@ -43,6 +43,7 @@ export function connectAutosave(owner: string | null, repo: PlanRepository) {
     status: "idle",
     savedAt: null,
     local: !owner,
+    updatedElsewhere: false,
     error: null,
   });
   async function flush() {
@@ -76,6 +77,7 @@ export function connectAutosave(owner: string | null, repo: PlanRepository) {
         });
         applyingMeta = false;
         useSaveState.setState({
+          updatedElsewhere: false,
           status: queued ? "pending" : "saved",
           savedAt: saved.last_updated,
         });
