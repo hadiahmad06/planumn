@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
 import { ArrowLeftIcon, ArrowRightIcon, HistoryIcon, UploadIcon } from "@/components/ui/icons";
 import { LocalPlanRepository } from "@/features/plans/localRepository";
@@ -17,6 +17,34 @@ export function TranscriptImport() {
   const [existing, setExisting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
+  // Keyboard focus (#218): the submit button is disabled while the PDF is read, which drops focus to <body>.
+  // Move it to the status line, then to the result heading or the error, and into the plan once opened.
+  // Hadi's Claude, 2026-12-10.
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const resultRef = useRef<HTMLHeadingElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  // A file picked before hydration never fired React's onChange, which would leave "Find my courses"
+  // disabled with a file visibly chosen. Pick it up from the input on mount.
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const picked = inputRef.current?.files?.[0];
+    if (picked) setFile(picked);
+  }, []);
+  useEffect(() => {
+    if (pending) statusRef.current?.focus();
+    else if (result) resultRef.current?.focus();
+    else if (error) errorRef.current?.focus();
+  }, [pending, result, error]);
+  useEffect(() => {
+    if (!opened) return;
+    const id = requestAnimationFrame(() => {
+      const heading = document.querySelector<HTMLElement>("main h1");
+      if (!heading) return;
+      heading.tabIndex = -1;
+      heading.focus();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [opened]);
   useEffect(() => {
     void Promise.resolve()
       .then(() => new LocalPlanRepository(window.localStorage).get("autosave"))
@@ -88,6 +116,7 @@ export function TranscriptImport() {
         </label>
         <input
           id="transcript"
+          ref={inputRef}
           type="file"
           accept="application/pdf,.pdf"
           required
@@ -103,16 +132,16 @@ export function TranscriptImport() {
         </Button>
       </form>
       {error && (
-        <p role="alert" className="text-danger">
+        <p ref={errorRef} tabIndex={-1} role="alert" className="text-danger focus:outline-none">
           {error}
         </p>
       )}
       {pending && (
-        <p role="status">Reading the PDF and matching course codes…</p>
+        <p ref={statusRef} tabIndex={-1} role="status" className="focus:outline-none">Reading the PDF and matching course codes…</p>
       )}
       {result && (
         <section aria-label="Import review" className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 ref={resultRef} tabIndex={-1} className="text-xl font-semibold focus:outline-none">
             {result.matched} course entries matched
           </h2>
           <p>
@@ -151,9 +180,11 @@ export function TranscriptImport() {
             >
               Open imported plan
             </Button>
-            <ButtonLink href="/plan/autosave" variant="secondary" icon={<HistoryIcon />}>
-              Keep existing autosave
-            </ButtonLink>
+            {existing && (
+              <ButtonLink href="/plan/autosave" variant="secondary" icon={<HistoryIcon />}>
+                Keep existing autosave
+              </ButtonLink>
+            )}
           </div>
         </section>
       )}
