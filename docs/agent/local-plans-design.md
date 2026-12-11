@@ -1,4 +1,7 @@
-# Plans on this device (signed-out plan list)
+# Plans saved in the browser (signed-out plan list)
+
+> User-facing wording says "in your browser", not "this device" (Hadi, 2026-12-11). "Device plan" below is
+> internal shorthand only.
 
 > Written by **Hadi's Claude**, 2026-12-11. Design for Hadi's approval; no code yet.
 > Hadi's direction: signed-out students get a full list of plans, sign-in becomes optional backup and sync,
@@ -33,8 +36,8 @@ in is the only way to have two plans, which is a lot to ask of someone trying th
   browser.
 
 **Signing in**
-- Nothing is uploaded automatically. If this device has plans, My Plans shows them under **On this
-  device**, each with a **Back up to your account** action, plus **Back up all** in the section header.
+- Nothing is uploaded automatically. If this device has plans, My Plans shows them under **In your
+  browser**, each with a **Back up to your account** action, plus **Back up all** in the section header.
 - These are ordinary buttons the student can ignore; nothing blocks the page.
 - Not uploading automatically matters on shared and lab computers, where the plans in the browser
   may belong to someone else.
@@ -50,9 +53,9 @@ Nothing needs a click to get past. The toast leaves by itself, and the banner ca
 
 | Where | Cue |
 |---|---|
-| **Save status** under the plan title | Shows **"Saved on this device"** with a small device icon, where it says "Saved in this browser" today. Account plans say **"Saved to your account"** with a cloud icon. The difference is visible on every edit. |
-| **Title row** | A small neutral **"This device"** chip next to the plan title, not a warning colour. On hover or focus, a tooltip (the existing `InfoTip`) says: "Only saved in this browser. Clearing browser data or switching devices loses it. Sign in to back it up." Nothing pops up by itself. |
-| **My Plans, signed out** | The list is headed **"On this device"** with the device icon and one quiet caption: "Plans here aren't backed up. Download a plan file, or sign in to keep them in your account." |
+| **Save status** under the plan title | Shows **"Saved in your browser"** with a small browser icon (today it says "Saved in this browser"). Account plans say **"Saved to your account"** with a cloud icon. The difference is visible on every edit. |
+| **Title row** | A small neutral **"In your browser"** chip next to the plan title, not a warning colour. On hover or focus, a tooltip (the existing `InfoTip`) says: "Only saved in this browser. Clearing browser data or using another browser or device won't have it. Sign in to back it up." Nothing pops up by itself. |
+| **My Plans, signed out** | The list is headed **"In your browser"** with the browser icon and one quiet caption: "Plans here aren't backed up. Download a plan file, or sign in to keep them in your account." |
 | **Top bar, signed out with device plans** | The "Sign in" button reads **"Sign in to back up"**. Same button and same place: no modal, no badge. |
 | **Plan file actions** | "Download plan file" sits next to "Export PDF", so a manual backup is one obvious click away. |
 
@@ -60,7 +63,7 @@ Nothing needs a click to get past. The toast leaves by itself, and the banner ca
 
 - **When:** a plan is first saved on the device, whether new, imported or copied from a share link.
 - **Where:** bottom corner. On phones it sits above the plan's bottom edge, clear of the schedule.
-- **Text:** "Saved on this device. Sign in to back it up.", with "Sign in" as a link.
+- **Text:** "Saved in your browser. Sign in to back it up.", with "Sign in" as a link.
 - **Timer:** a thin bar along the toast's bottom edge shrinks over about 6 seconds, then the toast goes.
   - It pauses while the pointer is over the toast or it has keyboard focus. That meets WCAG 2.2.1,
     timing adjustable.
@@ -73,7 +76,7 @@ Nothing needs a click to get past. The toast leaves by itself, and the banner ca
 
 - **Shape:** one line, about 36px, at the top of the schedule area, under the plan header. Neutral
   colour, not a warning colour, and it doesn't cover anything.
-- **Text:** "This plan is only saved on this device." with links to **Sign in to back up** and
+- **Text:** "This plan is only saved in your browser." with links to **Sign in to back up** and
   **Download plan file**.
 - **Controls:** **Don't show this again** and an **×** button.
   - × hides it for this plan until the next visit, stored in sessionStorage.
@@ -140,15 +143,15 @@ Being stored on the device is a normal state, not an error.
    - `/plan/new`, transcript import, APAS import and share-copy create new plans, with no prompts or
      replace checkboxes;
    - migration plus the `/plan/autosave` redirect;
-   - save status says "Saved on this device".
+   - save status says "Saved in your browser".
    - e2e: start two plans and both survive a reload; import adds a plan and doesn't replace one; the
      migration keeps an old autosave.
 2. **My Plans and the cues:**
    - signed-out My Plans list (rename, duplicate, recycle bin, purge);
-   - the "This device" chip and tooltip;
+   - the "In your browser" chip and tooltip;
    - the timed toast and the thin banner with "Don't show this again" and ×;
    - "Sign in to back up";
-   - the "On this device" heading and caption;
+   - the "In your browser" heading and caption;
    - download and open a plan file;
    - the multi-tab notice.
 3. **Back up to account:**
@@ -163,8 +166,8 @@ Each has a default that work proceeds on unless you say otherwise.
 1. **After backing up, remove the device copy?** Default: **yes**, so there are never two diverging
    copies.
 2. **Recycle bin for device plans** (30 days, like account plans)? Default: **yes**.
-3. **Signed-in students:** keep showing an "On this device" section in My Plans until those plans are
+3. **Signed-in students:** keep showing an "In your browser" section in My Plans until those plans are
    backed up or deleted? Default: **yes**.
 4. **Plan file format:** a `.planumn.json` file holding the same plan JSON as storage. Default: **yes**.
-5. **Chip wording:** "This device", or "On this device", or "Not backed up"? Default: **"This device"**.
+5. **Chip wording:** settled by Hadi on 2026-12-11: user-facing text says "in your browser", never "this device".
    The tooltip carries the detail.
