@@ -477,6 +477,23 @@
   }
 
   /**
+   * How many declared programs "Run Declared Programs" will run (Hadi's Claude): the rows of the create page's table whose
+   * header has "Degree Program". textContent only. null when the page shows no such table or rows.
+   */
+  function declaredPrograms() {
+    const run = document.querySelector("#runAudit");
+    const section = run && run.closest ? run.closest("form, fieldset, section") : null;
+    const tables = [...document.querySelectorAll("table")].map((t) => {
+      const trs = [...t.querySelectorAll("tr")];
+      const head = trs.find((tr) => tr.querySelector("th")) ?? null;
+      const headers = head ? [...head.querySelectorAll("th, td")].map((c) => String(c.textContent ?? "")) : [];
+      const rows = trs.filter((tr) => tr !== head).map((tr) => String(tr.querySelector("td, th")?.textContent ?? ""));
+      return { headers, rows, inSection: Boolean(section && section.contains(t)) };
+    });
+    return A.declaredCount(tables);
+  }
+
+  /**
    * #201 (Hadi's Claude): resolves true once test() holds, false after ms or when Stop was pressed. A poll, so a page that
    * renders late still counts; it is counted in ticks as well as clock time, so a throttled background tab can't shorten it.
    */
@@ -542,7 +559,9 @@
         return stop("Couldn't find APAS's Run Declared Programs button", "error", "Run it yourself, open the audit, then click Send.");
       }
       const run = document.querySelector("#runAudit");
-      if (!(await save({ ...auto, phase: "wait", startedAt: Date.now(), tries: 0 }))) return;
+      // How many audits this click creates (null: the page shows no declared-programs table), so the wait knows when all are there.
+      const expected = declaredPrograms();
+      if (!(await save({ ...auto, phase: "wait", startedAt: Date.now(), tries: 0, expected }))) return;
       markFocus(); // APAS navigates on its own after this click
       run.click();
       // If APAS doesn't move on by itself, go to the list where finished audits appear.
@@ -551,20 +570,26 @@
     }
 
     // 3. Wait on the list until the audits this run created have all appeared (the completeness rule, heuristics.md section 8:
-    // the set of new audits is unchanged across A.SETTLE_LOADS list loads in a row after the first one appears; at the
-    // timeout, whatever appeared is sent). Then queue them: degree programs first.
+    // as many new audits as declared programs when the create page showed that count; otherwise the set of new audits is
+    // unchanged across A.SETTLE_LOADS list loads in a row after the first one appears; at the timeout, whatever appeared is sent). Then queue them: degree programs first.
     if (auto.phase === "wait") {
       if (kind !== "list") return retryStep(auto, 2, "the list of your audits", () => go(`${A.LIST_PATH}?autoPoll=true`));
       let busy = false;
       let first = true; // the first look on this page is a load; the 2 s polls after it are not
       let seen = auto.seen ?? null; // { ids, stable }, saved so it survives the reloads
       let shown = -1;
+      const expected = typeof auto.expected === "number" && auto.expected > 0 ? Math.min(Math.floor(auto.expected), A.MAX_BATCH) : null;
       let finishing = false; // the set is complete: no more reloads
       const render = (n) => {
         shown = n;
-        show(n ? `${n} ${n === 1 ? "audit is" : "audits are"} ready so far` : "Waiting for APAS to finish your audit", [stopButton], {
+        const title = !n
+          ? "Waiting for APAS to finish your audit"
+          : expected
+            ? `${n} of ${expected} ${expected === 1 ? "audit" : "audits"} ready`
+            : `${n} ${n === 1 ? "audit is" : "audits are"} ready so far`;
+        show(title, [stopButton], {
           tone: "work",
-          detail: `${n ? "Checking whether APAS adds more. " : "This can take a few minutes. "}We reload APAS's list every ${(A.RELOAD_MS * 3) / 1000}\u00a0seconds.`,
+          detail: `${n ? (expected ? "Waiting for the rest. " : "Checking whether APAS adds more. ") : "This can take a few minutes. "}We reload APAS's list every ${(A.RELOAD_MS * 3) / 1000}\u00a0seconds.`,
           steps: stepsAt(2),
           timerFrom: auto.startedAt ?? Date.now(),
         });
@@ -590,7 +615,7 @@
           }
           return false;
         }
-        const next = A.settle(seen, fresh.map((r) => r.id), isLoad);
+        const next = A.complete(seen, fresh.map((r) => r.id), isLoad, expected);
         if (next.done || timedOut) {
           finishing = true;
           const queue = fresh.map((r) => ({ id: r.id, program: r.program || "APAS audit", href: r.href }));
