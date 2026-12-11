@@ -146,12 +146,13 @@ export function BrowserPlanBanner({ plan }: { plan: Plan }) {
           outcome.reason === "in-progress"
             ? "This plan is already being backed up."
             : "This plan is no longer in your browser.";
-        setState({ working: false, error: outcome.reason === "gone", message });
-        announceBackup(message);
+        const error = outcome.reason === "gone";
+        setState({ working: false, error, message });
+        // An error is spoken once, by its visible role="alert"; only calm messages go to the live region.
+        if (!error) announceBackup(message);
       } else if (!outcome.removed) {
         const message = backupProblemMessage(outcome.problem);
         setState({ working: false, error: true, message });
-        announceBackup(message);
       } else {
         // Keep editing in the account copy: swap the store over before leaving, so autosave never rewrites the browser copy
         // (the moved plan is also marked retired, so a stale snapshot is dropped).
@@ -163,7 +164,6 @@ export function BrowserPlanBanner({ plan }: { plan: Plan }) {
       }
     } catch {
       setState({ working: false, error: true, message: BACKUP_FAILED });
-      announceBackup(BACKUP_FAILED);
     }
   }
   return (

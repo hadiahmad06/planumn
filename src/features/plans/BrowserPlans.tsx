@@ -116,10 +116,11 @@ export function BrowserPlans({
         moved = outcome.cloud.id ? [outcome.cloud.id] : [];
       }
       if (outcome.kind === "skipped") setResult(message);
-      announceBackup(outcome.kind === "done" && !outcome.problem ? "Backed up to your account" : message);
+      // A row problem is spoken once, by the row's visible alert; only the calm outcomes use the live region.
+      if (outcome.kind === "skipped") announceBackup(message);
+      else if (!outcome.problem) announceBackup("Backed up to your account");
     } catch {
       setRowErrors((errors) => ({ ...errors, [id]: BACKUP_FAILED }));
-      announceBackup(BACKUP_FAILED);
     } finally {
       setUploading(null);
       await refresh();

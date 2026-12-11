@@ -25,7 +25,7 @@ export function SaveStatus() {
   return (
     <span
       role="status"
-      className={`inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-2 ${status === "error" ? "text-danger" : "text-text-secondary"}`}
+      className={`inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-2 ${status === "error" ? "text-danger max-sm:basis-full max-sm:flex-nowrap max-sm:items-start" : "text-text-secondary"}`}
     >
       {status === "conflict" ? (
         <>
@@ -49,8 +49,11 @@ export function SaveStatus() {
         </>
       ) : status === "error" ? (
         <>
-          {error || "Saving failed."}
-          <Button variant="secondary" size="sm" onClick={retry}>
+          {/* A long message (storage full) stays in the header: three lines at most on a phone, the rest in the tooltip. */}
+          <span className="min-w-0 max-sm:flex-1 max-sm:line-clamp-3" title={error || undefined}>
+            {error || "Saving failed."}
+          </span>
+          <Button variant="secondary" size="sm" onClick={retry} className="shrink-0">
             Retry save
           </Button>
         </>
