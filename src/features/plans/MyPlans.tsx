@@ -321,7 +321,7 @@ export function MyPlans() {
           ) : (
             <EmptyPlans />
           )}
-          <BrowserPlans signedIn />
+          <BrowserPlans signedIn onBackedUp={() => void refresh().catch(() => {})} />
         </>
       )}
       <Modal

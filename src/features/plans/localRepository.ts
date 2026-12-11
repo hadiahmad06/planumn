@@ -1,6 +1,7 @@
 import type { Plan } from "@/domain/plan";
 import type { PlanRepository } from "@/contracts/plan-repository";
 import { isPlan } from "./validation";
+import { requestPersistentStorage } from "./persistentStorage";
 
 /** Legacy single-autosave key (migrated into the first browser plan) and the 2025 `plan` key. */
 export const AUTOSAVE_KEY = "planumn:autosave:v1";
@@ -182,6 +183,7 @@ export class LocalPlanRepository implements PlanRepository {
     };
     if (!isPlan(local)) throw new Error("The plan could not be saved.");
     this.put(local);
+    requestPersistentStorage(this.storage); // silent, once per browser, never prompts
     return local;
   }
 
@@ -195,6 +197,14 @@ export class LocalPlanRepository implements PlanRepository {
   }
   async recover(id: string) {
     await this.schedule(id, null);
+  }
+  /**
+   * Removes a plan from the browser without the recycle bin. Only for a plan that was just backed up to
+   * the account (`backup.ts`): the cloud copy is the one that remains.
+   */
+  async remove(id: string) {
+    this.storage.removeItem(planKey(id));
+    this.writeIndex(this.readIndex().filter((e) => e.id !== id));
   }
   /** Only a plan already in the recycle bin can be removed for good; anything else is refused and kept. */
   async hardDelete(id: string) {

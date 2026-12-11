@@ -9,6 +9,7 @@ import { CatalogUpdates } from "@/features/catalog-changes/CatalogUpdates";
 import { ExportPlanButton, ExportStatus, useExportPlan } from "@/features/export/ExportPlanButton";
 import type { Plan } from "@/domain/plan";
 import { SaveStatus } from "@/features/plans/SaveStatus";
+import { useAuthStore } from "@/features/auth/useAuth";
 import { isLocalPlanId } from "@/features/plans/localRepository";
 import { downloadPlanFile } from "@/features/plans/planFile";
 import { InfoTip } from "@/components/ui/InfoTip";
@@ -63,6 +64,7 @@ export function PlanHeader({ plan }: { plan: Plan }) {
   const [catalogRequest, setCatalogRequest] = useState(0);
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const inBrowser = isLocalPlanId(plan.id);
+  const signedIn = useAuthStore((s) => Boolean(s.user));
 
   return (
     <div className="flex flex-col gap-3">
@@ -73,7 +75,7 @@ export function PlanHeader({ plan }: { plan: Plan }) {
             {inBrowser && (
               // Neutral on purpose: being stored in the browser is a normal state, not an error.
               <InfoTip
-                content="Only saved in this browser. Clearing browser data or using another browser or device won't have it. Sign in to back it up."
+                content={`Only saved in this browser. Clearing browser data or using another browser or device won't have it. ${signedIn ? "Back it up to your account." : "Sign in to back it up."}`}
                 className="inline-flex shrink-0 items-center gap-1 border border-border bg-surface px-2 py-0.5 text-[12px] font-medium text-text-secondary"
               >
                 <BrowserIcon size={13} />

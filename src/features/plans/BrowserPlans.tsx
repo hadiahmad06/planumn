@@ -7,6 +7,9 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { BrowserIcon, TrashIcon } from "@/components/ui/icons";
 import { PlanRow } from "./PlanRow";
 import { LocalPlanRepository, PLANS_INDEX_KEY, isLocalPlanId } from "./localRepository";
+import { CloudPlanRepository } from "./clientRepository";
+import { backUpAll, backUpPlan, backupSummary, type BackupDeps } from "./backup";
+import { UploadIcon } from "@/components/ui/icons";
 
 /**
  * Hadi's Claude, 2026-12-11. The "In your browser" section of My Plans: plans saved in this browser, with
@@ -14,11 +17,26 @@ import { LocalPlanRepository, PLANS_INDEX_KEY, isLocalPlanId } from "./localRepo
  * until those plans are backed up (a later PR) or deleted. Neutral styling: being in the browser is normal.
  * Deleting forever asks first (the browser holds the only copy) and only works on plans already in the recycle bin.
  */
-export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: ReactNode }) {
+export function BrowserPlans({
+  signedIn,
+  empty,
+  onBackedUp,
+}: {
+  signedIn: boolean;
+  empty?: ReactNode;
+  /** Signed in: called after plans were uploaded, so the account's list can refresh. */
+  onBackedUp?: () => void;
+}) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [bin, setBin] = useState(false);
+  // Backup (signed in only): which row is uploading, "Back up all" progress, and per-row errors.
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const [result, setResult] = useState("");
+  const working = uploading !== null || progress !== null;
   const [confirm, setConfirm] = useState<{ id: string; title: string } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -57,18 +75,81 @@ export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: R
     }
   }
 
+  const deps = (): BackupDeps => ({
+    browser: new LocalPlanRepository(window.localStorage),
+    cloud: new CloudPlanRepository(),
+    locks: window.localStorage,
+  });
+  async function backUpOne(plan: Plan) {
+    const id = plan.id;
+    if (!id || working) return;
+    setUploading(id);
+    setResult("");
+    setRowErrors((e) => ({ ...e, [id]: "" }));
+    try {
+      const outcome = await backUpPlan(id, deps());
+      if (outcome.kind === "skipped")
+        setResult(
+          outcome.reason === "in-progress"
+            ? "That plan is already being backed up."
+            : "That plan is no longer in your browser.",
+        );
+      else {
+        setResult(
+          outcome.removed
+            ? `“${plan.title.trim() || "Untitled plan"}” is backed up to your account.`
+            : `“${plan.title.trim() || "Untitled plan"}” is backed up to your account, but its copy in your browser could not be removed.`,
+        );
+        onBackedUp?.();
+      }
+    } catch (e) {
+      setRowErrors((errors) => ({
+        ...errors,
+        [id]: `${e instanceof Error ? e.message : "The plan could not be backed up."} It is still in your browser.`,
+      }));
+    } finally {
+      setUploading(null);
+      await refresh();
+    }
+  }
+  async function backUpEverything() {
+    if (working) return;
+    // Plans in the recycle bin are not backed up: only live ones.
+    const ids = (plans ?? []).filter((p) => p.id && !p.deletion_scheduled_at).map((p) => p.id!);
+    if (!ids.length) return;
+    setResult("");
+    setRowErrors({});
+    setProgress({ done: 0, total: ids.length });
+    try {
+      const outcome = await backUpAll(ids, deps(), (done, total) => setProgress({ done, total }));
+      setRowErrors(Object.fromEntries(outcome.failed.map((f) => [f.id, `${f.message} It is still in your browser.`])));
+      setResult(backupSummary(outcome));
+      if (outcome.backedUp) onBackedUp?.();
+    } finally {
+      setProgress(null);
+      await refresh();
+    }
+  }
+
   const active = plans?.filter((p) => !p.deletion_scheduled_at) ?? [];
   const binned = plans?.filter((p) => p.deletion_scheduled_at) ?? [];
   // Signed in, the section appears only while this browser still holds plans.
-  if (signedIn && (!plans || plans.length === 0) && !error) return null;
+  if (signedIn && (!plans || plans.length === 0) && !error && !result) return null;
   const visible = bin ? binned : active;
 
   return (
     <section aria-labelledby="in-your-browser" className={signedIn ? "mt-10" : "mt-6"}>
-      <h2 id="in-your-browser" className="flex items-center gap-2 text-lg font-semibold">
-        <BrowserIcon size={18} className="text-text-secondary" />
-        In your browser
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="in-your-browser" className="flex items-center gap-2 text-lg font-semibold">
+          <BrowserIcon size={18} className="text-text-secondary" />
+          In your browser
+        </h2>
+        {signedIn && active.length > 0 && (
+          <Button size="sm" icon={<UploadIcon />} disabled={busy || working} onClick={() => void backUpEverything()}>
+            {progress ? `Backing up ${progress.done} of ${progress.total}…` : "Back up all"}
+          </Button>
+        )}
+      </div>
       <p className="mt-1 text-sm text-text-secondary">
         {signedIn
           ? "Plans here aren't backed up. Download a plan file to keep a copy."
@@ -85,6 +166,11 @@ export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: R
           ]}
         />
       </div>
+      {result && (
+        <p role="status" data-testid="backup-result" className="my-4 text-sm">
+          {result}
+        </p>
+      )}
       {error && (
         <p role="alert" className="my-4 text-danger">
           {error}
@@ -98,7 +184,10 @@ export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: R
             <PlanRow
               key={plan.id}
               plan={plan}
-              busy={busy}
+              busy={busy || working}
+              onBackUp={signedIn && !plan.deletion_scheduled_at ? (p) => void backUpOne(p) : undefined}
+              backUpLabel={uploading === plan.id ? "Backing up…" : working ? "Back up to your account" : undefined}
+              note={rowErrors[plan.id ?? ""] ? { kind: "error", text: rowErrors[plan.id ?? ""] } : undefined}
               onSave={(p) => void perform((repo) => repo.save(p))}
               onDuplicate={(p) =>
                 void perform((repo) =>

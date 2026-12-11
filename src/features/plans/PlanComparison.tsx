@@ -1,6 +1,7 @@
 "use client";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ArrowLeftIcon, CopyIcon, PlusIcon, UndoIcon, UserIcon } from "@/components/ui/icons";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Plan } from "@/domain/plan";
@@ -17,6 +18,7 @@ import { UserMenu } from "@/features/auth/UserMenu";
 import { fetchCourses, useCourseCache } from "@/features/catalog/courseCache";
 import { programName } from "@/features/requirements/programOptions";
 import { CloudPlanRepository } from "./clientRepository";
+import { LocalPlanRepository, isLocalPlanId, localPlanPath } from "./localRepository";
 import {
   comparePlans,
   duplicatePlan,
@@ -41,6 +43,8 @@ export function PlanComparison() {
     plans?: Plan[];
     error?: string;
   }>({});
+  // Plans saved in the browser (Hadi's Claude, 2026-12-11): compared alongside account plans, signed in or not.
+  const [browserPlans, setBrowserPlans] = useState<Plan[] | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<[string, string]>(["", ""]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -48,16 +52,27 @@ export function PlanComparison() {
   const [catalogError, setCatalogError] = useState(false);
   const courses = useCourseCache((s) => s.courses);
   useEffect(() => {
+    let active = true;
+    Promise.resolve()
+      .then(() => new LocalPlanRepository(window.localStorage).list())
+      .then(
+        (rows) => active && setBrowserPlans(rows.filter((plan) => plan.id && !plan.deletion_scheduled_at)),
+        () => active && setBrowserPlans([]),
+      );
+    return () => {
+      active = false;
+    };
+  }, []);
+  useEffect(() => {
     if (!user) return;
     let active = true;
     repo.list().then(
       (rows) => {
         if (!active) return;
-        const plans = rows.filter(
-          (plan) => plan.id && !plan.deletion_scheduled_at,
-        );
-        setState({ owner: user.id, plans });
-        setSelected([plans[0]?.id ?? "", plans[1]?.id ?? plans[0]?.id ?? ""]);
+        setState({
+          owner: user.id,
+          plans: rows.filter((plan) => plan.id && !plan.deletion_scheduled_at),
+        });
       },
       (e) => {
         if (active)
@@ -75,8 +90,17 @@ export function PlanComparison() {
     };
   }, [user, attempt]);
   const current = user && state.owner === user.id ? state : {};
-  const left = current.plans?.find((plan) => plan.id === selected[0]);
-  const right = current.plans?.find((plan) => plan.id === selected[1]);
+  const accountPlans = current.plans ?? [];
+  // Ready once the browser plans are read and, signed in, the account's plans too.
+  const allPlans =
+    loading || browserPlans === null || (user && !current.plans && !current.error)
+      ? undefined
+      : [...accountPlans, ...browserPlans];
+  const pick = (side: 0 | 1) =>
+    allPlans?.find((plan) => plan.id === selected[side]) ??
+    (side === 0 ? allPlans?.[0] : (allPlans?.[1] ?? allPlans?.[0]));
+  const left = pick(0);
+  const right = pick(1);
   const ids = [
     ...new Set([
       ...(left ? plannedCourseIds(left) : []),
@@ -98,12 +122,14 @@ export function PlanComparison() {
     setBusy(plan.id);
     setError("");
     try {
-      const saved = await repo.save(duplicatePlan(plan));
+      // A browser plan is copied in the browser; an account plan in the account.
+      const inBrowser = isLocalPlanId(plan.id);
+      const saved = await (inBrowser ? new LocalPlanRepository(window.localStorage) : repo).save(duplicatePlan(plan));
       if (!saved.id)
         throw new Error(
           "The copy could not be opened. Check My Plans before retrying.",
         );
-      router.push(`/plan/${encodeURIComponent(saved.id)}`);
+      router.push(inBrowser ? localPlanPath(saved.id) : `/plan/${encodeURIComponent(saved.id)}`);
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Your copy could not be saved.",
@@ -194,7 +220,7 @@ export function PlanComparison() {
       </nav>
       <h1 className="text-title font-semibold">Compare plans</h1>
       <p className="mt-3 max-w-2xl text-text-secondary">
-        Explore two saved plans side by side. Comparing does not change either
+        Explore two saved plans side by side, in your account or in your browser. Comparing does not change either
         plan. Duplicate a plan to try a new path in its own copy.
       </p>
       <p className="mt-2 max-w-2xl text-xs text-text-secondary">
@@ -206,14 +232,7 @@ export function PlanComparison() {
         <p role="status" className="mt-6">
           Checking your account…
         </p>
-      ) : !user ? (
-        <div className="mt-6 space-y-3">
-          <p>Sign in to compare your saved plans.</p>
-          <ButtonLink href="/auth?next=%2Fplans%2Fcompare" icon={<UserIcon />}>
-            Sign in
-          </ButtonLink>
-        </div>
-      ) : current.error ? (
+      ) : user && current.error ? (
         <p role="alert" className="mt-6 text-danger">
           {current.error}{" "}
           <Button
@@ -226,19 +245,33 @@ export function PlanComparison() {
             Retry
           </Button>
         </p>
-      ) : !current.plans ? (
+      ) : !allPlans ? (
         <p role="status" className="mt-6">
           Loading your plans…
         </p>
-      ) : !current.plans.length ? (
+      ) : !allPlans.length ? (
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <span>You have no active saved plans.</span>
           <ButtonLink href="/plan/new" icon={<PlusIcon />}>
             Create a plan
           </ButtonLink>
+          {!user && (
+            <ButtonLink href="/auth?next=%2Fplans%2Fcompare" variant="secondary" icon={<UserIcon />}>
+              Sign in
+            </ButtonLink>
+          )}
         </div>
       ) : (
         <>
+          {!user && (
+            <p className="mt-4 text-sm text-text-secondary">
+              Comparing plans saved in your browser.{" "}
+              <Link href="/auth?next=%2Fplans%2Fcompare" className="rounded-sm font-medium text-accent underline underline-offset-2">
+                Sign in
+              </Link>{" "}
+              to compare plans in your account too.
+            </p>
+          )}
           <div className="my-7 grid gap-4 md:grid-cols-2">
             {([0, 1] as const).map((side) => {
               const plan = side === 0 ? left : right;
@@ -255,21 +288,29 @@ export function PlanComparison() {
                   </label>
                   <select
                     id={`compare-${side}`}
-                    value={selected[side]}
+                    value={plan?.id ?? ""}
                     onChange={(e) =>
-                      setSelected((current) =>
-                        side === 0
-                          ? [e.target.value, current[1]]
-                          : [current[0], e.target.value],
-                      )
+                      setSelected([
+                        side === 0 ? e.target.value : (left?.id ?? ""),
+                        side === 1 ? e.target.value : (right?.id ?? ""),
+                      ])
                     }
                     className="w-full rounded-row border border-border-strong bg-surface p-2"
                   >
-                    {current.plans!.map((p) => (
-                      <option key={p.id} value={p.id!}>
-                        {p.title || "Untitled plan"}
-                      </option>
-                    ))}
+                    {[
+                      { label: "In your account", plans: accountPlans },
+                      { label: "In your browser", plans: browserPlans ?? [] },
+                    ]
+                      .filter((group) => group.plans.length)
+                      .map((group) => (
+                        <optgroup key={group.label} label={group.label}>
+                          {group.plans.map((p) => (
+                            <option key={p.id} value={p.id!}>
+                              {p.title || "Untitled plan"}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
                   </select>
                   {plan && (
                     <>
