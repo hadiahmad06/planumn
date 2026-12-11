@@ -69,6 +69,21 @@ function EmptyPlans() {
 function OpenPlanFile({ onError }: { onError: (message: string) => void }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
+  const take = (el: HTMLInputElement) => {
+    const file = el.files?.[0];
+    el.value = "";
+    if (!file) return;
+    onError("");
+    openPlanFile(file).then(
+      (path) => router.push(path),
+      (e) => onError(e instanceof Error ? e.message : "That file could not be opened."),
+    );
+  };
+  // A file chosen before the page finished loading fires no React change event: pick it up on mount.
+  useEffect(() => {
+    if (input.current?.files?.length) take(input.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <>
       <input
@@ -78,16 +93,7 @@ function OpenPlanFile({ onError }: { onError: (message: string) => void }) {
         aria-label="Plan file"
         tabIndex={-1}
         className="sr-only"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (!file) return;
-          onError("");
-          openPlanFile(file).then(
-            (path) => router.push(path),
-            (e) => onError(e instanceof Error ? e.message : "That file could not be opened."),
-          );
-        }}
+        onChange={(event) => take(event.currentTarget)}
       />
       <Button variant="secondary" icon={<FolderIcon />} onClick={() => input.current?.click()}>
         Open a plan file

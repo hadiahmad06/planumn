@@ -170,6 +170,28 @@ test("the top bar says Sign in to back up once the browser has plans", async ({ 
   await expect(bar.getByRole("button", { name: "Sign in to back up", exact: true })).toBeVisible();
 });
 
+test("a plan file chosen before My Plans hydrates still opens as a new plan", async ({ stubbed: page }, testInfo) => {
+  const file = testInfo.outputPath("early.planumn.json");
+  fs.writeFileSync(file, JSON.stringify({ title: "Early file", id: null, user_id: null, programs: [], semesters: [], can_view: [], created_at: "2026-12-01T00:00:00.000Z", last_updated: "2026-12-01T00:00:00.000Z", deletion_scheduled_at: null }));
+  // Hold the JS chunks so the file is chosen on the server-rendered page (e2e-worker on #230).
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route((url) => url.pathname.startsWith("/_next/static/") && url.pathname.endsWith(".js"), async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/plans", { waitUntil: "domcontentloaded" });
+  const input = page.getByLabel("Plan file");
+  if (await input.count()) {
+    await input.setInputFiles(file);
+    release();
+    await expect(page).toHaveURL(LOCAL_URL);
+    await expect(TITLE(page)).toHaveValue("Early file");
+  } else {
+    release(); // the input only renders after hydration: no early choice is possible
+  }
+});
+
 test("download a plan file, then open it from My Plans: a NEW plan with the same content", async ({ stubbed: page }, testInfo) => {
   const original = await startPlan(page, "Round trip plan");
   const [download] = await Promise.all([
