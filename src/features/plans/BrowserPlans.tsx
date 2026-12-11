@@ -8,7 +8,8 @@ import { BrowserIcon, TrashIcon } from "@/components/ui/icons";
 import { PlanRow } from "./PlanRow";
 import { LocalPlanRepository, PLANS_INDEX_KEY, isLocalPlanId } from "./localRepository";
 import { CloudPlanRepository } from "./clientRepository";
-import { backUpAll, backUpPlan, backupSummary, type BackupDeps } from "./backup";
+import { BACKUP_FAILED, backUpAll, backUpPlan, backupProblemMessage, backupSummary, type BackupDeps } from "./backup";
+import { announceBackup } from "./backupAnnouncer";
 import { UploadIcon } from "@/components/ui/icons";
 
 /**
@@ -24,8 +25,8 @@ export function BrowserPlans({
 }: {
   signedIn: boolean;
   empty?: ReactNode;
-  /** Signed in: called after plans were uploaded, so the account's list can refresh. */
-  onBackedUp?: () => void;
+  /** Signed in: called with the new account ids after plans were uploaded; refreshes the account's list and moves focus. */
+  onBackedUp?: (cloudIds: string[]) => void | Promise<void>;
 }) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [error, setError] = useState("");
@@ -86,31 +87,36 @@ export function BrowserPlans({
     setUploading(id);
     setResult("");
     setRowErrors((e) => ({ ...e, [id]: "" }));
+    announceBackup("Backing up…");
+    const name = plan.title.trim() || "Untitled plan";
+    let message = "";
+    let moved: string[] = [];
     try {
       const outcome = await backUpPlan(id, deps());
       if (outcome.kind === "skipped")
-        setResult(
+        message =
           outcome.reason === "in-progress"
             ? "That plan is already being backed up."
-            : "That plan is no longer in your browser.",
-        );
-      else {
-        setResult(
-          outcome.removed
-            ? `“${plan.title.trim() || "Untitled plan"}” is backed up to your account.`
-            : `“${plan.title.trim() || "Untitled plan"}” is backed up to your account, but its copy in your browser could not be removed.`,
-        );
-        onBackedUp?.();
+            : "That plan is no longer in your browser.";
+      else if (outcome.problem) {
+        message = backupProblemMessage(outcome.problem);
+        setRowErrors((errors) => ({ ...errors, [id]: message }));
+        moved = outcome.cloud.id ? [outcome.cloud.id] : [];
+      } else {
+        message = `“${name}” is backed up to your account.`;
+        setResult(message);
+        moved = outcome.cloud.id ? [outcome.cloud.id] : [];
       }
-    } catch (e) {
-      setRowErrors((errors) => ({
-        ...errors,
-        [id]: `${e instanceof Error ? e.message : "The plan could not be backed up."} It is still in your browser.`,
-      }));
+      if (outcome.kind === "skipped") setResult(message);
+      announceBackup(outcome.kind === "done" && !outcome.problem ? "Backed up to your account" : message);
+    } catch {
+      setRowErrors((errors) => ({ ...errors, [id]: BACKUP_FAILED }));
+      announceBackup(BACKUP_FAILED);
     } finally {
       setUploading(null);
       await refresh();
     }
+    if (moved.length) await onBackedUp?.(moved);
   }
   async function backUpEverything() {
     if (working) return;
@@ -120,15 +126,20 @@ export function BrowserPlans({
     setResult("");
     setRowErrors({});
     setProgress({ done: 0, total: ids.length });
+    announceBackup("Backing up…");
+    let moved: string[] = [];
     try {
       const outcome = await backUpAll(ids, deps(), (done, total) => setProgress({ done, total }));
-      setRowErrors(Object.fromEntries(outcome.failed.map((f) => [f.id, `${f.message} It is still in your browser.`])));
-      setResult(backupSummary(outcome));
-      if (outcome.backedUp) onBackedUp?.();
+      setRowErrors(Object.fromEntries(outcome.failed.map((f) => [f.id, f.message.startsWith("Backed up") ? f.message : BACKUP_FAILED])));
+      const summary = backupSummary(outcome);
+      setResult(summary);
+      announceBackup(outcome.failed.length ? summary : "Backed up to your account");
+      moved = outcome.cloudIds;
     } finally {
       setProgress(null);
       await refresh();
     }
+    if (moved.length) await onBackedUp?.(moved);
   }
 
   const active = plans?.filter((p) => !p.deletion_scheduled_at) ?? [];
@@ -167,7 +178,7 @@ export function BrowserPlans({
         />
       </div>
       {result && (
-        <p role="status" data-testid="backup-result" className="my-4 text-sm">
+        <p data-testid="backup-result" className="my-4 text-sm">
           {result}
         </p>
       )}
@@ -241,4 +252,23 @@ export function BrowserPlans({
       </Modal>
     </section>
   );
+}
+
+/**
+ * After a backup, focus goes to the plan's row in the account list, or to this section's heading, or the
+ * page heading, so keyboard users aren't left on a button that has moved or gone.
+ */
+export function focusBackedUpPlan(cloudId: string | undefined) {
+  const deadline = Date.now() + 1500;
+  const step = () => {
+    const link = cloudId ? document.querySelector<HTMLElement>(`[data-plan-row="${CSS.escape(cloudId)}"] a`) : null;
+    if (link) return link.focus();
+    if (Date.now() < deadline) return void requestAnimationFrame(step);
+    const heading = document.getElementById("in-your-browser") ?? document.querySelector<HTMLElement>("main h1");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  };
+  requestAnimationFrame(step);
 }

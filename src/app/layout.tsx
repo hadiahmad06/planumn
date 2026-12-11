@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { THEME_BOOTSTRAP } from "@/features/theme/preferences";
 import { ThemeController } from "@/features/theme/ThemeController";
+import { BackupAnnouncer } from "@/features/plans/backupAnnouncer";
 import { CloudflareBeacon } from "@/features/marketing/CloudflareBeacon";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -49,6 +50,7 @@ export default function RootLayout({
       <body className="min-h-full">
         <ThemeController />
         {children}
+        <BackupAnnouncer />
         <Suspense fallback={null}>
           <CloudflareBeacon />
         </Suspense>

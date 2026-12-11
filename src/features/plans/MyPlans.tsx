@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/icons";
 import { CloudPlanRepository } from "./clientRepository";
 import { PlanRow } from "./PlanRow";
-import { BrowserPlans } from "./BrowserPlans";
+import { BrowserPlans, focusBackedUpPlan } from "./BrowserPlans";
 import { openPlanFile, PLAN_FILE_EXTENSION } from "./planFile";
 
 const repo = new CloudPlanRepository();
@@ -321,7 +321,13 @@ export function MyPlans() {
           ) : (
             <EmptyPlans />
           )}
-          <BrowserPlans signedIn onBackedUp={() => void refresh().catch(() => {})} />
+          <BrowserPlans
+            signedIn
+            onBackedUp={async (ids) => {
+              await refresh().catch(() => {});
+              focusBackedUpPlan(ids[0]);
+            }}
+          />
         </>
       )}
       <Modal

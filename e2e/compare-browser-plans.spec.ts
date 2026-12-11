@@ -45,3 +45,18 @@ test("compare with no plans saved offers a new plan and sign in", async ({ stubb
   await expect(page.getByText("You have no active saved plans.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Create a plan" })).toBeVisible();
 });
+
+test("at 1280px a My Plans row keeps room for its title: actions wrap instead of squeezing it", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openSeeded(page, seededPlan({}, "A plan with a reasonably long title for the row"), "local-e2e-row-width");
+  await page.goto("/plans");
+  const link = page.getByRole("link", { name: "A plan with a reasonably long title for the row" });
+  await expect(link).toBeVisible();
+  const box = (await link.boundingBox())!;
+  expect(box.width).toBeGreaterThan(300);
+  expect(box.height).toBeLessThan(40); // one line, not wrapped word by word
+  for (const name of ["Rename", "Duplicate", "Move to bin"]) {
+    const b = (await page.getByRole("button", { name }).boundingBox())!;
+    expect(b.height).toBeGreaterThanOrEqual(24);
+  }
+});

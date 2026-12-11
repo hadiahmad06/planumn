@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createEmptyPlan, type Plan } from "@/domain/plan";
 import type { PlanRepository } from "@/contracts/plan-repository";
 import { LocalPlanRepository } from "./localRepository";
-import { backUpAll, backUpPlan, backupSummary, lockKey, planForAccount, type BackupDeps } from "./backup";
+import { LINKS_KEY, backUpAll, backUpPlan, backupSummary, isRetired, lockKey, planForAccount, type BackupDeps } from "./backup";
 
 function storage() {
   const values = new Map<string, string>();
@@ -138,8 +138,53 @@ describe("backUpPlan", () => {
     const t2 = setup({ failFor: (p) => p.id !== null });
     const p2 = await t2.browser.save(titled("Before"));
     const r2 = await backUpPlan(p2.id!, t2.deps, p2, () => ({ ...p2, title: "After" }));
-    expect(r2).toMatchObject({ kind: "done", removed: false });
+    expect(r2).toMatchObject({ kind: "done", removed: false, problem: "edits" });
     expect(await t2.browser.get(p2.id!)).not.toBeNull();
+  });
+
+  it("a retry after a failed follow-up updates the same account plan instead of inserting again", async () => {
+    let failUpdates = true;
+    const t = setup({ failFor: (p) => failUpdates && p.id !== null });
+    const plan = await t.browser.save(titled("Before"));
+    await backUpPlan(plan.id!, t.deps, plan, () => ({ ...plan, title: "After" }));
+    expect(JSON.parse(t.store.getItem(LINKS_KEY)!)).toEqual({ [plan.id!]: "cloud-1" });
+    failUpdates = false;
+    const retry = await backUpPlan(plan.id!, t.deps);
+    expect(retry).toMatchObject({ kind: "done", removed: true, cloud: { id: "cloud-1" } });
+    expect(t.uploaded.map((p) => p.id)).toEqual(["cloud-1", "cloud-1"]); // one insert, one update
+    expect(t.events.filter((e) => e.startsWith("insert")).length).toBe(3); // insert, failed update, retry update
+    expect(await t.browser.get(plan.id!)).toBeNull();
+    expect(t.store.getItem(LINKS_KEY)).toBeNull();
+    expect(isRetired(plan.id)).toBe(true);
+  });
+
+  it("a retry after the browser copy could not be removed updates, then removes", async () => {
+    const t = setup();
+    const plan = await t.browser.save(titled("Stuck"));
+    const remove = t.browser.remove.bind(t.browser);
+    t.browser.remove = async () => {
+      throw new Error("storage busy");
+    };
+    expect(await backUpPlan(plan.id!, t.deps)).toMatchObject({ kind: "done", removed: false, problem: "remove" });
+    t.browser.remove = remove;
+    expect(await backUpPlan(plan.id!, t.deps)).toMatchObject({ kind: "done", removed: true, cloud: { id: "cloud-1" } });
+    expect(t.uploaded.every((p) => p.id === "cloud-1")).toBe(true);
+    expect(await t.browser.get(plan.id!)).toBeNull();
+  });
+
+  it("inserts a new account plan when the linked one is gone", async () => {
+    const t = setup();
+    const plan = await t.browser.save(titled("Gone in account"));
+    t.store.setItem(LINKS_KEY, JSON.stringify({ [plan.id!]: "cloud-deleted" }));
+    const inner = t.deps.cloud.save;
+    t.deps.cloud = {
+      ...t.cloud,
+      save: async (p) => {
+        if (p.id === "cloud-deleted") throw Object.assign(new Error("unavailable"), { status: 404 });
+        return inner(p);
+      },
+    };
+    expect(await backUpPlan(plan.id!, t.deps)).toMatchObject({ kind: "done", removed: true, cloud: { id: "cloud-1" } });
   });
 
   it("refuses an account id", async () => {
@@ -160,7 +205,7 @@ describe("backUpAll", () => {
     expect(result).toMatchObject({ backedUp: 2, skipped: 0, failed: [{ id: b.id }] });
     expect((await t.browser.list()).map((p) => p.title)).toEqual(["B"]);
     expect(backupSummary(result)).toBe(
-      "Backed up 2 of 3 plans. 1 could not be backed up and is still in your browser. The account could not be reached.",
+      "Backed up 2 of 3 plans. 1 couldn't be backed up and is still saved in your browser.",
     );
   });
 

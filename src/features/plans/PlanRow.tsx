@@ -44,9 +44,9 @@ export function PlanRow({
     setRenaming(false);
   }
   return (
-    <li className="border-b border-border py-5 last:border-b-0">
+    <li data-plan-row={plan.id ?? undefined} className="border-b border-border py-5 last:border-b-0">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_26rem]">
           {renaming ? (
             <form onSubmit={rename} className="flex flex-wrap gap-2">
               <label className="sr-only" htmlFor={`title-${plan.id}`}>

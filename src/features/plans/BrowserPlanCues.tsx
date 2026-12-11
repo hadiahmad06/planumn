@@ -9,7 +9,8 @@ import { bannerHidden, closeBannerForVisit, takeToastPending, turnBannerOff } fr
 import { useRouter } from "next/navigation";
 import { usePlanStore } from "@/features/plan-editor/store";
 import { CloudPlanRepository } from "./clientRepository";
-import { backUpPlan } from "./backup";
+import { BACKUP_FAILED, backUpPlan, backupProblemMessage } from "./backup";
+import { announceBackup } from "./backupAnnouncer";
 import { LocalPlanRepository, isLocalPlanId } from "./localRepository";
 import { downloadPlanFile } from "./planFile";
 import { focusPlanHeading } from "./startLocalPlan";
@@ -132,6 +133,7 @@ export function BrowserPlanBanner({ plan }: { plan: Plan }) {
     const snapshot = usePlanStore.getState().plan;
     if (!snapshot || snapshot.id !== id || state.working) return;
     setState({ working: true, message: "Backing up…", error: false });
+    announceBackup("Backing up…");
     try {
       const outcome = await backUpPlan(
         id!,
@@ -140,31 +142,28 @@ export function BrowserPlanBanner({ plan }: { plan: Plan }) {
         () => usePlanStore.getState().plan,
       );
       if (outcome.kind === "skipped") {
-        setState({
-          working: false,
-          error: outcome.reason === "gone",
-          message:
-            outcome.reason === "in-progress"
-              ? "This plan is already being backed up."
-              : "This plan is no longer in your browser.",
-        });
+        const message =
+          outcome.reason === "in-progress"
+            ? "This plan is already being backed up."
+            : "This plan is no longer in your browser.";
+        setState({ working: false, error: outcome.reason === "gone", message });
+        announceBackup(message);
       } else if (!outcome.removed) {
-        setState({
-          working: false,
-          error: true,
-          message: "Backed up to your account, but this browser's copy could not be removed. Check My Plans.",
-        });
+        const message = backupProblemMessage(outcome.problem);
+        setState({ working: false, error: true, message });
+        announceBackup(message);
       } else {
-        // Keep editing in the account copy: swap the store over before leaving, so autosave never rewrites the browser copy.
+        // Keep editing in the account copy: swap the store over before leaving, so autosave never rewrites the browser copy
+        // (the moved plan is also marked retired, so a stale snapshot is dropped).
         usePlanStore.getState().loadPlan(outcome.cloud);
-        router.replace(`/plan/${encodeURIComponent(outcome.cloud.id!)}`);
+        announceBackup("Backed up to your account");
+        const path = `/plan/${encodeURIComponent(outcome.cloud.id!)}`;
+        router.replace(path);
+        focusPlanHeading(path);
       }
-    } catch (e) {
-      setState({
-        working: false,
-        error: true,
-        message: `${e instanceof Error ? e.message : "The plan could not be backed up."} It is still saved in your browser.`,
-      });
+    } catch {
+      setState({ working: false, error: true, message: BACKUP_FAILED });
+      announceBackup(BACKUP_FAILED);
     }
   }
   return (
@@ -194,7 +193,7 @@ export function BrowserPlanBanner({ plan }: { plan: Plan }) {
         </button>
       </span>
       {state.message && !state.working && (
-        <p role={state.error ? "alert" : "status"} data-testid="browser-plan-backup-message" className="font-medium">
+        <p role={state.error ? "alert" : undefined} data-testid="browser-plan-backup-message" className="font-medium">
           {state.message}
         </p>
       )}
