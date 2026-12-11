@@ -6,14 +6,20 @@ import type { Plan } from "@/domain/plan";
 import { CloseIcon } from "@/components/ui/icons";
 import { useAuth } from "@/features/auth/useAuth";
 import { bannerHidden, closeBannerForVisit, takeToastPending, turnBannerOff } from "./cues";
-import { isLocalPlanId } from "./localRepository";
+import { useRouter } from "next/navigation";
+import { usePlanStore } from "@/features/plan-editor/store";
+import { CloudPlanRepository } from "./clientRepository";
+import { BACKUP_FAILED, backUpPlan, backupProblemMessage } from "./backup";
+import { announceBackup } from "./backupAnnouncer";
+import { LocalPlanRepository, isLocalPlanId } from "./localRepository";
 import { downloadPlanFile } from "./planFile";
 import { focusPlanHeading } from "./startLocalPlan";
 
 /**
  * Hadi's Claude, 2026-12-11. The two timed/dismissable cues for a plan saved in the browser, from
  * docs/agent/local-plans-design.md: a toast once per new plan and a thin banner. Neither blocks anything.
- * Both appear only signed out: signing in is how a student backs a plan up.
+ * The toast appears only signed out. The banner appears signed in too, where "Sign in to back up" becomes
+ * one-click "Back up to your account" (PR 3).
  */
 
 const signInHref = () => `/auth?next=${encodeURIComponent(window.location.pathname)}`;
@@ -105,17 +111,60 @@ export function BrowserPlanToast({ planId }: { planId: string | null | undefined
 /** One-line banner under the plan header: this plan isn't backed up. Dismissable for the visit or for good. */
 export function BrowserPlanBanner({ plan }: { plan: Plan }) {
   const { user, loading } = useAuth();
+  const router = useRouter();
   const id = plan.id;
   // Lazy: the editor only renders after the client loaded the plan, so storage is readable here.
   const [hidden, setHidden] = useState(() =>
     id ? bannerHidden(id, window.localStorage, window.sessionStorage) : true,
   );
-  if (!id || !isLocalPlanId(id) || loading || user || hidden) return null;
+  const [state, setState] = useState<{ working: boolean; message: string; error: boolean }>({
+    working: false,
+    message: "",
+    error: false,
+  });
+  if (!id || !isLocalPlanId(id) || loading || hidden) return null;
   function dismiss(forGood: boolean) {
     if (forGood) turnBannerOff(window.localStorage);
     else closeBannerForVisit(id!, window.sessionStorage);
     setHidden(true);
     focusPlanHeading();
+  }
+  async function backUp() {
+    const snapshot = usePlanStore.getState().plan;
+    if (!snapshot || snapshot.id !== id || state.working) return;
+    setState({ working: true, message: "Backing up…", error: false });
+    announceBackup("Backing up…");
+    try {
+      const outcome = await backUpPlan(
+        id!,
+        { browser: new LocalPlanRepository(window.localStorage), cloud: new CloudPlanRepository(), locks: window.localStorage },
+        snapshot,
+        () => usePlanStore.getState().plan,
+      );
+      if (outcome.kind === "skipped") {
+        const message =
+          outcome.reason === "in-progress"
+            ? "This plan is already being backed up."
+            : "This plan is no longer in your browser.";
+        setState({ working: false, error: outcome.reason === "gone", message });
+        announceBackup(message);
+      } else if (!outcome.removed) {
+        const message = backupProblemMessage(outcome.problem);
+        setState({ working: false, error: true, message });
+        announceBackup(message);
+      } else {
+        // Keep editing in the account copy: swap the store over before leaving, so autosave never rewrites the browser copy
+        // (the moved plan is also marked retired, so a stale snapshot is dropped).
+        usePlanStore.getState().loadPlan(outcome.cloud);
+        announceBackup("Backed up to your account");
+        const path = `/plan/${encodeURIComponent(outcome.cloud.id!)}`;
+        router.replace(path);
+        focusPlanHeading(path);
+      }
+    } catch {
+      setState({ working: false, error: true, message: BACKUP_FAILED });
+      announceBackup(BACKUP_FAILED);
+    }
   }
   return (
     <section
@@ -125,13 +174,29 @@ export function BrowserPlanBanner({ plan }: { plan: Plan }) {
     >
       <p>This plan is only saved in your browser.</p>
       <span className="flex flex-wrap items-center gap-x-1">
-        <Link href={signInHref()} className={linkClass}>
-          Sign in<span className="max-sm:hidden"> to back up</span>
-        </Link>
+        {user ? (
+          <button
+            type="button"
+            disabled={state.working}
+            onClick={() => void backUp()}
+            className={`${linkClass} cursor-pointer disabled:cursor-default disabled:opacity-70`}
+          >
+            {state.working ? "Backing up…" : "Back up to your account"}
+          </button>
+        ) : (
+          <Link href={signInHref()} className={linkClass}>
+            Sign in<span className="max-sm:hidden"> to back up</span>
+          </Link>
+        )}
         <button type="button" onClick={() => downloadPlanFile(plan)} className={`${linkClass} cursor-pointer`}>
           Download<span className="max-sm:hidden"> plan file</span>
         </button>
       </span>
+      {state.message && !state.working && (
+        <p role={state.error ? "alert" : undefined} data-testid="browser-plan-backup-message" className="font-medium">
+          {state.message}
+        </p>
+      )}
       <span className="ml-auto flex items-center gap-x-1">
         <button type="button" onClick={() => dismiss(true)} className={`${linkClass} cursor-pointer`}>
           Don&apos;t show this again

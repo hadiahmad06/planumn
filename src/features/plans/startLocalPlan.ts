@@ -37,12 +37,12 @@ export async function startLocalPlan(plan: Plan, replace: (path: string) => void
 }
 
 /** Focus the plan's heading once the plan route has rendered it. */
-export function focusPlanHeading() {
+export function focusPlanHeading(pathPrefix = "/plan/local/") {
   const deadline = Date.now() + 5000;
   const step = () => {
     // The opener's page can stay mounted but hidden after the route change, so take the visible heading.
     const heading =
-      window.location.pathname.startsWith("/plan/local/")
+      window.location.pathname.startsWith(pathPrefix)
         ? Array.from(document.querySelectorAll<HTMLElement>("main h1")).find((h) => h.checkVisibility())
         : undefined;
     if (heading) {

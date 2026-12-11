@@ -8,6 +8,7 @@ import { useSaveState } from "./saveState";
 import { connectAutosave } from "./autosaveController";
 import { useRouter } from "next/navigation";
 import { usePlanStore } from "@/features/plan-editor/store";
+import { isRetired } from "./backup";
 import { savedPlanPath } from "./savedPlanPath";
 /** Browser plans (`local-` ids) always save to the browser, even when signed in; other plans use the cloud. */
 function routedRepository(owner: string | null): PlanRepository {
@@ -17,7 +18,9 @@ function routedRepository(owner: string | null): PlanRepository {
   return {
     list: () => cloud.list(),
     get: (id) => (isLocalPlanId(id) ? local : cloud).get(id),
-    save: (plan) => (isLocalPlanId(plan.id) ? local : cloud).save(plan),
+    // A browser plan that was backed up and removed must not be written back by a stale snapshot.
+    save: (plan) =>
+      isLocalPlanId(plan.id) ? (isRetired(plan.id) ? Promise.resolve(plan) : local.save(plan)) : cloud.save(plan),
     softDelete: (id) => (isLocalPlanId(id) ? local : cloud).softDelete(id),
     recover: (id) => (isLocalPlanId(id) ? local : cloud).recover(id),
     hardDelete: (id) => (isLocalPlanId(id) ? local : cloud).hardDelete(id),

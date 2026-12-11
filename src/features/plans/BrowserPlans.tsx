@@ -7,6 +7,10 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { BrowserIcon, TrashIcon } from "@/components/ui/icons";
 import { PlanRow } from "./PlanRow";
 import { LocalPlanRepository, PLANS_INDEX_KEY, isLocalPlanId } from "./localRepository";
+import { CloudPlanRepository } from "./clientRepository";
+import { BACKUP_FAILED, backUpAll, backUpPlan, backupProblemMessage, backupSummary, type BackupDeps } from "./backup";
+import { announceBackup } from "./backupAnnouncer";
+import { UploadIcon } from "@/components/ui/icons";
 
 /**
  * Hadi's Claude, 2026-12-11. The "In your browser" section of My Plans: plans saved in this browser, with
@@ -14,11 +18,26 @@ import { LocalPlanRepository, PLANS_INDEX_KEY, isLocalPlanId } from "./localRepo
  * until those plans are backed up (a later PR) or deleted. Neutral styling: being in the browser is normal.
  * Deleting forever asks first (the browser holds the only copy) and only works on plans already in the recycle bin.
  */
-export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: ReactNode }) {
+export function BrowserPlans({
+  signedIn,
+  empty,
+  onBackedUp,
+}: {
+  signedIn: boolean;
+  empty?: ReactNode;
+  /** Signed in: called with the new account ids after plans were uploaded; refreshes the account's list and moves focus. */
+  onBackedUp?: (cloudIds: string[]) => void | Promise<void>;
+}) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [bin, setBin] = useState(false);
+  // Backup (signed in only): which row is uploading, "Back up all" progress, and per-row errors.
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const [result, setResult] = useState("");
+  const working = uploading !== null || progress !== null;
   const [confirm, setConfirm] = useState<{ id: string; title: string } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -57,18 +76,91 @@ export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: R
     }
   }
 
+  const deps = (): BackupDeps => ({
+    browser: new LocalPlanRepository(window.localStorage),
+    cloud: new CloudPlanRepository(),
+    locks: window.localStorage,
+  });
+  async function backUpOne(plan: Plan) {
+    const id = plan.id;
+    if (!id || working) return;
+    setUploading(id);
+    setResult("");
+    setRowErrors((e) => ({ ...e, [id]: "" }));
+    announceBackup("Backing up…");
+    const name = plan.title.trim() || "Untitled plan";
+    let message = "";
+    let moved: string[] = [];
+    try {
+      const outcome = await backUpPlan(id, deps());
+      if (outcome.kind === "skipped")
+        message =
+          outcome.reason === "in-progress"
+            ? "That plan is already being backed up."
+            : "That plan is no longer in your browser.";
+      else if (outcome.problem) {
+        message = backupProblemMessage(outcome.problem);
+        setRowErrors((errors) => ({ ...errors, [id]: message }));
+        moved = outcome.cloud.id ? [outcome.cloud.id] : [];
+      } else {
+        message = `“${name}” is backed up to your account.`;
+        setResult(message);
+        moved = outcome.cloud.id ? [outcome.cloud.id] : [];
+      }
+      if (outcome.kind === "skipped") setResult(message);
+      announceBackup(outcome.kind === "done" && !outcome.problem ? "Backed up to your account" : message);
+    } catch {
+      setRowErrors((errors) => ({ ...errors, [id]: BACKUP_FAILED }));
+      announceBackup(BACKUP_FAILED);
+    } finally {
+      setUploading(null);
+      await refresh();
+    }
+    if (moved.length) await onBackedUp?.(moved);
+  }
+  async function backUpEverything() {
+    if (working) return;
+    // Plans in the recycle bin are not backed up: only live ones.
+    const ids = (plans ?? []).filter((p) => p.id && !p.deletion_scheduled_at).map((p) => p.id!);
+    if (!ids.length) return;
+    setResult("");
+    setRowErrors({});
+    setProgress({ done: 0, total: ids.length });
+    announceBackup("Backing up…");
+    let moved: string[] = [];
+    try {
+      const outcome = await backUpAll(ids, deps(), (done, total) => setProgress({ done, total }));
+      setRowErrors(Object.fromEntries(outcome.failed.map((f) => [f.id, f.message.startsWith("Backed up") ? f.message : BACKUP_FAILED])));
+      const summary = backupSummary(outcome);
+      setResult(summary);
+      announceBackup(outcome.failed.length ? summary : "Backed up to your account");
+      moved = outcome.cloudIds;
+    } finally {
+      setProgress(null);
+      await refresh();
+    }
+    if (moved.length) await onBackedUp?.(moved);
+  }
+
   const active = plans?.filter((p) => !p.deletion_scheduled_at) ?? [];
   const binned = plans?.filter((p) => p.deletion_scheduled_at) ?? [];
   // Signed in, the section appears only while this browser still holds plans.
-  if (signedIn && (!plans || plans.length === 0) && !error) return null;
+  if (signedIn && (!plans || plans.length === 0) && !error && !result) return null;
   const visible = bin ? binned : active;
 
   return (
     <section aria-labelledby="in-your-browser" className={signedIn ? "mt-10" : "mt-6"}>
-      <h2 id="in-your-browser" className="flex items-center gap-2 text-lg font-semibold">
-        <BrowserIcon size={18} className="text-text-secondary" />
-        In your browser
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="in-your-browser" className="flex items-center gap-2 text-lg font-semibold">
+          <BrowserIcon size={18} className="text-text-secondary" />
+          In your browser
+        </h2>
+        {signedIn && active.length > 0 && (
+          <Button size="sm" icon={<UploadIcon />} disabled={busy || working} onClick={() => void backUpEverything()}>
+            {progress ? `Backing up ${progress.done} of ${progress.total}…` : "Back up all"}
+          </Button>
+        )}
+      </div>
       <p className="mt-1 text-sm text-text-secondary">
         {signedIn
           ? "Plans here aren't backed up. Download a plan file to keep a copy."
@@ -85,6 +177,11 @@ export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: R
           ]}
         />
       </div>
+      {result && (
+        <p data-testid="backup-result" className="my-4 text-sm">
+          {result}
+        </p>
+      )}
       {error && (
         <p role="alert" className="my-4 text-danger">
           {error}
@@ -98,7 +195,10 @@ export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: R
             <PlanRow
               key={plan.id}
               plan={plan}
-              busy={busy}
+              busy={busy || working}
+              onBackUp={signedIn && !plan.deletion_scheduled_at ? (p) => void backUpOne(p) : undefined}
+              backUpLabel={uploading === plan.id ? "Backing up…" : working ? "Back up to your account" : undefined}
+              note={rowErrors[plan.id ?? ""] ? { kind: "error", text: rowErrors[plan.id ?? ""] } : undefined}
               onSave={(p) => void perform((repo) => repo.save(p))}
               onDuplicate={(p) =>
                 void perform((repo) =>
@@ -152,4 +252,23 @@ export function BrowserPlans({ signedIn, empty }: { signedIn: boolean; empty?: R
       </Modal>
     </section>
   );
+}
+
+/**
+ * After a backup, focus goes to the plan's row in the account list, or to this section's heading, or the
+ * page heading, so keyboard users aren't left on a button that has moved or gone.
+ */
+export function focusBackedUpPlan(cloudId: string | undefined) {
+  const deadline = Date.now() + 1500;
+  const step = () => {
+    const link = cloudId ? document.querySelector<HTMLElement>(`[data-plan-row="${CSS.escape(cloudId)}"] a`) : null;
+    if (link) return link.focus();
+    if (Date.now() < deadline) return void requestAnimationFrame(step);
+    const heading = document.getElementById("in-your-browser") ?? document.querySelector<HTMLElement>("main h1");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  };
+  requestAnimationFrame(step);
 }

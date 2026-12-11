@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { plannedCourseIds, type Plan } from "@/domain/plan";
 import { useCourses } from "@/features/catalog/courseCache";
 import { Button } from "@/components/ui/Button";
-import { CopyIcon, PencilIcon, TrashIcon, UndoIcon } from "@/components/ui/icons";
+import { CopyIcon, PencilIcon, TrashIcon, UndoIcon, UploadIcon } from "@/components/ui/icons";
 import { SharePlanButton } from "@/features/sharing/SharePlanButton";
 import { planListSummary } from "./summary";
 import { isLocalPlanId, localPlanPath } from "./localRepository";
@@ -16,6 +16,9 @@ export function PlanRow({
   onSave,
   onAction,
   onDuplicate,
+  onBackUp,
+  backUpLabel,
+  note,
 }: {
   plan: Plan;
   busy: boolean;
@@ -23,6 +26,12 @@ export function PlanRow({
   onAction: (p: Plan, action: "delete" | "recover" | "permanent") => void;
   /** Shown only where a row can be copied in place (plans saved in the browser). */
   onDuplicate?: (p: Plan) => void;
+  /** Signed in, a plan saved in the browser can be uploaded to the account. */
+  onBackUp?: (p: Plan) => void;
+  /** The backup button's text while it works ("Backing up…"); the button is disabled meanwhile. */
+  backUpLabel?: string;
+  /** An inline status or error for this row. */
+  note?: { kind: "error" | "status"; text: string };
 }) {
   const [renaming, setRenaming] = useState(false);
   const [title, setTitle] = useState(plan.title);
@@ -35,9 +44,9 @@ export function PlanRow({
     setRenaming(false);
   }
   return (
-    <li className="border-b border-border py-5 last:border-b-0">
+    <li data-plan-row={plan.id ?? undefined} className="border-b border-border py-5 last:border-b-0">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_26rem]">
           {renaming ? (
             <form onSubmit={rename} className="flex flex-wrap gap-2">
               <label className="sr-only" htmlFor={`title-${plan.id}`}>
@@ -83,6 +92,11 @@ export function PlanRow({
               ? `${minimumCredits} scheduled minimum credits`
               : "Loading credits…"}
           </p>
+          {note && (
+            <p role={note.kind === "error" ? "alert" : "status"} className={`mt-2 text-sm ${note.kind === "error" ? "text-danger" : "text-text-secondary"}`}>
+              {note.text}
+            </p>
+          )}
           <p className="mt-1 text-xs text-text-secondary">
             {plan.deletion_scheduled_at
               ? `Recovery ends ${new Date(plan.deletion_scheduled_at).toLocaleDateString()}`
@@ -113,6 +127,16 @@ export function PlanRow({
             </>
           ) : (
             <>
+              {onBackUp && (
+                <Button
+                  size="sm"
+                  icon={<UploadIcon />}
+                  disabled={busy || backUpLabel !== undefined}
+                  onClick={() => onBackUp(plan)}
+                >
+                  {backUpLabel ?? "Back up to your account"}
+                </Button>
+              )}
               <SharePlanButton plan={plan} disabled={busy} />
               <Button
                 size="sm"
