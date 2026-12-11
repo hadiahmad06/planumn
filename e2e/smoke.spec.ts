@@ -14,7 +14,8 @@ const nextFall = freshTerms()[3];
 test("home → new plan → pick a program → the requirements rail renders", async ({ stubbed: page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Start planning" }).click();
-  await expect(page).toHaveURL(/\/plan\/new$/);
+  // Signed out, /plan/new saves a browser plan and moves to its own URL straight away (#228).
+  await expect(page).toHaveURL(/\/plan\/local\/[0-9a-f-]{36}$/);
 
   const rail = page.getByRole("complementary");
   await expect(rail.getByText("Add a major or minor to see its requirements")).toBeVisible();
