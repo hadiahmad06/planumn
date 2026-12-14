@@ -176,6 +176,23 @@ describe("useApasImport hand-off", () => {
       expect(acks()).toBe(3);
     });
 
+    it("says which program several reports of a batch were for, and keeps only the newest", async () => {
+      const nonce = await startImport();
+      fromExt({ type: P.REPORT, nonce, report: rep("1019600271"), batch: { index: 1, total: 3 } });
+      await tick();
+      expect(hook.state).toMatchObject({ sameProgram: [] });
+      fromExt({ type: P.REPORT, nonce, report: rep("1050307000"), batch: { index: 2, total: 3 } });
+      fromExt({ type: P.REPORT, nonce, report: rep("1050307000"), batch: { index: 3, total: 3 } });
+      await tick();
+      expect(keys()).toHaveLength(2);
+      expect(hook.state).toMatchObject({ batch: { index: 3, total: 3 }, sameProgram: [{ count: 2 }] });
+      // a new import starts the count over
+      const next = await startImport();
+      fromExt({ type: P.REPORT, nonce: next, report: rep("1019600271"), batch: { index: 1, total: 2 } });
+      await tick();
+      expect(hook.state).toMatchObject({ sameProgram: [] });
+    });
+
     it("ignores a repeated, skipped or differently sized report in the middle of a batch (no ack)", async () => {
       const nonce = await startImport();
       fromExt({ type: P.REPORT, nonce, report: rep("1019600271"), batch: { index: 1, total: 3 } });

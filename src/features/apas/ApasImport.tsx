@@ -7,7 +7,7 @@ import { programName } from "@/features/requirements/programOptions";
 import { AlertIcon, CheckIcon } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/Spinner";
 import { ApasPlanStep } from "./ApasPlanStep";
-import { captureChecks, downloadReport } from "./capture";
+import { captureChecks, downloadReport, downloadReportsZip } from "./capture";
 import {
   importedAuditKey,
   removeImportedAudit,
@@ -17,6 +17,7 @@ import {
 import type { ApasReport, ReportBatch } from "./protocol";
 import { useApasImport } from "./useApasImport";
 import { ParsedAudit } from "./ParsedAudit";
+import { sameProgramText, viewKey } from "./heldView";
 import { parseApasHtml } from "./parseReport";
 
 const kb = (s: string) =>
@@ -32,6 +33,8 @@ export function ApasImport() {
   const audits = useMemo(() => held.map((h) => h.audit), [held]);
   // L17: removing the report just received also hides its parsed panel (it would otherwise re-show a removed report).
   const [hidden, setHidden] = useState<ApasReport | null>(null); // by report object, so a re-sent identical report shows again
+  // Which held report "What planu.mn read" shows; null = the default (first degree program, else the last received).
+  const [chosen, setChosen] = useState<string | null>(null);
   const moreComing =
     state.phase === "received" &&
     state.batch !== null &&
@@ -168,6 +171,13 @@ export function ApasImport() {
               </p>
             </StatusRow>
             <CaptureSummary html={state.report.html} />
+            {!moreComing && state.sameProgram.length > 0 && (
+              <ul className="space-y-1 text-sm text-text-secondary">
+                {state.sameProgram.map((n) => (
+                  <li key={n.title}>{sameProgramText(n)}</li>
+                ))}
+              </ul>
+            )}
             {moreComing && (
               <p className="text-sm text-text-secondary">
                 APAS is sending the rest of your reports. Stay on this page; it
@@ -175,9 +185,15 @@ export function ApasImport() {
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => downloadReport(state.report)}>
-                Save a copy (.html)
-              </Button>
+              {held.filter((h) => h.html !== undefined).length > 1 ? (
+                <Button onClick={() => downloadReportsZip(held)}>
+                  Save copies (.zip)
+                </Button>
+              ) : (
+                <Button onClick={() => downloadReport(state.report)}>
+                  Save a copy (.html)
+                </Button>
+              )}
               {moreComing && (
                 <Button
                   variant="secondary"
@@ -232,7 +248,12 @@ export function ApasImport() {
         )}
       </section>
       {state.phase === "received" && state.report !== hidden && (
-        <ParsedAudit html={state.report.html} />
+        <ParsedAudit
+          html={state.report.html}
+          held={held}
+          viewKey={viewKey(held, chosen)}
+          onView={setChosen}
+        />
       )}
       {held.length > 0 && state.phase !== "waiting" && (
         <>
@@ -405,16 +426,20 @@ export function HeldReports({
   );
 }
 
-/** Quick signals that the capture holds the report (B1, Hadi's Claude). Not a parse. */
+/**
+ * Quick signals that the capture holds the report (B1, Hadi's Claude). Not a parse. Silent when course codes
+ * were found: "What planu.mn read" below is the real check. Only a capture that looks wrong says anything.
+ */
 function CaptureSummary({ html }: { html: string }) {
   const c = captureChecks(html);
+  if (c.courseCodes > 0 && c.frames === 0) return null;
   return (
     <ul className="space-y-1 text-sm">
-      <li className={c.courseCodes > 0 ? "text-text-secondary" : "text-danger"}>
-        {c.courseCodes > 0
-          ? `${c.courseCodes} course codes found (e.g. "CSCI 2041" counted once).`
-          : "No course codes found. This may not be an audit report: open the report itself and send again."}
-      </li>
+      {c.courseCodes === 0 && (
+        <li className="text-danger">
+          No course codes found. This may not be an audit report: open the report itself and send again.
+        </li>
+      )}
       {c.frames > 0 && (
         <li className="text-danger">
           This page has {c.frames} embedded frame{c.frames === 1 ? "" : "s"},

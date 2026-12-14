@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addImportedAudit, clearImportedAudits } from "./importedAudit";
+import { sameProgramNotes, type SameProgramNote } from "./heldView";
 import { parseApasHtml } from "./parseReport";
+import type { ApasAudit } from "@/domain/apas";
 import { APAS_PROTOCOL, newNonce, pageMessage, readExtensionMessage, type ApasReport, type ReportBatch } from "./protocol";
 
 export type ApasImportState =
@@ -11,7 +13,7 @@ export type ApasImportState =
   | { phase: "ready"; version: string }
   | { phase: "waiting" }
   /** `batch` is set when the extension is sending every audit of one run: more are on the way while batch.index < batch.total. */
-  | { phase: "received"; report: ApasReport; batch: ReportBatch | null }
+  | { phase: "received"; report: ApasReport; batch: ReportBatch | null; sameProgram: SameProgramNote[] }
   | { phase: "error"; message: string };
 
 /** How long to wait for the extension's bridge to answer before showing "install the extension". */
@@ -42,6 +44,8 @@ export function useApasImport() {
   const opened = useRef(false);
   // The batch position of the last report received in this import (null: none yet, or the import is not a batch).
   const batch = useRef<ReportBatch | null>(null);
+  // The audits parsed from the batch in progress, so the page can say when several were for one program.
+  const batchAudits = useRef<ApasAudit[]>([]);
 
   useEffect(() => {
     // A failed import keeps the reports already held (L17): they were read from earlier, good reports.
@@ -89,8 +93,10 @@ export function useApasImport() {
         batch.current = more ? b : null;
         // Hold it now: with several reports in a row, the page may render only the last one.
         const parsed = parseApasHtml(msg.report.html);
-        if (parsed) addImportedAudit(parsed);
-        setState({ phase: "received", report: msg.report, batch: b });
+        if (parsed) addImportedAudit(parsed, msg.report.html);
+        if (!prev) batchAudits.current = [];
+        if (parsed) batchAudits.current.push(parsed);
+        setState({ phase: "received", report: msg.report, batch: b, sameProgram: b ? sameProgramNotes(batchAudits.current) : [] });
       }
     };
     // #195: the extension can lose its pending import (browser restart, extension reload) without telling
@@ -116,6 +122,7 @@ export function useApasImport() {
     nonce.current = newNonce();
     opened.current = false;
     batch.current = null;
+    batchAudits.current = [];
     // B1 multi-audit: starting keeps the reports already held (listed on the page), so a second program's
     // report can join them; a report for a program already held replaces it once it arrives. If this
     // import fails, the held reports stay.

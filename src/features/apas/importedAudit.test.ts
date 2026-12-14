@@ -215,6 +215,28 @@ describe("failed or new imports keep the held audits (L17)", () => {
     expect(keys()).toEqual(["019627107", "apas:0000000271"]);
   });
 
+  it("with several held reports the student picks which one is shown", () => {
+    addImportedAudit(major);
+    addImportedAudit(minor);
+    let key: string | null = "0004MIN02";
+    const show = () =>
+      act(() => root.render(createElement(ParsedAudit, { html, held: held(), viewKey: key, onView: (k: string) => (key = k) })));
+    show();
+    const radios = () => [...container.querySelectorAll<HTMLElement>('[role="radio"]')];
+    expect(container.querySelector('[role="radiogroup"]')?.getAttribute("aria-label")).toBe("Report to view");
+    expect(radios().slice(0, 2).map((r) => r.textContent)).toEqual(["Computer Science BSCompSc", "Accounting Minor"]);
+    expect(container.querySelector("dd")?.textContent).toContain("Accounting Minor");
+    act(() => radios()[0].click());
+    expect(key).toBe("019627107");
+    show();
+    expect(container.querySelector("dd")?.textContent).toContain("Computer Science BSCompSc");
+  });
+
+  it("a single held report shows no picker", () => {
+    act(() => root.render(createElement(ParsedAudit, { html, held: held(), viewKey: null, onView: () => {} })));
+    expect(container.querySelector('[role="radiogroup"]')).toBeNull();
+  });
+
   it("a page that isn't an audit keeps the held reports (L17)", () => {
     addImportedAudit(major);
     addImportedAudit(minor);

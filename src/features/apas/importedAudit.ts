@@ -25,6 +25,8 @@ export interface ImportedAudit {
   /** The mapped planu.mn program id, if any. */
   programId: string | null;
   audit: ApasAudit;
+  /** The report's page as received, for "Save copies"; memory only, like the audit. Absent when not known. */
+  html?: string;
 }
 
 interface ImportedAuditStore {
@@ -34,17 +36,30 @@ interface ImportedAuditStore {
 
 const PROGRAM_IDS = PROGRAM_OPTIONS.map((p) => p.id);
 
-export const useImportedAudit = create<ImportedAuditStore>()(() => ({ audits: [] }));
+export const useImportedAudit = create<ImportedAuditStore>()(() => ({
+  audits: [],
+}));
 
 /** How an audit is held: its mapped program, else its APAS code. */
-export function importedAuditKey(audit: ApasAudit, programIds: readonly string[] = PROGRAM_IDS): ImportedAudit {
+export function importedAuditKey(
+  audit: ApasAudit,
+  programIds: readonly string[] = PROGRAM_IDS,
+  html?: string,
+): ImportedAudit {
   const programId = apasProgramId(audit.program.code, programIds);
-  return { key: programId ?? `apas:${audit.program.code.trim() || audit.program.title.trim()}`, programId, audit };
+  return {
+    key:
+      programId ??
+      `apas:${audit.program.code.trim() || audit.program.title.trim()}`,
+    programId,
+    audit,
+    ...(html === undefined ? {} : { html }),
+  };
 }
 
 /** Hold a parsed audit, replacing any audit already held for the same program. */
-export function addImportedAudit(audit: ApasAudit) {
-  const next = importedAuditKey(audit);
+export function addImportedAudit(audit: ApasAudit, html?: string) {
+  const next = importedAuditKey(audit, PROGRAM_IDS, html);
   useImportedAudit.setState(({ audits }) => {
     const at = audits.findIndex((a) => a.key === next.key);
     if (at < 0) return { audits: [...audits, next] };
@@ -55,22 +70,29 @@ export function addImportedAudit(audit: ApasAudit) {
 
 /** Forget every held audit (Discard, another account). A failed or non-audit import keeps them. */
 export function clearImportedAudits() {
-  if (useImportedAudit.getState().audits.length) useImportedAudit.setState({ audits: [] });
+  if (useImportedAudit.getState().audits.length)
+    useImportedAudit.setState({ audits: [] });
 }
 
 /** Forget one held audit, by its key (the per-report Remove button). */
 export function removeImportedAudit(key: string) {
   useImportedAudit.setState(({ audits }) =>
-    audits.some((a) => a.key === key) ? { audits: audits.filter((a) => a.key !== key) } : { audits },
+    audits.some((a) => a.key === key)
+      ? { audits: audits.filter((a) => a.key !== key) }
+      : { audits },
   );
 }
 
 /** The held audit for a planu.mn program, if any. */
-export function importedAuditFor(audits: readonly ImportedAudit[], programId: string): ApasAudit | null {
+export function importedAuditFor(
+  audits: readonly ImportedAudit[],
+  programId: string,
+): ApasAudit | null {
   return audits.find((a) => a.programId === programId)?.audit ?? null;
 }
 
 // The first answer after loading only says who is already signed in, so it doesn't count as a change.
 useAuthStore.subscribe((next, prev) => {
-  if (!prev.loading && (next.user?.id ?? null) !== (prev.user?.id ?? null)) clearImportedAudits();
+  if (!prev.loading && (next.user?.id ?? null) !== (prev.user?.id ?? null))
+    clearImportedAudits();
 });
