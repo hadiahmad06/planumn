@@ -55,7 +55,7 @@ const FEATURES: Feature[] = [
   {
     icon: <BarChartIcon size={20} />,
     title: "Know a course first",
-    text: "Read the description, past grades, instructors and when it has been offered before you commit a semester to it.",
+    text: "Read the description, past grades and when it has been offered before you commit a semester to it, with Gopher Grades one click away.",
     source: "features/preview/CourseDetails",
   },
   {
