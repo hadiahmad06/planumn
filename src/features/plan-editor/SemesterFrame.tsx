@@ -58,14 +58,14 @@ export function SemesterFrame({
       <header className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
         <h3>{heading}</h3>
         {kindLabel && (
-          <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-medium text-accent" title={`${label}: ${kindLabel}`}>
+          <span className="rounded-full bg-accent-soft px-1.5 py-px text-xs font-medium text-accent" title={`${label}: ${kindLabel}`}>
             {kindLabel}
           </span>
         )}
         {/* The workload pill drops to its own line when the column is narrow (tablet grid), keeping credits and menu beside the name. */}
         {badge && <span className="ml-auto @max-[249px]:order-last @max-[249px]:basis-full @max-[249px]:text-right">{badge}</span>}
         <span className={cn("flex shrink-0 items-center gap-2 @max-[249px]:ml-auto", !badge && "ml-auto")}>
-          <span className="text-micro whitespace-nowrap text-text-secondary">{credits} cr</span>
+          <span className="text-xs whitespace-nowrap text-text-secondary">{credits} cr</span>
           {menu}
         </span>
       </header>
