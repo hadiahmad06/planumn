@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ApasAudit } from "@/domain/apas";
@@ -52,7 +53,7 @@ export function ApasPlanStep({ audits }: { audits: readonly ApasAudit[] }) {
   const setResult = (r: ApasPlanResult | null) => setBuilt(r && { from: audits, result: r });
   const heading =
     audits.length > 1
-      ? `Create one plan from these ${audits.length} reports`
+      ? `Create one plan from these ${plural(audits.length, "report")}`
       : "Create a plan from this report";
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -122,7 +123,7 @@ export function ApasPlanStep({ audits }: { audits: readonly ApasAudit[] }) {
       {result && (
         <div className="space-y-3 text-sm">
           <ul className="space-y-1">
-            <li>{result.matched} courses matched the catalog.</li>
+            <li>{plural(result.matched, "course")} matched the catalog.</li>
             {result.programs.map((p, i) => (
               <li key={`${p.apasCode}-${i}`}>
                 Program:{" "}
@@ -133,7 +134,7 @@ export function ApasPlanStep({ audits }: { audits: readonly ApasAudit[] }) {
             ))}
             {result.shared > 0 && (
               <li>
-                {result.shared} course{result.shared === 1 ? "" : "s"} on more
+                {plural(result.shared, "course")} on more
                 than one report in the same term: each is added once, as the
                 most recently prepared report lists it.
               </li>

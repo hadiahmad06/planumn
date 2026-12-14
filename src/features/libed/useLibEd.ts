@@ -28,12 +28,13 @@ export async function loadLibEd(ids: CourseId[]): Promise<void> {
     for (let i = 0; i < todo.length; i += BATCH) {
       const chunk = todo.slice(i, i + BATCH);
       const res = await fetch(`/api/libed?ids=${chunk.join(",")}`);
-      const body = await res.json().catch(() => ({ error: `Lib Ed lookup failed (${res.status}).` }));
-      if (!res.ok) throw new Error(body.error ?? `Lib Ed lookup failed (${res.status}).`);
+      const body = await res.json().catch(() => ({ error: "Couldn't load Lib Ed designations. Try again." }));
+      if (!res.ok) console.warn(`GET /api/libed failed: ${res.status}`);
+      if (!res.ok) throw new Error(body.error ?? "Couldn't load Lib Ed designations. Try again.", { cause: res.status });
       useLibEdStore.setState((s) => ({ codes: { ...s.codes, ...(body as LibEdLookup) }, error: null }));
     }
   } catch (e) {
-    useLibEdStore.setState({ error: e instanceof Error ? e.message : "Lib Ed lookup failed." });
+    useLibEdStore.setState({ error: e instanceof Error ? e.message : "Couldn't load Lib Ed designations. Try again." });
   } finally {
     todo.forEach((id) => inFlight.delete(id));
   }

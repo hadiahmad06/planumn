@@ -5,6 +5,7 @@ import {
   type PDFFont,
   type PDFPage,
 } from "pdf-lib";
+import { plural } from "@/domain/plural";
 import { courseCode, formatCredits, type CourseSummary } from "@/domain/course";
 import {
   placeholderCredits,
@@ -142,7 +143,7 @@ export async function createAdvisorPdf(
           const course = courses[entry.id];
           return course
             ? `${courseCode(course)} (${formatCredits(course.credits)} cr)`
-            : `ID ${entry.id}`;
+            : `Unknown course (ID ${entry.id})`;
         }),
         ...(priorSemester.placeholders ?? []).map(
           (slot) => `${slot.label} (${slot.credits} cr)`,
@@ -183,7 +184,7 @@ export async function createAdvisorPdf(
     text("planu.mn / Advising plan", MARGIN, HEIGHT - MARGIN, 10, true);
     text(plan.title || "Untitled plan", MARGIN, HEIGHT - 59, 21, true);
     text(
-      `${entries.length} course entries | ${formatCredits(totals)} scheduled credits${missingCourses ? " + unknown credits" : ""} | Saved ${plan.last_updated.slice(0, 10)}`,
+      `${plural(entries.length, "course entry", "course entries")} | ${formatCredits(totals)} scheduled credits${missingCourses ? " + unknown credits" : ""} | Saved ${plan.last_updated.slice(0, 10)}`,
       MARGIN,
       HEIGHT - 77,
       9,
@@ -327,7 +328,7 @@ export async function createAdvisorPdf(
           const entry = item.entry;
           const course = courses[entry.id];
           text(
-            `${course ? courseCode(course) : `ID ${entry.id}`}${entry.lock === "locked" ? " *" : ""}`,
+            `${course ? courseCode(course) : `Unknown course (ID ${entry.id})`}${entry.lock === "locked" ? " *" : ""}`,
             x,
             y,
             8.5,
@@ -365,7 +366,7 @@ export async function createAdvisorPdf(
       7.5,
     );
     text(
-      `Scheduled credits may include retakes. * Locked course. Slot = placeholder for a course not chosen yet. ? Unavailable catalog credits.${missingCourses ? ` ${missingCourses} course entries need catalog review.` : ""}`,
+      `Scheduled credits may include retakes. * Locked course. Slot = placeholder for a course not chosen yet. ? Unavailable catalog credits.${missingCourses ? ` ${missingCourses === 1 ? "1 course entry needs" : `${missingCourses} course entries need`} catalog review.` : ""}`,
       MARGIN,
       27,
       7.5,

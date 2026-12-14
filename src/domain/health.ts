@@ -1,4 +1,5 @@
 import type { CourseDetails, CourseId } from "./course";
+import { plural } from "./plural";
 import { courseCode } from "./course";
 import { placeholderCredits, type Plan } from "./plan";
 import type { PrereqCheck } from "./prereqs";
@@ -55,7 +56,7 @@ export function seenSeasons(o: Offering): Season[] {
 
 /** "limited history (2 terms)" for a short history, else null. */
 export function limitedHistoryLabel(o: Offering): string | null {
-  return o.limited ? `limited history (${o.termCount} term${o.termCount === 1 ? "" : "s"})` : null;
+  return o.limited ? `limited history (${plural(o.termCount, "term")})` : null;
 }
 
 const SEASON_NAME: Record<Season, string> = { fall: "Fall", spring: "Spring", summer: "Summer" };

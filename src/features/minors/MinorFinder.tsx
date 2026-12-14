@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useState } from "react";
 import { plannedCourseIds, type Plan } from "@/domain/plan";
 import { Button } from "@/components/ui/Button";
@@ -45,11 +46,12 @@ export function MinorFinder({ plan }: { plan: Plan }) {
       const params = new URLSearchParams({ ids: ids.join(",") });
       if (plan.programs.length) params.set("exclude", plan.programs.join(","));
       const res = await fetch(`/api/minors?${params}`);
-      const body = await res.json().catch(() => ({ error: `Minor search failed (${res.status}).` }));
-      if (!res.ok) throw new Error(body.error ?? `Minor search failed (${res.status}).`);
+      const body = await res.json().catch(() => ({ error: "Couldn't search minors. Try again." }));
+      if (!res.ok) console.warn(`GET /api/minors failed: ${res.status}`);
+      if (!res.ok) throw new Error(body.error ?? "Couldn't search minors. Try again.", { cause: res.status });
       setState({ phase: "done", key, checked: body.checked, minors: body.minors });
     } catch (e) {
-      setState({ phase: "error", message: e instanceof Error ? e.message : "Minor search failed." });
+      setState({ phase: "error", message: e instanceof Error ? e.message : "Couldn't search minors. Try again." });
     }
   };
 
@@ -87,7 +89,7 @@ export function MinorFinder({ plan }: { plan: Plan }) {
               </button>
             </p>
           ) : state.minors.length === 0 ? (
-            <p className="text-text-tertiary">None of {state.checked} minors list your planned courses yet.</p>
+            <p className="text-text-tertiary">None of {plural(state.checked, "minor")} list your planned courses yet.</p>
           ) : null}
           {state.phase === "done" && !stale && state.minors.length > 0 && (
             <ul className="flex flex-col gap-2">
@@ -100,7 +102,7 @@ export function MinorFinder({ plan }: { plan: Plan }) {
                     </Button>
                   </div>
                   <span className="text-micro text-text-secondary">
-                    {m.matched.length} of your courses count: {m.matched.map((c) => c.code).join(", ")}
+                    {m.matched.length === 1 ? "1 of your courses counts" : `${m.matched.length} of your courses count`}: {m.matched.map((c) => c.code).join(", ")}
                     {m.units > 0 && ` · ${m.filled}/${m.units} requirements met`}
                   </span>
                 </li>

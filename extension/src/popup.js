@@ -39,7 +39,7 @@
     box.checked = (await ext.storage.local.get(I.KEYS.ENABLED))[I.KEYS.ENABLED] === true;
     const sent = (await ext.storage.session.get(I.KEYS.PLAN))[I.KEYS.PLAN];
     plan.textContent = sent
-      ? `${sent.courses.length} courses from your plan are held until the browser closes.`
+      ? `${sent.courses.length} ${sent.courses.length === 1 ? "course" : "courses"} from your plan ${sent.courses.length === 1 ? "is" : "are"} held until the browser closes.`
       : "No plan sent yet. On a plan in planu.mn, choose Send plan to APAS overlay.";
     forget.hidden = !sent;
   };

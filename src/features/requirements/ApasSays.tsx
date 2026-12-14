@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useState } from "react";
 import type { ApasAudit } from "@/domain/apas";
 import { describeApasStatus, nameMatch, type ApasComparison, type ApasPair } from "@/domain/apasCompare";
@@ -42,7 +43,7 @@ export function ApasProgramSummary({ audit, comparison }: { audit: ApasAudit; co
         <span className="font-medium">Compared with your APAS audit</span>
         {audit.preparedOn ? ` (prepared ${audit.preparedOn})` : ""}:{" "}
         <span className={cn(disagreements > 0 && "font-medium text-warning")}>
-          {disagreements} disagreement{disagreements === 1 ? "" : "s"}
+          {plural(disagreements, "disagreement")}
         </span>{" "}
         in {pairs.length} matched requirement{pairs.length === 1 ? "" : "s"}
         {unchecked ? `, ${unchecked} planu.mn can't check` : ""}.

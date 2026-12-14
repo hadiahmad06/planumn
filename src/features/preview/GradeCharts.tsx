@@ -47,7 +47,7 @@ export function LetterGradeChart({ grades, className }: { grades: GradeCounts; c
   return (
     <figure className={cn("relative min-w-0", className)}>
       <figcaption id={titleId} className="mb-0.5 flex items-baseline justify-between gap-2 text-micro text-text-secondary">
-        <span>{hover === null ? `${total.toLocaleString()} letter grades` : `${letters[hover]}: ${pct(counts[hover], total)} (${counts[hover].toLocaleString()})`}</span>
+        <span>{hover === null ? `${total.toLocaleString()} ${total === 1 ? "letter grade" : "letter grades"}` : `${letters[hover]}: ${pct(counts[hover], total)} (${counts[hover].toLocaleString()})`}</span>
         {gpa !== null && (
           <span className="shrink-0">
             avg GPA <span className="font-semibold text-text-primary tabular-nums">{gpa.toFixed(2)}</span>

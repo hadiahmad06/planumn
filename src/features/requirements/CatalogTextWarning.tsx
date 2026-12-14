@@ -1,4 +1,5 @@
 import { InfoTip, TIP_HIT } from "@/components/ui/InfoTip";
+import { plural } from "@/domain/plural";
 import { AlertIcon } from "@/components/ui/icons";
 import { catalogTextCheck, describeCatalogTextCheck, type CatalogTextCheck } from "@/domain/catalogTextCounting";
 import { requirementsNotFull, type CatalogTextReadings } from "@/domain/catalogTextReadings";
@@ -32,11 +33,11 @@ function modeLine({ counted, check }: CatalogTextMode): string {
 }
 
 /** Screen-reader label of a requirement row's ⚠ N. */
-export const requirementLabel = (count: number) => `${count} part${count === 1 ? "" : "s"} read from catalog text`;
+export const requirementLabel = (count: number) => `${plural(count, "part")} read from catalog text`;
 
 /** Screen-reader label of a program header's ⚠ N: "1 requirement of 5 includes …", "2 requirements of 5 include …". */
 export const programLabel = (notFull: number, total: number) =>
-  `${notFull} requirement${notFull === 1 ? "" : "s"} of ${total} include${notFull === 1 ? "s" : ""} parts read from catalog text`;
+  `${plural(notFull, "requirement")} of ${total} include${notFull === 1 ? "s" : ""} parts read from catalog text`;
 
 export function requirementWarning({ count, cantCheck }: CatalogTextReadings, mode: CatalogTextMode): string {
   const one = count === 1;

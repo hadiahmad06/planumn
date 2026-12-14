@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useEffect, useState } from "react";
 import { doubleDipCandidates, findDoubleDips, type DipTarget } from "@/domain/doubleDip";
 import { libEdCoverage } from "@/domain/libed";
@@ -98,7 +99,7 @@ export function DoubleDipFinder({ plan, results, loading = false }: { plan: Plan
           )}
           {/* The count above carries a "…" while Lib Ed is checked: a text line here would push the list down, then back. */}
           <p role="status" className="sr-only">
-            {pending > 0 && !error ? `Checking Lib Ed for ${pending} course${pending === 1 ? "" : "s"}` : ""}
+            {pending > 0 && !error ? `Checking Lib Ed for ${plural(pending, "course")}` : ""}
           </p>
           {dips.length === 0 && pending === 0 && !error && <p className="text-text-tertiary">No double-dips left for your unfinished requirements.</p>}
           <ul className="flex flex-col gap-2">

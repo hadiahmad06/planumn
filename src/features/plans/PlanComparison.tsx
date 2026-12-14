@@ -1,4 +1,5 @@
 "use client";
+import { plural } from "@/domain/plural";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ArrowLeftIcon, CopyIcon, PlusIcon, UndoIcon, UserIcon } from "@/components/ui/icons";
 import Link from "next/link";
@@ -12,9 +13,9 @@ import {
 } from "@/domain/plan";
 import { TWIN_CITIES_LIBED } from "@/domain/libed";
 import { termLabel } from "@/domain/terms";
-import { courseCode, formatCredits } from "@/domain/course";
 import { useAuth } from "@/features/auth/useAuth";
 import { UserMenu } from "@/features/auth/UserMenu";
+import { courseLine } from "@/domain/courseLabel";
 import { fetchCourses, useCourseCache } from "@/features/catalog/courseCache";
 import { programName } from "@/features/requirements/programOptions";
 import { CloudPlanRepository } from "./clientRepository";
@@ -51,6 +52,7 @@ export function PlanComparison() {
   const [error, setError] = useState("");
   const [catalogError, setCatalogError] = useState(false);
   const courses = useCourseCache((s) => s.courses);
+  const missing = useCourseCache((s) => s.missing);
   useEffect(() => {
     let active = true;
     Promise.resolve()
@@ -145,20 +147,18 @@ export function PlanComparison() {
     return entries.length ? (
       <ul className="space-y-3">
         {entries.map(({ course: entry, difference }, index) => {
-          const course = courses[entry.id];
           return (
             <li
               key={`${entry.id}-${index}`}
               className="rounded-row border border-border p-3 text-sm"
             >
               <p className="font-medium">
-                {course ? courseCode(course) : `Course ID ${entry.id}`} ·{" "}
-                {entry.lock}
+                {courseLine(entry.id, courses, missing, catalogError).heading}
+                {entry.lock === "locked" && " · Locked"}
+                {entry.lock === "autofilled" && " · Autofilled"}
               </p>
               <p className="mt-1 break-words text-xs text-text-secondary">
-                {course
-                  ? `${course.title} · ${formatCredits(course.credits)} cr`
-                  : "Catalog details unavailable or loading"}
+                {courseLine(entry.id, courses, missing, catalogError).detail}
               </p>
               <p
                 className={`mt-2 text-xs ${difference === "same" ? "text-text-secondary" : "font-medium text-accent"}`}
@@ -224,9 +224,9 @@ export function PlanComparison() {
         plan. Duplicate a plan to try a new path in its own copy.
       </p>
       <p className="mt-2 max-w-2xl text-xs text-text-secondary">
-        Placeholder slots match by exact label, credits and Lib Ed tag; their
-        generated IDs are ignored when contents match. Prior credit is compared
-        as one bucket, regardless of its stored date.
+        Placeholders count as the same when their name, credits and Lib Ed tag
+        match. Prior credit is compared as one group, whatever date it is
+        filed under.
       </p>
       {loading ? (
         <p role="status" className="mt-6">
@@ -315,16 +315,22 @@ export function PlanComparison() {
                   {plan && (
                     <>
                       <p className="text-sm text-text-secondary">
-                        {plan.semesters.reduce(
-                          (n, s) => n + s.courses.length,
-                          0,
+                        {plural(
+                          plan.semesters.reduce(
+                            (n, s) => n + s.courses.length,
+                            0,
+                          ),
+                          "course",
                         )}{" "}
-                        course entries ·{" "}
-                        {plan.semesters.reduce(
-                          (n, s) => n + (s.placeholders?.length ?? 0),
-                          0,
+                        ·{" "}
+                        {plural(
+                          plan.semesters.reduce(
+                            (n, s) => n + (s.placeholders?.length ?? 0),
+                            0,
+                          ),
+                          "placeholder",
                         )}{" "}
-                        placeholder slots ·{" "}
+                        ·{" "}
                         {plan.programs.length
                           ? plan.programs.map(programName).join("; ")
                           : "No programs selected"}

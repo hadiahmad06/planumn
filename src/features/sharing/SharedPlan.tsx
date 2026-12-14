@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { plannedCourseIds, semesterKindLabel, semesterTitle, type Plan } from "@/domain/plan";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
-import { courseCode, formatCredits } from "@/domain/course";
+import { courseLine } from "@/domain/courseLabel";
 import { useAuth } from "@/features/auth/useAuth";
 import { fetchCourses, useCourseCache } from "@/features/catalog/courseCache";
 import { programName } from "@/features/requirements/programOptions";
@@ -23,6 +23,7 @@ export function SharedPlan() {
   const [error, setError] = useState("");
   const [catalogError, setCatalogError] = useState(false);
   const courses = useCourseCache((state) => state.courses);
+  const missing = useCourseCache((state) => state.missing);
   useEffect(() => {
     let active = true;
     function read() {
@@ -201,19 +202,14 @@ export function SharedPlan() {
                   {semester.courses.length || semester.placeholders?.length ? (
                     <ul className="space-y-3">
                       {semester.courses.map((entry, index) => {
-                        const course = courses[entry.id];
                         return (
                           <li key={`${entry.id}-${index}`} className="text-sm">
                             <p className="font-medium">
-                              {course
-                                ? courseCode(course)
-                                : `Course ID ${entry.id}`}
+                              {courseLine(entry.id, courses, missing, catalogError).heading}
                               {entry.lock === "locked" && " · Locked"}
                             </p>
                             <p className="break-words text-text-secondary">
-                              {course
-                                ? `${course.title} · ${formatCredits(course.credits)} cr`
-                                : "Catalog details unavailable or loading"}
+                              {courseLine(entry.id, courses, missing, catalogError).detail}
                             </p>
                           </li>
                         );

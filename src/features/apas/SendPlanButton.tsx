@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useEffect, useState } from "react";
 import type { Plan } from "@/domain/plan";
 import { plannedCourseIds } from "@/domain/plan";
@@ -27,7 +28,7 @@ export function SendPlanButton({ plan }: { plan: Plan }) {
       const result = readPlanResult(event, self);
       if (!result) return;
       setBusy(false);
-      setNote(result.ok ? `Sent ${result.count} courses. Turn on the overlay in the extension's toolbar popup.` : "The extension didn't accept the plan.");
+      setNote(result.ok ? `Sent ${plural(result.count, "course")}. Turn on the overlay in the extension's toolbar popup.` : "The extension didn't accept the plan.");
     };
     window.addEventListener("message", onMessage);
     window.postMessage(pageMessage(APAS_PROTOCOL.HELLO), window.location.origin);

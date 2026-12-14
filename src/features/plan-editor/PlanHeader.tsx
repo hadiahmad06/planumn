@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { flushSync } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/Button";
@@ -144,8 +145,8 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
             </div>
             <p className={cn("flex flex-wrap items-center gap-x-2 px-1 text-[13px] text-text-secondary [&>span:not([role=status])]:whitespace-nowrap", stuck && "sr-only")}>
               <span>
-                {courseCount} {courseCount === 1 ? "course" : "courses"}
-                {slotCount > 0 && ` + ${slotCount} ${slotCount === 1 ? "slot" : "slots"}`}
+                {plural(courseCount, "course", "courses")}
+                {slotCount > 0 && ` + ${plural(slotCount, "slot", "slots")}`}
               </span>
               <span aria-hidden>·</span>
               <SaveStatus />

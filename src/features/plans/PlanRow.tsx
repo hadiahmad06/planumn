@@ -1,4 +1,5 @@
 "use client";
+import { plural } from "@/domain/plural";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { plannedCourseIds, type Plan } from "@/domain/plan";
@@ -105,12 +106,12 @@ export function PlanRow({
             </Link>
           )}
           <p className="mt-1 text-sm text-text-secondary">
-            {courseEntries} course {courseEntries === 1 ? "entry" : "entries"}
+            {plural(courseEntries, "course")}
             {placeholderSlots > 0 &&
-              ` · ${placeholderSlots} placeholder ${placeholderSlots === 1 ? "slot" : "slots"}`}
+              ` · ${plural(placeholderSlots, "placeholder")}`}
             {" · "}
             {creditsReady
-              ? `${minimumCredits} scheduled minimum credits`
+              ? `${plural(minimumCredits, "credit")} planned`
               : "Loading credits…"}
           </p>
           {note && (

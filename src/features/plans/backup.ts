@@ -1,4 +1,5 @@
 import type { PlanRepository } from "@/contracts/plan-repository";
+import { plural } from "@/domain/plural";
 import type { Plan } from "@/domain/plan";
 import { isLocalPlanId } from "./localRepository";
 
@@ -212,7 +213,7 @@ export async function backUpAll(
 /** "Backed up 2 plans." / "Backed up 2 of 3 plans. 1 couldn't be backed up and is still saved in your browser." */
 export function backupSummary(r: BackupAllResult): string {
   const total = r.backedUp + r.failed.length;
-  const plans = (n: number) => `${n} ${n === 1 ? "plan" : "plans"}`;
+  const plans = (n: number) => plural(n, "plan");
   if (!r.failed.length) return r.backedUp ? `Backed up ${plans(r.backedUp)} to your account.` : "Nothing needed backing up.";
   return `${r.backedUp ? `Backed up ${r.backedUp} of ${plans(total)}. ` : ""}${r.failed.length} couldn't be backed up and ${r.failed.length === 1 ? "is" : "are"} still saved in your browser.`;
 }

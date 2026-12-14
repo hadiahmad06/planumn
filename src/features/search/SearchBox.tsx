@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useDndMonitor, useDraggable, useDroppable } from "@dnd-kit/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { courseCode, formatCredits, type CourseSummary } from "@/domain/course";
@@ -30,7 +31,7 @@ function LimitedHistory({ terms }: { terms?: number }) {
   const why = `Matched on only ${terms} recorded term${terms === 1 ? "" : "s"}: a guess, not a schedule. Check Class Search.`;
   return (
     <span title={why} className="shrink-0 rounded-full border border-dashed border-border-strong px-1.5 text-micro text-text-secondary">
-      limited history ({terms} term{terms === 1 ? "" : "s"})
+      limited history ({plural(terms, "term")})
       <span className="sr-only">. {why}</span>
     </span>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useDndContext, useDroppable } from "@dnd-kit/core";
 import { rectSortingStrategy, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -78,7 +79,8 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
   const remove = () => (semester.courses.length || slots.length ? setConfirming(true) : planActions.removeSemester(semester.index));
 
   // Register is for the semester in progress and later ones; a past semester's courses are already taken.
-  const canRegister = !prior && semester.courses.length > 0 && compareTerms(semester.index, currentTerm(new Date())) >= 0;
+  const registrable = !prior && compareTerms(semester.index, currentTerm(new Date())) >= 0;
+  const canRegister = registrable && semester.courses.length > 0;
 
   // Click anywhere in the box selects it, except on controls and cards (which keep their own click) and right
   // after a drag (the click a drag leaves behind). Select only: the title button still toggles.
@@ -141,7 +143,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
             </button>
           }
         >
-          {!prior && <MenuItem onSelect={() => setRegistering(true)}>Register for this semester…</MenuItem>}
+          {registrable && <MenuItem onSelect={() => setRegistering(true)}>Register for this semester…</MenuItem>}
           <MenuItem onSelect={() => setAddingSlot(true)}>Add placeholder…</MenuItem>
           {!prior && SEMESTER_KINDS.filter((k) => k.kind !== semester.kind).map((k) => (
             <MenuItem key={k.kind} onSelect={() => planActions.setSemesterKind(semester.index, k.kind)}>
@@ -191,7 +193,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
         open={confirming}
         onOpenChange={setConfirming}
         title={`Remove ${label}?`}
-        description={`Its ${semester.courses.length} course${semester.courses.length === 1 ? "" : "s"}${slots.length ? ` and ${slots.length} placeholder${slots.length === 1 ? "" : "s"}` : ""} will be removed from the plan.`}
+        description={`Its ${plural(semester.courses.length, "course")}${slots.length ? ` and ${plural(slots.length, "placeholder")}` : ""} will be removed from the plan.`}
         confirmLabel="Remove"
         onConfirm={() => planActions.removeSemester(semester.index)}
       />

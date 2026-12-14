@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useState } from "react";
 import { courseCode } from "@/domain/course";
 import { libEdCoverage, libEdEntryText, type LibEdCoverage as Coverage, type LibEdGroup } from "@/domain/libed";
@@ -82,7 +83,7 @@ export function LibEdCoverage({ plan }: { plan: Plan }) {
           )}
           {/* #214: the count above carries a "…" while courses are looked up; a text line here pushed the designations down, then up. */}
           <p role="status" className="sr-only">
-            {result.pending > 0 && !error ? `Looking up ${result.pending} course${result.pending === 1 ? "" : "s"}` : ""}
+            {result.pending > 0 && !error ? `Looking up ${plural(result.pending, "course")}` : ""}
           </p>
           {result.unknown > 0 && (
             <p className="text-micro text-text-tertiary">

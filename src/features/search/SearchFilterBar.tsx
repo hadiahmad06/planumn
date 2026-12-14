@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import type { ReactNode } from "react";
 import { TWIN_CITIES_LIBED } from "@/domain/libed";
 import { hasFilters, LEVELS, MIN_GPAS, SEASONS, type SearchFilters } from "@/domain/searchFilters";
@@ -128,7 +129,7 @@ export function SearchFilterBar({
         <option value="">Credits: any</option>
         {CREDITS.map((c) => (
           <option key={c} value={c}>
-            {c} credit{c === 1 ? "" : "s"}
+            {plural(c, "credit")}
           </option>
         ))}
       </FilterSelect>

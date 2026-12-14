@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useEffect, useMemo, useState } from "react";
 import { pickCourses, placeCourses, type AutofillCourse } from "@/domain/autofill";
 import { courseCode, type CourseId } from "@/domain/course";
@@ -55,12 +56,12 @@ function AutofillReview({ plan, onDone }: { plan: Plan; onDone: () => void }) {
   const terms = [...new Set(placements.map((p) => p.term))].sort(compareTerms);
   const name = (id: CourseId) => {
     const c = courses[id] ?? summaries[id];
-    return c ? `${courseCode(c)} · ${c.title}` : `Course ${id}`;
+    return c ? `${courseCode(c)} · ${c.title}` : "Unknown course";
   };
 
   const nothing = !loading && placements.length === 0 && unplaced.length === 0;
   if (results.length === 0) return <p className="text-text-secondary">Add a major or minor first. Autofill works from its requirements.</p>;
-  if (loading) return <p role="status">Looking up {picks.length} courses…</p>;
+  if (loading) return <p role="status">Looking up {plural(picks.length, "course")}…</p>;
 
   return (
     <div className="flex flex-col gap-4">
@@ -169,7 +170,7 @@ function AutofillReview({ plan, onDone }: { plan: Plan; onDone: () => void }) {
               onDone();
             }}
           >
-            Add {chosen.length} {chosen.length === 1 ? "course" : "courses"}
+            Add {plural(chosen.length, "course")}
           </Button>
         )}
       </div>

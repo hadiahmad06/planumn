@@ -1,4 +1,5 @@
 import type { SearchFilters } from "./searchFilters";
+import { plural } from "./plural";
 import type { Season } from "./terms";
 
 /**
@@ -68,7 +69,7 @@ export function parseNaturalQuery(raw: string, departments: readonly Department[
   const credits = take(state, /\b(\d{1,2})[ -]?(?:credits?|cr|credit[ -]hours?)\b/);
   if (credits && Number(credits[1]) > 0) {
     filters.credits = Number(credits[1]);
-    understood.push({ key: "credits", label: `${filters.credits} credit${filters.credits === 1 ? "" : "s"}` });
+    understood.push({ key: "credits", label: `${plural(filters.credits, "credit")}` });
   }
 
   if (take(state, /\b(?:no|without|zero|not any) (?:pre-?req(?:uisite)?s?)\b|\bno prior (?:courses|experience)\b/)) {
