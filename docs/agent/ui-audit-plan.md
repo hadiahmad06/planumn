@@ -199,3 +199,38 @@ Step 0 (§4) is built. No product UI changed. Everything is under `e2e/ui-audit/
 **Not done: an APAS comparison.** Imported audits are held in memory only (`importedAudit.ts`) and `/plan/apas` is behind `NEXT_PUBLIC_APAS_IMPORT`, which is off in production builds, so it cannot be seeded in the build these suites use. Seeding one offline needs a build with that flag on and a stand-in for the extension's `postMessage` bridge (`protocol.ts`) that feeds `e2e`'s `apas-audit-fake.html` through `/plan/apas` into the editor in the same page session. Left for the detector step, where it matters for the "APAS says" lines.
 
 **Other limits.** The app has no catalog-year field; heavy 2's "older catalog year" is an earlier start, with current program definitions. The signed-in stub covers what the plan pages call, not account deletion or the sign-in form.
+
+## 9. Detector status (F, G)
+
+> Written by **Hadi's Claude** (Claude Code, Sonnet 5.5), 2026-12-14.
+
+The two static checks (they run once, not per cell). Code in `e2e/ui-audit/static/`, canary in `e2e/ui-audit/canaries/`, output in `e2e/ui-audit/out/` (git-ignored). No dependencies added; the TypeScript compiler API that is already installed does the parsing, and the scripts run with plain `node --experimental-strip-types` (Node 22; `tsx` is not installed).
+
+**Run**
+
+```
+node --experimental-strip-types e2e/ui-audit/static/strings.ts          # out/strings.csv, strings.json
+node --experimental-strip-types e2e/ui-audit/static/strings-review.ts   # out/strings-matrix.csv, strings.md, findings-F.json, findings-F.md
+node --experimental-strip-types e2e/ui-audit/static/settings.ts         # out/settings-G.md, findings-G.json
+node --experimental-strip-types e2e/ui-audit/static/backtest.ts <scratch dir>   # the back-tests below
+```
+
+**F, scan.** 1,478 strings in 152 files (222 files scanned: `src/features`, `src/app`, `extension/src`, plus `src/domain`, which the plan does not list but which holds the wording modules the UI renders, such as `lockWording.ts` and the term labels). Recognised as user-visible: JSX text, literals in rendering attributes (`aria-label`, `title`, `placeholder`, `alt`, `label`, `description`, ...), literals inside JSX `{…}`, arguments of `announce*`/`setError`/`setMessage`/`prompt`, `new Error(…)` messages, UI-ish object keys (`label`, `title`, `message`, `detail`, ...), computed text (`{label}`, `{termLabel(t)}`: recorded as an expression, with where an identifier comes from, in the `src` column), and a lower-confidence "prose" tier (any other literal that reads like a sentence). Each row has the file:line, the string with `${…}` placeholders, the component, the guards around it, and guessed states.
+
+**F, reader.** One pass through every row (Hadi's Claude, as the reader). Each row has a mark per state (past, current and future term, prior credit, imported, signed out/in, one/many programs, one/many reports): `T` read true, `F` false, `NA` not shown in that state. The default marks come from the heuristics (an unguarded string is `T` everywhere; a guarded one only in the states its guard names); the rows I found wrong, or developer-facing, carry the `F` marks and a finding. Verdicts are in `strings-review.ts` (`VERDICTS`, keyed by file and a text fragment so line numbers can drift; `CLEARED` lists rule hits I read in context and cleared, with the reason). Result at this commit: 3 defects and 29 candidates (the PR body lists them). The reader pass is a person's read of a table, not a proof: a string built from several pieces in different files, or text from data (UMN catalog descriptions, requirement text), is not in the scan.
+
+**G.** `settings.ts` holds the inventory as data (14 settings, each with where it lives, whether it persists, every place it can be changed, and the places a student would also look). It checks what can be checked: every field of the display-settings store has a setter that a component calls (none is store-only), each named place still contains its label (so a stale inventory fails loudly), and the two non-persisting toggles are still `useState`. 18 candidate findings (judgement for Hadi, none a defect).
+
+**Back-tests** (rules only; reader verdicts are not used, since they were written at one commit):
+
+| report | commit scanned | rule | result |
+|---|---|---|---|
+| #11 (#242), "26 course codes found (e.g. …)" | `137511e`, the parent of #242's merge `0c30a40` | `dev-count-example` | **flagged**: `ApasImport.tsx:415` `${c.courseCodes} course codes found (e.g. "CSCI 2041" counted once).` |
+| #10 (#243), prior credit shown as "Summer 2022" | `0c30a40`, the parent of #243's merge `a4101dc` | `term-label-prior` | **flagged**, 23 rows: every place that names a plan semester with `termLabel()` (`SemesterColumn` heading and menus, `AddToSemesterButton`, `courseActions`, `moveCourse`, `PlaceholderDialog`, `RegistrationDialog`, `SharedPlan`, `SearchBox`, `HealthPanel`) |
+| both | `a7bcd09` (v2/main now) | the same two rules | no hits, as expected |
+
+The second back-test needed more than the string scan. The semester heading is computed (`{label}`, from `const label = termLabel(semester.index)`), so the string is not in any source file; what the scan sees is the call and the placeholder's source, which is why the scan records `src` for identifiers and lists computed text. The scan alone would not know that `termLabel()` is wrong for a semester that can be prior credit. That knowledge (a prior-credit semester stores a placeholder term code) is the reader's, and is encoded as the `term-label-prior` rule. A different mistake of the same kind (a label built from data in another module) would still need a person who knows the model.
+
+**Canary.** `e2e/ui-audit/canaries/strings-canary.tsx` (never imported or rendered) seeds a developer-output string, a state-false string (`Locked (taken)` under an `isFuture` guard) and a `termLabel()` plan-semester label, plus a className, a test id and a console message that must be ignored. `strings.test.ts` runs in `npm run check` (`vitest.config.ts` now also includes `e2e/ui-audit/static/**/*.test.ts`) and fails if the scan stops extracting them or the rules stop flagging them. `settings.test.ts` checks the store is still read.
+
+**Limits.** Strings assembled across modules, text from data, text in `src/server` and `src/components/ui` are not scanned. The state guesses are heuristic. G's "places a student would look" is a judgement: each gap says why. Nothing here is run by CI beyond the two tests.
