@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UI audit canary</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; color: #111; background: #fff; }
+  main { padding: 16px; }
+  h1 { font-size: 24px; margin: 0 0 12px; }
+  .btn { background: #0b5cad; color: #fff; font: inherit; padding: 8px 12px; border: 0; border-radius: 4px; }
+
+</style>
+</head>
+<body>
+<main>
+  <h1>Canary: focus trap</h1>
+  <p><button class="btn" type="button" id="a">Trap A</button> <button class="btn" type="button" id="b">Trap B</button> <button class="btn" type="button">Never reached</button> <button class="btn" type="button">Also never reached</button></p>
+  <script>
+    const a = document.getElementById("a"), b = document.getElementById("b");
+    document.addEventListener("keydown", (e) => { if (e.key === "Tab") { e.preventDefault(); (document.activeElement === a ? b : a).focus(); } });
+  </script>
+  <p><button class="btn" type="button">Save plan</button></p>
+</main>
+</body>
+</html>

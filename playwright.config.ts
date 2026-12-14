@@ -62,7 +62,7 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"], browserName: "chromium" }, testMatch: /mobile\.spec\.ts/ },
     ...(uiAudit
       ? [
-          { name: "ui-audit", use: desktop, testMatch: /ui-audit\/heavy\.spec\.ts/ },
+          { name: "ui-audit", use: desktop, testMatch: /ui-audit\/(heavy|detectors\.canaries|detectors\.harness)\.spec\.ts/ },
           { name: "signed-in", use: desktop, testMatch: /ui-audit\/signedIn\.spec\.ts/ },
         ]
       : []),
