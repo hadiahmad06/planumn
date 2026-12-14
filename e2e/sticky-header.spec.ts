@@ -1,4 +1,4 @@
-import { COURSES, expect, freshTerms, openSeeded, PROGRAM, PROGRAM_FIXTURE, seededPlan, test } from "./fixtures";
+import { COURSES, expect, freshTerms, openSeeded, PROGRAM, PROGRAM_FIXTURE, seededPlan, semester, test } from "./fixtures";
 
 /**
  * Sticky plan header and collapsible rail programs (Hadi's Claude, 2026-12-14).
@@ -92,4 +92,60 @@ test("a program in the requirements rail collapses, keeps its progress, and stay
 
   await page.getByRole("complementary").getByRole("button", { name: PROGRAM_FIXTURE.name, exact: true }).click();
   await expect(page.locator(`#program-${PROGRAM.id}-requirements`)).toBeVisible();
+});
+
+test("condensing and expanding the header never moves the schedule: small scroll steps across the threshold (1280x800)", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const terms = freshTerms();
+  await openSeeded(page, seededPlan({ [fall]: [COURSES.csci1933.id] }));
+  const main = page.locator("main");
+  const header = page.locator("[data-plan-header]");
+  const target = semester(page, terms[3]);
+  const top = async () => (await target.boundingBox())!.y;
+  const scrollBy = (dy: number) =>
+    main.evaluate(async (el, dy) => {
+      el.scrollBy(0, dy);
+      for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+      return el.scrollTop;
+    }, dy);
+  const full = (await header.boundingBox())!.height;
+
+  const STEP = 6;
+  // A slow wheel: down 25 steps (across the condense threshold at 140), then back up to the top (across the expand threshold at 8).
+  const steps = [...Array.from({ length: 40 }, () => STEP), ...Array.from({ length: 70 }, () => -STEP)];
+  let prevTop = await top();
+  let sawStuck = false;
+  let sawExpand = false;
+  for (const dy of steps) {
+    const before = await main.evaluate((el) => el.scrollTop);
+    if (dy < 0 && before === 0) break;
+    const was = await header.getAttribute("data-stuck");
+    await scrollBy(dy);
+    const t = await top();
+    // The semester moves by exactly the wheel step: the header flipping adds nothing visible.
+    expect(Math.abs(prevTop - t - dy), `step ${dy} from scrollTop ${before}`).toBeLessThanOrEqual(2);
+    const now = await header.getAttribute("data-stuck");
+    if (was === null && now !== null) sawStuck = true;
+    if (was !== null && now === null) sawExpand = true;
+    prevTop = t;
+  }
+  expect(sawStuck && sawExpand, "the header condensed and expanded during the walk").toBe(true);
+  // Back at the very top: scrollTop 0 and the full header.
+  await main.evaluate((el) => el.scrollTo(0, 0));
+  await expect(header).not.toHaveAttribute("data-stuck", "true");
+  expect((await header.boundingBox())!.height).toBeCloseTo(full, 0);
+  expect(await main.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test("phone: the requirements count and View stay reachable from More once the chip row has scrolled away (375x700)", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await openSeeded(page, seededPlan({ [fall]: [COURSES.csci1933.id] }));
+  await page.locator("main").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  const status = page.getByRole("group", { name: "Plan status" });
+  await expect(status).not.toBeInViewport();
+  await page.getByRole("button", { name: "More plan actions" }).click();
+  await page.getByRole("menuitem", { name: /requirements met/ }).waitFor();
+  await page.getByRole("menuitem", { name: "View options" }).click();
+  await expect(status.getByRole("button", { name: "View" })).toBeInViewport();
+  await expect(status.getByRole("button", { name: "View" })).toBeFocused();
 });

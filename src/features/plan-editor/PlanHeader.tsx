@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/Button";
-import { BrowserIcon, DotsIcon, HistoryIcon, DownloadIcon } from "@/components/ui/icons";
+import { BrowserIcon, DotsIcon, HistoryIcon, DownloadIcon, SettingsIcon } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/Menu";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { CatalogUpdates } from "@/features/catalog-changes/CatalogUpdates";
@@ -22,6 +23,7 @@ import { SendPlanButton } from "@/features/apas/SendPlanButton";
 import { HealthPanel } from "./HealthPanel";
 import { ViewOptions } from "./ViewOptions";
 import { cn } from "@/components/ui/cn";
+import { useAudit } from "@/features/requirements/useAudit";
 
 /** Inline-editable plan title (A7). Commits on blur or Enter; Escape reverts. */
 function EditableTitle({ title, condensed }: { title: string; condensed?: boolean }) {
@@ -69,7 +71,17 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const inBrowser = isLocalPlanId(plan.id);
   const signedIn = useAuthStore((s) => Boolean(s.user));
-  const { sentinel, header, stuck } = useStuckHeader();
+  const { header, stuck } = useStuckHeader();
+  const statusRef = useRef<HTMLDivElement>(null);
+  const { met, total } = useAudit(plan);
+  // Phones: the chip row scrolls away, so the More menu brings the requirements count and View back into reach.
+  const showStatus = (focusView: boolean) => {
+    const row = statusRef.current;
+    if (!row) return;
+    row.scrollIntoView({ block: "start" });
+    const view = [...row.querySelectorAll("button")].find((b) => b.textContent?.trim() === "View");
+    (focusView ? view : row.querySelector("button"))?.focus({ preventScroll: true });
+  };
 
   const statusRow = (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -86,8 +98,6 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
 
   return (
     <>
-      {/* Zero-size marker near the top of the scroll area: once it scrolls out of view the header is "stuck". */}
-      <span ref={sentinel} aria-hidden className="pointer-events-none absolute top-16 left-0 size-px" />
       {/*
         Sticky block (Hadi's Claude, 2026-12-14): stays under the TopBar while the schedule scrolls. Negative margins
         pull its opaque background over the scroll area's padding, so cards never show above or beside it. Below md
@@ -152,6 +162,14 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
                   <MenuItem onSelect={() => setCatalogRequest((n) => n + 1)}>
                     <span className="flex items-center gap-2"><HistoryIcon /> Catalog updates</span>
                   </MenuItem>
+                  {total > 0 && (
+                    <MenuItem onSelect={() => showStatus(false)}>
+                      <span className="flex items-center gap-2">{met}/{total} requirements met</span>
+                    </MenuItem>
+                  )}
+                  <MenuItem onSelect={() => showStatus(true)}>
+                    <span className="flex items-center gap-2"><SettingsIcon /> View options</span>
+                  </MenuItem>
                 </Menu>
                 <CatalogUpdates hideTrigger openRequest={catalogRequest} returnFocusTo={moreTrigger} />
               </>
@@ -172,33 +190,56 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
         {/* Desktop: the "only saved in your browser" banner folds away while stuck (it is back at the top); the title chip still says so. */}
         {!mobile && <div className={cn("empty:hidden", stuck && "hidden")}>{banner}</div>}
       </div>
-      {mobile && <div className="-mt-5">{statusRow}</div>}
+      {mobile && <div ref={statusRef} className="-mt-5">{statusRow}</div>}
       {mobile && banner}
     </>
   );
 }
 
+/** Condense once scrolled past this; expand again only when back within EXPAND_BELOW (hysteresis, so it cannot flicker). */
+const CONDENSE_ABOVE = 140;
+const EXPAND_BELOW = 8;
+
 /**
- * Whether the header is stuck, i.e. the page has scrolled past the top. A sentinel plus IntersectionObserver
- * (no scroll listener); also publishes the header's height as `--sticky-h` on the scroll area, which feeds its
- * scroll-padding-top so focus and scrollIntoView never leave a target under the header.
+ * Whether the header is condensed ("stuck"), driven by the scroll position of its scroll area (`main`).
+ * Condensing changes the header's height, which would slide the schedule under it; a layout effect
+ * adds the height change to scrollTop in the same frame so the content stays where it was. The two thresholds
+ * are consistent with that shift (the header loses about 70px, so 140 - 70 stays above 8 and 8 + 70 stays below 140; CONDENSE_ABOVE must stay larger than that height change or scrollTop would clamp at 0 and the content would jump), so it cannot oscillate.
+ * Also publishes the header's height as `--sticky-h` on the scroll area for its scroll-padding-top, so focus
+ * and scrollIntoView never leave a target under the header.
  */
 function useStuckHeader() {
-  const sentinel = useRef<HTMLSpanElement>(null);
   const header = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
+  const lastHeight = useRef(0);
   useEffect(() => {
-    const el = sentinel.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting));
-    io.observe(el);
-    return () => io.disconnect();
+    const scroller = header.current?.closest("main");
+    if (!scroller) return;
+    const onScroll = () => {
+      const y = scroller.scrollTop;
+      // flushSync: commit (and compensate scrollTop) before this frame paints, so the swap is never seen.
+      flushSync(() => setStuck((was) => (was ? y >= EXPAND_BELOW : y > CONDENSE_ABOVE)));
+    };
+    onScroll();
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroller.removeEventListener("scroll", onScroll);
   }, []);
+  useLayoutEffect(() => {
+    const el = header.current;
+    const scroller = el?.closest("main");
+    if (!el || !scroller) return;
+    const now = el.offsetHeight;
+    if (lastHeight.current) scroller.scrollTop += now - lastHeight.current;
+    lastHeight.current = now;
+  }, [stuck]);
   useEffect(() => {
     const el = header.current;
     const scroller = el?.closest("main");
     if (!el || !scroller) return;
-    const publish = () => scroller.style.setProperty("--sticky-h", `${el.offsetHeight + 8}px`);
+    const publish = () => {
+      scroller.style.setProperty("--sticky-h", `${el.offsetHeight + 8}px`);
+      lastHeight.current = el.offsetHeight;
+    };
     publish();
     const ro = new ResizeObserver(publish);
     ro.observe(el);
@@ -207,5 +248,5 @@ function useStuckHeader() {
       scroller.style.removeProperty("--sticky-h");
     };
   }, []);
-  return { sentinel, header, stuck };
+  return { header, stuck };
 }
