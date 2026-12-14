@@ -9,7 +9,7 @@ import { PLANS_INDEX_KEY, planKey } from "../src/features/plans/localRepository"
  *
  * Nothing here needs the network: routes backed by UMN's CourseDog API are answered from the fixtures
  * below, and any request to a host other than the app (Supabase, analytics, fonts) is aborted. Routes
- * that only read the bundled `data/catalog.db` (search, course details, departments, instructors) run
+ * that only read the bundled `data/catalog.db` (search, course details, departments) run
  * for real, so the suite exercises the actual catalog queries.
  *
  * Supabase guard (L13, Hadi's Claude, 2026-11-22): the suite must run against an app with no Supabase

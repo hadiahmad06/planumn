@@ -19,3 +19,17 @@ export const GOPHERGRADES = {
   sourceUrl: "https://github.com/samyok/gophergrades",
   maintainer: "Social Coding at UMN",
 } as const;
+
+/** GopherGrades' per-class page base; the class slug is the course code without its space. */
+export const GOPHERGRADES_CLASS_URL = `${GOPHERGRADES.url}/class/`;
+
+/**
+ * The GopherGrades page for a course (grades by professor), e.g. "CSCI 1933" → https://umn.lol/class/CSCI1933.
+ * Suffix letters stay ("CSCI 3081W"). Written by Hadi's Claude, 2026-12-14.
+ */
+export function gopherGradesClassUrl(dept: string, number: string): string {
+  return (
+    GOPHERGRADES_CLASS_URL +
+    encodeURIComponent(`${dept}${number}`.replace(/\s+/g, "").toUpperCase())
+  );
+}

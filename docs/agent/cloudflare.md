@@ -27,7 +27,7 @@
 
 `wrangler dev` on the vinext build, with the catalog loaded into a local Cloudflare D1:
 
-- **Course API:** search, course details, by-code lookup, departments and instructors return the same data as before.
+- **Course API:** search, course details, by-code lookup, and departments return the same data as before.
 - **Transcript import:** repeated and concurrent uploads return 200, as under `next start`. The first version only handled the first upload per isolate; see pdf2json above.
 - **Browser tests:** the smoke suite passes (`E2E_BASE_URL=http://localhost:8787`). CI runs it against the Worker too (`e2e-worker`).
 - **Home page:** renders the same as under Next.js.

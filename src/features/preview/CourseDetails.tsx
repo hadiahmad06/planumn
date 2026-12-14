@@ -6,15 +6,13 @@ import { courseCode, formatCredits } from "@/domain/course";
 import { limitedHistoryLabel, offeringHistory, offeringNote, seenSeasons } from "@/domain/health";
 import { TWIN_CITIES_LIBED } from "@/domain/libed";
 import { planTermLabel } from "@/domain/plan";
-import { termLabel } from "@/domain/terms";
-import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
+import { CATALOG_DATA_THROUGH, gopherGradesClassUrl } from "@/domain/dataSources";
 import { cn } from "@/components/ui/cn";
 import { buttonClasses, Button } from "@/components/ui/Button";
 import { LockIcon } from "@/components/ui/icons";
 import { useLibEd } from "@/features/libed/useLibEd";
 import { planActions, usePlanStore } from "@/features/plan-editor/store";
 import { LetterGradeChart, OtherGradeChart } from "./GradeCharts";
-import { InstructorInsights } from "./InstructorInsights";
 
 /**
  * Course preview card, redesigned by Hadi's Claude after the 2025 card (Hadi, 2026-10-27). First
@@ -140,36 +138,30 @@ function PlanStatus({ course }: { course: Details }) {
   );
 }
 
-function More({ course }: { course: Details }) {
+/** Outside links: grades by professor live on GopherGrades, not inline (Hadi, 2026-12-14). */
+function Links({ course }: { course: Details }) {
   const url = course.catalogUrl && /^https?:\/\//i.test(course.catalogUrl) ? course.catalogUrl : null;
-  const heading = "font-semibold text-text-primary";
+  const link = buttonClasses({ variant: "secondary", size: "sm" });
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-3">
-      <section>
-        {/* InstructorInsights renders its own "Grades by instructor" heading (same style as "Terms recorded"). */}
-        <div className="text-body">
-          <InstructorInsights courseId={course.id} />
-        </div>
-      </section>
-      <section>
-        <h4 className={heading}>Terms recorded</h4>
-        <p className="pt-1 text-micro leading-relaxed text-text-secondary">
-          {course.termsOffered.length ? course.termsOffered.map((t) => (/^1\d{2}[359]$/.test(t) ? termLabel(t) : t)).join(", ") : "No offering history."}{" "}
-          Past offerings are a guide, not a guarantee. Grade data runs through {CATALOG_DATA_THROUGH}.
-        </p>
-      </section>
-      {url && (
-        <a href={url} target="_blank" rel="noopener noreferrer" className={buttonClasses({ variant: "secondary", size: "sm", className: "self-start" })}>
-          Open in the UMN catalog ↗
+    <div className="flex flex-col gap-1.5 border-t border-border pt-3">
+      <div className="flex flex-wrap gap-2">
+        <a href={gopherGradesClassUrl(course.dept, course.number)} target="_blank" rel="noopener noreferrer" aria-label={`${courseCode(course)} on Gopher Grades (opens in a new tab)`} className={link}>
+          Gopher Grades ↗
         </a>
-      )}
+        {url && (
+          <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${courseCode(course)} in the UMN Catalog (opens in a new tab)`} className={link}>
+            UMN Catalog ↗
+          </a>
+        )}
+      </div>
+      <p className="text-micro text-text-tertiary">Grade data runs through {CATALOG_DATA_THROUGH}.</p>
     </div>
   );
 }
 
 /**
- * `pinned`: the persistent card (charts under the heading, collapsible description, extras).
- * `hover`: the wide quick look (charts beside the heading, description open, no extras).
+ * `pinned`: the persistent card (charts under the heading, collapsible description, links).
+ * `hover`: the wide quick look (charts beside the heading, description open, no links).
  */
 export function CourseDetails({ course, variant = "pinned" }: { course: Details; variant?: "pinned" | "hover" }) {
   const charts = (
@@ -201,7 +193,7 @@ export function CourseDetails({ course, variant = "pinned" }: { course: Details;
       <PlanStatus course={course} />
       <Prerequisites text={course.prereqText} />
       <Description text={course.description} alwaysOpen={false} />
-      <More course={course} />
+      <Links course={course} />
     </div>
   );
 }
