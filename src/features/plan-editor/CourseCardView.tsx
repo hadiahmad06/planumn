@@ -85,12 +85,12 @@ export function CourseCardView({ course, lock, dragging, issues, elective, color
               <AlertIcon size={12} aria-hidden />
             </span>
           )}
-          {elective && <span className={ELECTIVE_CHIP}>Elective</span>}
-          <span className={cn("ml-auto min-w-0 truncate text-micro text-text-secondary", narrow.creditsRow1(elective))}>{course ? `${formatCredits(course.credits)} cr` : ""}</span>
+          {elective && <span className={cn(ELECTIVE_CHIP, "shrink min-w-0 truncate")}>Elective</span>}
+          <span className={cn("ml-auto shrink-0 whitespace-nowrap text-micro text-text-secondary", narrow.creditsRow1(elective))}>{course ? `${formatCredits(course.credits)} cr` : ""}</span>
         </div>
         {course &&
           (height >= 52 ? (
-            <span className={cn("text-micro text-text-secondary", wrapTitle ? "line-clamp-2" : "truncate")}>
+            <span className={cn("text-micro text-text-secondary", wrapTitle ? "line-clamp-2" : "truncate")} title={wrapTitle ? undefined : course.title}>
               <span className={narrow.creditsRow2(elective)}>{formatCredits(course.credits)} cr · </span>
               {course.title}
             </span>

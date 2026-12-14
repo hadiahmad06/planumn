@@ -195,3 +195,31 @@ test.describe("hide years", () => {
     await expect(page.getByRole("button", { name: /^Collapse \d{4}–\d{2}$/ })).toHaveCount(years.length);
   });
 });
+
+/** Long codes plus the "Elective" chip squeeze a compact card's first row; the credit label must still show in full (Hadi's Claude, 2026-12-14). */
+for (const width of [1280, 768]) {
+  test(`prior cards with long codes and the Elective chip keep their credits fully visible at ${width}`, async ({ stubbed: page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const ids = [166, 1649, 3656, 1811, COURSES.csci1933.id];
+    let plan = addPriorCredit(seededPlan({}));
+    plan = { ...plan, semesters: plan.semesters.map((s) => (s.kind === "prior" ? { ...s, courses: ids.map((id) => ({ id, lock: "unlocked" as const })) } : s)) };
+    await openSeeded(page, plan);
+    const items = prior(page).locator("ul > li");
+    await expect(items).toHaveCount(ids.length);
+    await expect(prior(page).getByText("Elective").first()).toBeVisible();
+    const results = await items.evaluateAll((els) =>
+      els.map((li) => {
+        const spans = [...li.querySelectorAll("span")].filter((sp) => /^\d+(\.\d+)? cr$/.test(sp.textContent?.trim() ?? "") && getComputedStyle(sp).visibility !== "hidden" && sp.getClientRects().length > 0);
+        return spans.map((sp) => ({ text: sp.textContent!.trim(), width: sp.getBoundingClientRect().width, scroll: sp.scrollWidth, client: sp.clientWidth }));
+      }),
+    );
+    for (const spans of results) {
+      expect(spans.length).toBeGreaterThanOrEqual(1);
+      for (const sp of spans) {
+        expect(sp.text).toMatch(/\d+(\.\d+)? cr/);
+        expect(sp.width).toBeGreaterThan(0);
+        expect(sp.scroll).toBeLessThanOrEqual(sp.client);
+      }
+    }
+  });
+}

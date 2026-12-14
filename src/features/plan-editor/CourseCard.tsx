@@ -128,12 +128,13 @@ function CourseCardTips({ course, lock, issues, elective, compact }: { course: C
             </span>
           )}
           {elective && (
-            <span className="pointer-events-auto shrink-0">
-              <InfoTip content={ELECTIVE_TEXT} className={cn(hit, ELECTIVE_CHIP, "border-transparent text-transparent")}>
+            <span className="pointer-events-auto flex min-w-0 shrink">
+              <InfoTip content={ELECTIVE_TEXT} className={cn(hit, ELECTIVE_CHIP, "min-w-0 shrink truncate border-transparent text-transparent")}>
                 Elective
               </InfoTip>
             </span>
           )}
+          {course && <span className={cn("invisible ml-auto shrink-0 whitespace-nowrap text-micro", narrow.creditsRow1(elective))}>{formatCredits(course.credits)} cr</span>}
         </div>
         {course && ((compact ? 52 : cardHeight(course)) >= 52 ? <span className="invisible text-micro">.</span> : <span className={cn("invisible text-micro", narrow.creditsRow2Block(elective))}>.</span>)}
       </div>

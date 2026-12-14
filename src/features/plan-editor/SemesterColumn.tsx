@@ -27,12 +27,12 @@ import { ContextMenu } from "@/components/ui/ContextMenu";
 import { useIsMobile } from "@/hooks/useIsMobile";
 
 /** Quiet "Add placeholder" affordance: muted until hovered or focused, 24px+ target, so a plan full of empty semesters stays calm. */
-function AddPlaceholderLink({ onClick }: { onClick: () => void }) {
+function AddPlaceholderLink({ onClick, outlined }: { onClick: () => void; outlined?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 whitespace-nowrap text-micro font-medium text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:bg-accent-soft focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none"
+      className={cn("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 whitespace-nowrap text-micro font-medium text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:bg-accent-soft focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none", outlined && "min-h-8 border border-dashed border-border-strong px-3")}
     >
       <PlusIcon size={12} />
       Add placeholder
@@ -155,7 +155,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
       </SortableContext>
       {prior && (semester.courses.length > 0 || slots.length > 0) && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <AddPlaceholderLink onClick={() => setAddingSlot(true)} />
+          <AddPlaceholderLink outlined onClick={() => setAddingSlot(true)} />
         </div>
       )}
       {canRegister && (
