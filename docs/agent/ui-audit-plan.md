@@ -172,3 +172,30 @@ list them; a cell nobody looked at is a gap, not a pass.
    the §6 rules.
 7. A summary for Hadi: findings per kind, what was fixed, the judgement calls he needs to make, and the
    coverage table.
+
+## 8. Step 0 status
+
+> Written by **Hadi's Claude** (Claude Code, Sonnet 5.5), 2026-12-14.
+
+Step 0 (§4) is built. No product UI changed. Everything is under `e2e/ui-audit/`, plus a gated block in `playwright.config.ts`.
+
+**What exists**
+
+- `e2e/ui-audit/fixtures.ts`: `heavy1()` and `heavy2()` (synthetic plans, no student data), `openHeavy(page, fixture)`, `stubHeavy`.
+  - Heavy 1: EE B.E.E. + CS B.S. + Mathematics Minor (no definition on file, so its program request answers 404: the "unmatched" program), 5 academic years, 54 planned courses, prior credit of 6 courses + 3 placeholders, 2 slots in future terms, locked courses in past, current, registered and future terms, a 193-character title, Lib Ed designations on 7 courses.
+  - Heavy 2: Chicano-Latino Studies B.A. + Creative Writing minor (CLA), a plan that started three years ago, transfer credit (5 courses + 3 placeholders), an "abroad" semester with placeholders, summers hidden in the View settings (two summer courses are planned anyway).
+  - Terms are computed from today with `currentTerm` / `nextTerm`, so "in progress" and "registered" never go stale.
+  - Program definitions are the committed `src/server/programs/__fixtures__` responses through `normalizeProgram` (`e2e/ui-audit/programs.ts`, resolving courses against `data/catalog.db` with `node:sqlite`). Every seeded course id comes from them and is filtered to catalog rows with a title and credits, so the real `/api/courses` route renders each card; no course stubs were needed.
+- `e2e/ui-audit/supabaseStub.ts`: the fake Supabase server (auth user/refresh/logout/JWKS and `plans_v2` select, insert, update, delete, plus `now_plus_30_days`), `sessionCookie()` (`sb-127-auth-token`), and `stubAdmin` for tests to reset and read it over HTTP. `globalSetup.ts` starts it.
+- `e2e/ui-audit/heavy.spec.ts` (project `ui-audit`) and `signedIn.spec.ts` (project `signed-in`): one smoke spec per fixture, and one for the signed-in My Plans list and opening a plan.
+
+**How to run** (from a worktree with `node_modules`; every command sets `E2E_UI_AUDIT=1`, which adds the two projects and starts the stub on `E2E_SUPABASE_STUB_PORT`, default 3811)
+
+- Heavy fixtures, plain build (no Supabase): `npx next build --webpack`, `next start -p 3699`, then `E2E_UI_AUDIT=1 E2E_BASE_URL=http://localhost:3699 npx playwright test --project=ui-audit`.
+- Signed-in, its own build: `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3811 NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-stub-anon-key npx next build --webpack`, start it the same way, then `E2E_UI_AUDIT=1 E2E_BASE_URL=http://localhost:3699 npx playwright test --project=signed-in`. The app must be opened on `localhost`. Without `E2E_BASE_URL`, `E2E_SIGNED_IN_BUILD=1` makes the webServer build and serve it with those variables.
+
+**CI.** Unchanged. The two projects exist only when `E2E_UI_AUDIT=1`, which CI does not set, so `npm run e2e` still runs `desktop` and `mobile` against a build without Supabase, and the Supabase guard in `e2e/fixtures.ts` still refuses a Supabase-enabled build (checked against the signed-in build). Adding a CI job for `ui-audit` and `signed-in` is later work (§6).
+
+**Not done: an APAS comparison.** Imported audits are held in memory only (`importedAudit.ts`) and `/plan/apas` is behind `NEXT_PUBLIC_APAS_IMPORT`, which is off in production builds, so it cannot be seeded in the build these suites use. Seeding one offline needs a build with that flag on and a stand-in for the extension's `postMessage` bridge (`protocol.ts`) that feeds `e2e`'s `apas-audit-fake.html` through `/plan/apas` into the editor in the same page session. Left for the detector step, where it matters for the "APAS says" lines.
+
+**Other limits.** The app has no catalog-year field; heavy 2's "older catalog year" is an earlier start, with current program definitions. The signed-in stub covers what the plan pages call, not account deletion or the sign-in form.
