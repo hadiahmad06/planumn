@@ -62,6 +62,42 @@ test("the preview links to GopherGrades instead of listing instructors, and Lock
   }
 });
 
+test("the description sits below every button, so hovering it never moves them", async ({ stubbed: page }) => {
+  await openSeeded(page, seededPlan({ [fall]: [course.id] }));
+  await card(page, fall, course).click();
+  const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
+  const grades = dialog.getByRole("link", { name: `${course.code} on Gopher Grades (opens in a new tab)` });
+  const lock = dialog.getByRole("button", { name: "Lock as taken" });
+  const toggle = dialog.getByRole("button", { name: /^Description/ });
+  const before = [(await grades.boundingBox())!.y, (await lock.boundingBox())!.y];
+  expect((await toggle.boundingBox())!.y).toBeGreaterThan(before[0]);
+  await toggle.hover();
+  const region = dialog.locator(`#${await toggle.getAttribute("aria-controls")}`);
+  await expect.poll(async () => (await region.boundingBox())?.height ?? 0).toBeGreaterThan(10);
+  expect([(await grades.boundingBox())!.y, (await lock.boundingBox())!.y]).toEqual(before);
+  // The opened text is really on screen, not clipped inside the panel's scroll area.
+  await page.waitForTimeout(400);
+  const vh = page.viewportSize()!.height;
+  const text = (await region.boundingBox())!;
+  const panel = (await dialog.boundingBox())!;
+  expect(text.y + text.height).toBeLessThanOrEqual(Math.min(vh, panel.y + panel.height) + 1);
+});
+
+test("a preview opened in a bottom corner still has room to open its description", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openSeeded(page, seededPlan({ [fall]: [course.id] }));
+  await card(page, fall, course).click();
+  const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
+  const toggle = dialog.getByRole("button", { name: /^Description/ });
+  await toggle.click();
+  const region = dialog.locator(`#${await toggle.getAttribute("aria-controls")}`);
+  await page.waitForTimeout(400);
+  const text = (await region.boundingBox())!;
+  const panel = (await dialog.boundingBox())!;
+  expect(text.height).toBeGreaterThan(10);
+  expect(text.y + text.height).toBeLessThanOrEqual(Math.min(720, panel.y + panel.height) + 1);
+});
+
 test.describe("narrow cards (768px, three columns)", () => {
   test.use({ viewport: { width: 768, height: 900 } });
   test("credits stay visible, the (i) button steps aside, and the semester menu keeps a 24px target", async ({ stubbed: page }) => {
