@@ -233,17 +233,17 @@ test.describe("phone 375x667, long plan scrolled to the bottom", () => {
 });
 
 /**
- * The hit area: the ::after box is 44x44 and points 21px either side of the centre, in both axes, still land on the
- * element (21, not 22: two buttons side by side meet exactly at 22, and the hit test snaps to whole pixels).
+ * Hit area of a card control: its ::after box is 44x44, and points inside that box land on the control.
+ * `end`: the info button, whose box is anchored to the card edge (2px past the control on the right, the rest to its
+ * left). `down`: a ‹ › arrow, 44px wide with a box that grows only downward (away from the card face).
  */
-const hitArea44 = (el: Element, endAnchored = false) => {
+const hitArea44 = (el: Element, mode: string) => {
   const b = el.getBoundingClientRect();
   const at = (dx: number, dy: number) => {
     const e = document.elementFromPoint(b.left + b.width / 2 + dx, b.top + b.height / 2 + dy);
     return Boolean(e && el.contains(e));
   };
-  // The info button's box is anchored to the card's edge: 2px past the control on the right, the rest to its left.
-  const pts = endAnchored ? [at(1, 0), at(-19, 0), at(-29, 0), at(0, 21), at(0, -21)] : [at(21, 0), at(-21, 0), at(0, 21), at(0, -21)];
+  const pts = mode === "end" ? [at(1, 0), at(-19, 0), at(-29, 0), at(0, 21), at(0, -21)] : [at(0, 0), at(-21, 0), at(21, 0), at(0, 30), at(0, -11)];
   const after = getComputedStyle(el, "::after");
   return { box: [Math.round(b.width), Math.round(b.height)], pts, after: [after.width, after.height], ok: pts.every(Boolean) && after.width === "44px" && after.height === "44px" };
 };
@@ -254,18 +254,63 @@ test("mobile: a course card's info button has a 44px touch target", async ({ stu
   const info = page.getByRole("button", { name: "Course details for CSCI 2041" });
   await expect(info).toBeVisible();
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
-  const r = await info.evaluate(hitArea44, true);
+  const r = await info.evaluate(hitArea44, "end");
   expect(r.box).toEqual([24, 24]); // the control itself does not grow
   expect(r.ok).toBe(true);
 });
 
 test.describe("touch tablet (1024 wide, not phone layout)", () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
-  test("the ‹ › arrows have a 44px touch target and the card's info button too", async ({ stubbed: page }) => {
+  test("the ‹ › arrows and the info button have a 44px touch target", async ({ stubbed: page }) => {
     await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
     const arrows = semester(page, fall).getByRole("button", { name: /^CSCI 2041: (Move|No )/ });
     await expect(arrows).toHaveCount(2);
-    for (const i of [0, 1]) expect((await arrows.nth(i).evaluate(hitArea44)).ok, `arrow ${i}`).toBe(true);
-    expect((await semester(page, fall).getByRole("button", { name: "Course details for CSCI 2041" }).evaluate(hitArea44, true)).ok).toBe(true);
+    // CSCI 2041 is offered in the fall only: ‹ has no earlier term and is disabled, › is enabled. The enabled one has the box.
+    const later = semester(page, fall).getByRole("button", { name: /^CSCI 2041: Move later/ });
+    expect((await later.evaluate(hitArea44, "down")).ok).toBe(true);
+    expect((await semester(page, fall).getByRole("button", { name: "Course details for CSCI 2041" }).evaluate(hitArea44, "end")).ok).toBe(true);
+  });
+
+  test("touch boxes never sit over the card face, and a disabled arrow takes no tap", async ({ stubbed: page }) => {
+    await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+    const section = semester(page, fall);
+    const cardBtn = section.locator("[data-course-card]");
+    await expect(cardBtn).toBeVisible();
+    const earlier = section.getByRole("button", { name: /^CSCI 2041: No earlier/ });
+    const later = section.getByRole("button", { name: /^CSCI 2041: Move later/ });
+    await expect(earlier).toBeDisabled();
+    const r = await page.evaluate(() => {
+      const card = document.querySelector("[data-course-card]") as HTMLElement;
+      const li = card.closest("li")!;
+      const b = card.getBoundingClientRect();
+      const who = (x: number, y: number) => {
+        const e = document.elementFromPoint(x, y);
+        return e === card || card.contains(e) ? "card" : e?.closest("button")?.getAttribute("aria-label") ?? e?.tagName ?? "nothing";
+      };
+      const cx = b.left + b.width / 2;
+      const cy = b.top + b.height / 2;
+      // The info button's own corner (right ~42px) is its touch box; the arrows' pill straddles the bottom edge at the centre.
+      const face = {
+        // Second row (the title): the first row can carry the warning and Elective tips, which are real controls.
+        "centre of the card face": who(cx, b.top + b.height * 0.55),
+        "10px in from the left": who(b.left + 10, cy),
+        "10px in from the top": who(b.left + b.width * 0.2, b.top + 10),
+        "10px in from the bottom, left quarter": who(b.left + b.width * 0.2, b.bottom - 10),
+        "10px in from the bottom, right quarter": who(b.left + b.width * 0.75, b.bottom - 10),
+        "50px in from the right": who(b.right - 50, cy),
+      };
+      const centre = (label: string) => {
+        const el = li.querySelector(`button[aria-label^="${label}"]`) as HTMLElement;
+        const r = el.getBoundingClientRect();
+        return who(r.left + r.width / 2, r.top + r.height / 2);
+      };
+      return { face, later: centre("CSCI 2041: Move later"), earlier: centre("CSCI 2041: No earlier"), info: centre("Course details for CSCI 2041") };
+    });
+    for (const [where, hit] of Object.entries(r.face)) expect(hit, where).toBe("card");
+    expect(r.later).toMatch(/^CSCI 2041: Move later/);
+    expect(r.info).toBe("Course details for CSCI 2041");
+    // The disabled ‹ takes no tap: whatever is under it gets it (the card or the pill), never the disabled button.
+    expect(r.earlier).not.toMatch(/No earlier/);
+    await expect(later).toBeEnabled();
   });
 });

@@ -109,7 +109,6 @@ for (const [w, h] of [[640, 400], [384, 400], [768, 300]] as const) {
       expect(m.left).toBeGreaterThanOrEqual(0);
       expect(m.right).toBeLessThanOrEqual(m.vw);
       expect(["auto", "scroll"]).toContain(m.overflowY);
-      await page.screenshot({ path: `/tmp/claude-0/s/719479207506/scratchpad/cards/pop-${name.replace(" ", "")}-${w}x${h}.png` });
     });
   }
 }
