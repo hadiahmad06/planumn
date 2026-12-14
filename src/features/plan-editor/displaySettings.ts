@@ -18,6 +18,8 @@ interface DisplaySettingsState {
   layout: ScheduleLayout;
   /** Academic years (start year) collapsed in the "years" layout. */
   collapsedYears: number[];
+  /** Program ids whose requirements list is collapsed in the left rail (the heading and progress stay). */
+  collapsedPrograms: string[];
   setColorKey: (k: ColorKey) => void;
   setHiddenSeasons: (s: Season[]) => void;
   setLayout: (l: ScheduleLayout) => void;
@@ -27,6 +29,7 @@ interface DisplaySettingsState {
   /** Hide every academic year whose terms are all before the current term (display only). */
   hidePastYears: boolean;
   setHidePastYears: (hide: boolean) => void;
+  toggleProgram: (programId: string) => void;
 }
 
 export const useDisplaySettings = create<DisplaySettingsState>()(
@@ -36,6 +39,7 @@ export const useDisplaySettings = create<DisplaySettingsState>()(
       hiddenSeasons: [],
       layout: "years",
       collapsedYears: [],
+      collapsedPrograms: [],
       setColorKey: (colorKey) => set({ colorKey }),
       setHiddenSeasons: (hiddenSeasons) => set({ hiddenSeasons }),
       setLayout: (layout) => set({ layout }),
@@ -44,6 +48,8 @@ export const useDisplaySettings = create<DisplaySettingsState>()(
       setHidePastYears: (hidePastYears) => set({ hidePastYears }),
       toggleYear: (y) =>
         set((s) => ({ collapsedYears: s.collapsedYears.includes(y) ? s.collapsedYears.filter((x) => x !== y) : [...s.collapsedYears, y] })),
+      toggleProgram: (id) =>
+        set((s) => ({ collapsedPrograms: s.collapsedPrograms.includes(id) ? s.collapsedPrograms.filter((x) => x !== id) : [...s.collapsedPrograms, id] })),
     }),
     { name: "planumn:display-settings" },
   ),
