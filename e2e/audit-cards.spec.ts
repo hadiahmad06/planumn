@@ -112,3 +112,56 @@ for (const [w, h] of [[640, 400], [384, 400], [768, 300]] as const) {
     });
   }
 }
+
+/** Every item of the More menu is inside the viewport, or the menu scrolls so it can be reached (review of #274). */
+async function expectMoreMenuReachable(page: Page) {
+  await page.getByRole("button", { name: "More plan actions" }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const m = await menu.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    return { top: b.top, bottom: b.bottom, vh: innerHeight, scrolls: el.scrollHeight > el.clientHeight, overflowY: getComputedStyle(el).overflowY };
+  });
+  expect(m.top, "menu top").toBeGreaterThanOrEqual(0);
+  expect(m.bottom, "menu bottom").toBeLessThanOrEqual(m.vh);
+  const items = menu.getByRole("menuitem");
+  const n = await items.count();
+  expect(n).toBeGreaterThanOrEqual(6);
+  for (let i = 0; i < n; i++) {
+    const item = items.nth(i);
+    await item.scrollIntoViewIfNeeded();
+    const box = await item.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const mr = el.closest("[role=menu]")!.getBoundingClientRect();
+      return { inViewport: r.top >= 0 && r.bottom <= innerHeight, inMenu: r.top >= mr.top - 1 && r.bottom <= mr.bottom + 1 };
+    });
+    expect(box.inViewport && box.inMenu, `item ${i} "${await item.innerText()}" reachable`).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+}
+
+for (const [w, h] of [[768, 300], [640, 360]] as const) {
+  for (const stuck of [false, true]) {
+    test(`More menu: every item reachable at ${w}x${h}, ${stuck ? "header stuck (scrolled)" : "unscrolled"}`, async ({ stubbed: page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await openHeavy(page, await heavy1());
+      if (stuck) {
+        await page.locator("main").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+        await expect(page.locator("[data-plan-header]")).toHaveAttribute("data-stuck", "true");
+      }
+      await expectMoreMenuReachable(page);
+    });
+  }
+}
+
+test("compact header, stuck: Share is in the More menu and opens its dialog", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 640, height: 400 });
+  await openHeavy(page, await heavy1());
+  await expect(page.getByRole("button", { name: "Share snapshot" })).toBeVisible();
+  await page.locator("main").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(page.locator("[data-plan-header]")).toHaveAttribute("data-stuck", "true");
+  await expect(page.getByRole("button", { name: "Share snapshot" })).toHaveCount(0);
+  await page.getByRole("button", { name: "More plan actions" }).click();
+  await page.getByRole("menuitem", { name: "Share snapshot" }).click();
+  await expect(page.getByRole("dialog", { name: "Share a plan snapshot" })).toBeVisible();
+});

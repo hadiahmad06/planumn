@@ -4,7 +4,7 @@ import { plural } from "@/domain/plural";
 import { flushSync } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/Button";
-import { AlertIcon, BrowserIcon, DotsIcon, HistoryIcon, DownloadIcon, SettingsIcon } from "@/components/ui/icons";
+import { AlertIcon, BrowserIcon, DotsIcon, HistoryIcon, DownloadIcon, SettingsIcon, ShareIcon } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/Menu";
 import { useCompactHeader } from "@/hooks/useCompactHeader";
 import { CatalogUpdates } from "@/features/catalog-changes/CatalogUpdates";
@@ -71,6 +71,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
   const compact = useCompactHeader();
   const exporter = useExportPlan();
   const [catalogRequest, setCatalogRequest] = useState(0);
+  const [shareRequest, setShareRequest] = useState(0);
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const inBrowser = isLocalPlanId(plan.id);
   const signedIn = useAuthStore((s) => Boolean(s.user));
@@ -168,7 +169,8 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
             {/* B24: suggest courses for the remaining semesters (review first). */}
             <AutofillButton plan={plan} />
             {/* B15 editor action (Ishaan's Claude): guests and saved plans alike can share a snapshot. */}
-            {!(stuck && compact) && <SharePlanButton plan={plan} compact />}
+            {/* Stuck and compact: no room for the button, so Share moves into More (the dialog stays mounted here). */}
+            <SharePlanButton plan={plan} compact hideTrigger={stuck && compact} openRequest={shareRequest} />
             {compact ? (
               <>
                 <Menu
@@ -179,6 +181,11 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
                     </button>
                   }
                 >
+                  {stuck && (
+                    <MenuItem onSelect={() => setShareRequest((n) => n + 1)}>
+                      <span className="flex items-center gap-2"><ShareIcon /> Share snapshot</span>
+                    </MenuItem>
+                  )}
                   <MenuItem onSelect={() => void exporter.download()} disabled={exporter.pending || !exporter.plan}>
                     <span className="flex items-center gap-2"><DownloadIcon /> {exporter.pending ? "Preparing PDF…" : "Export PDF"}</span>
                   </MenuItem>

@@ -13,8 +13,9 @@ export function Menu({ trigger, children, align = "end", onCloseAutoFocus }: { t
         <DropdownMenu.Content
           align={align}
           sideOffset={4}
+          collisionPadding={8}
           onCloseAutoFocus={onCloseAutoFocus}
-          className="z-50 min-w-44 max-w-[calc(100vw-2rem)] rounded-card border border-border bg-surface p-1 shadow-overlay"
+          className="z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-44 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-card border border-border bg-surface p-1 shadow-overlay"
         >
           {children}
         </DropdownMenu.Content>
