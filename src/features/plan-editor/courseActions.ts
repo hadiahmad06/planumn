@@ -1,7 +1,8 @@
 "use client";
 
 import { courseCode, type CourseDetails, type CourseId, type CourseSummary } from "@/domain/course";
-import { planTermLabel, type Plan, type PlannedCourse } from "@/domain/plan";
+import { planTermLabel, type Plan, type PlannedCourse, type Semester } from "@/domain/plan";
+import { lockPhase, lockWording } from "@/domain/lockWording";
 import { academicYear, seasonOf, toTermCode, type Season, type TermCode } from "@/domain/terms";
 import { usePreviewStore } from "@/features/preview/store";
 import { moveFullLabel, moveLabel, moveTargets, moveTo } from "./moveCourse";
@@ -25,6 +26,7 @@ export function courseActions(
   planned: PlannedCourse,
   course: CourseSummary | CourseDetails | undefined,
   hiddenSeasons: Season[] = [],
+  semesterKind?: Semester["kind"],
 ): CourseAction[] {
   const id: CourseId = planned.id;
   const locked = planned.lock === "locked";
@@ -49,7 +51,7 @@ export function courseActions(
     [...snaps.map(({ label, ariaLabel, run }) => ({ label, ariaLabel, run })), ...fixed].forEach((a, i) => actions.push({ ...a, separated: i === 0 }));
   }
   actions.push({
-    label: locked ? "Unlock" : "Lock (already taken)",
+    label: locked ? "Unlock" : lockWording(lockPhase(term, new Date(), semesterKind)).lock,
     run: () => planActions.setLock(term, id, locked ? "unlocked" : "locked"),
     separated: true,
   });

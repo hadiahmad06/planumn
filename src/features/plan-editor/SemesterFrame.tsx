@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import type { MouseEvent, ReactNode, Ref } from "react";
 import { cn } from "@/components/ui/cn";
 
 /**
@@ -17,6 +17,7 @@ export function SemesterFrame({
   sectionRef,
   variant = "term",
   intro,
+  onSelect,
   children,
 }: {
   /** Accessible name of the section (the term). */
@@ -36,6 +37,8 @@ export function SemesterFrame({
   variant?: "term" | "prior";
   /** Short explanation under the header. */
   intro?: ReactNode;
+  /** Makes the whole box a click target (the editor selects the semester); adds a hover tint and pointer cursor. */
+  onSelect?: (e: MouseEvent<HTMLElement>) => void;
   /** The course list (<ul>) and any dialogs. */
   children: ReactNode;
 }) {
@@ -43,16 +46,19 @@ export function SemesterFrame({
     <section
       ref={sectionRef}
       aria-label={label}
+      // A mouse shortcut only: the title button in the header stays the keyboard / screen-reader control.
+      onClick={onSelect}
       className={cn(
-        "@container flex min-w-0 flex-col rounded-card border p-2 transition-colors",
+        "@container flex min-w-0 flex-col rounded-card border p-2 transition-colors motion-reduce:transition-none",
+        onSelect && "cursor-pointer",
         variant === "prior" ? "bg-accent-soft/30" : "min-h-40 bg-sunken/60",
         state === "over"
           ? "border-accent bg-accent-soft/60"
           : state === "selected"
             ? "border-accent"
             : variant === "prior"
-              ? "border-dashed border-accent/40"
-              : "border-transparent",
+              ? cn("border-dashed border-accent/40", onSelect && "hover:border-accent/70 hover:bg-accent-soft/50")
+              : cn("border-transparent", onSelect && "hover:border-border-strong hover:bg-sunken"),
       )}
     >
       <header className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1">

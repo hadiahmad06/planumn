@@ -163,7 +163,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
     disabled: locked || mobile,
   });
   const hiddenSeasons = useDisplaySettings((s) => s.hiddenSeasons);
-  const actions = courseActions(term, planned, course, hiddenSeasons);
+  const actions = courseActions(term, planned, course, hiddenSeasons, compact ? "prior" : undefined);
   // Label-in-name (WCAG 2.5.3): starts with the visible text, in visible order (code, Elective, credits, title).
   const label = course
     ? `${courseCode(course)}${elective ? ", Elective" : ""}, ${formatCredits(course.credits)} cr, ${course.title}${issues && issues.length > 0 ? `. Warning: ${issues.map((i) => i.message).join("; ")}` : ""}`
@@ -177,7 +177,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
 
   if (mobile) {
     return (
-      <li className="@container relative list-none">
+      <li data-no-select="" className="@container relative list-none">
         <ActionMenu
           actions={actions}
           trigger={
@@ -197,6 +197,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
       <li
         ref={setNodeRef}
         style={{ transform: CSS.Translate.toString(transform), transition }}
+        data-no-select=""
         className={cn("group @container relative list-none", isDragging && "opacity-40")}
         onMouseEnter={() => hoverCourse(planned.id)}
         onMouseLeave={() => hoverCourse(null)}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { courseCode, formatCredits } from "@/domain/course";
 import { offeringHistory, offeredInSeason } from "@/domain/health";
+import { lockPhase, lockWording } from "@/domain/lockWording";
 import { placeholderCredits, semesterTitle, type Semester } from "@/domain/plan";
 import { sumCredits } from "@/domain/planOps";
 import { Button, buttonClasses } from "@/components/ui/Button";
@@ -52,7 +53,7 @@ export function RegistrationDialog({ semester, open, onOpenChange }: { semester:
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-text-secondary">{c?.title ?? "Loading…"}</span>
                     {!offered && <span className="block text-micro text-warning">Hasn&apos;t historically run in this season. Check Class Search.</span>}
-                    {pc.lock === "locked" && <span className="block text-micro text-text-tertiary">Marked as already taken</span>}
+                    {pc.lock === "locked" && <span className="block text-micro text-text-tertiary">{lockWording(lockPhase(semester.index, new Date(), semester.kind)).note}</span>}
                   </span>
                   <span className="shrink-0 text-micro text-text-tertiary">{c ? `${formatCredits(c.credits)} cr` : ""}</span>
                   {url && (

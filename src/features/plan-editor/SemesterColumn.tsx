@@ -2,7 +2,7 @@
 
 import { useDndContext, useDroppable } from "@dnd-kit/core";
 import { rectSortingStrategy, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { formatCredits } from "@/domain/course";
 import { placeholderCredits, SEMESTER_KINDS, semesterKindLabel, semesterTitle, type Semester } from "@/domain/plan";
 import { compareTerms } from "@/domain/terms";
@@ -25,6 +25,9 @@ import type { HealthIssue } from "@/domain/health";
 import { planActions, useEditorUi } from "./store";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import { useIsMobile } from "@/hooks/useIsMobile";
+
+/** Elements inside a semester box that handle their own clicks (and cards, which open the preview). */
+const SELECT_IGNORE = "button,a,input,select,textarea,label,[role=button],[role=menuitem],[data-no-select]";
 
 /** Quiet "Add placeholder" affordance: muted until hovered or focused, 24px+ target, so a plan full of empty semesters stays calm. */
 function AddPlaceholderLink({ onClick, outlined }: { onClick: () => void; outlined?: boolean }) {
@@ -77,6 +80,20 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
   // Register is for the semester in progress and later ones; a past semester's courses are already taken.
   const canRegister = !prior && semester.courses.length > 0 && compareTerms(semester.index, currentTerm(new Date())) >= 0;
 
+  // Click anywhere in the box selects it, except on controls and cards (which keep their own click) and right
+  // after a drag (the click a drag leaves behind). Select only: the title button still toggles.
+  const dragEndedAt = useRef(0);
+  useEffect(() => {
+    if (active) return () => void (dragEndedAt.current = performance.now());
+  }, [active]);
+  const onBoxClick = (e: MouseEvent<HTMLElement>) => {
+    // React events bubble through portals: dialogs and menus rendered inside this box must not select it.
+    if (!(e.target instanceof Element) || !e.currentTarget.contains(e.target)) return;
+    if (e.target.closest(SELECT_IGNORE)) return;
+    if (active || performance.now() - dragEndedAt.current < 250) return;
+    if (!selected) selectTerm(semester.index);
+  };
+
   const ids = cardIds(semester.index, semester.courses);
   return (
     // Right-clicking a course opens the course menu instead (Radix skips the outer menu then).
@@ -93,6 +110,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
           </p>
         ) : null
       }
+      onSelect={onBoxClick}
       state={isOver ? "over" : selected ? "selected" : "idle"}
       heading={
         <button
