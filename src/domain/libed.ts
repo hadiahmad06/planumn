@@ -1,5 +1,5 @@
 import type { CourseId } from "./course";
-import type { Plan } from "./plan";
+import { planTermLabel, type Plan } from "./plan.ts";
 import { compareTerms, type TermCode } from "./terms.ts";
 
 /**
@@ -73,6 +73,12 @@ export interface LibEdResult {
   pending: number;
   /** Planned courses the UMN catalog has no record of (their designations are unknown). */
   unknown: number;
+}
+
+/** Row text for one covered course or slot, e.g. "MATH 1271 (Fall 2026)"; prior credit reads "(prior credit)", never its placeholder term. */
+export function libEdEntryText(c: LibEdCourse, plan: Plan, codeOf: (id: CourseId) => string | null): string {
+  const when = planTermLabel(plan, c.term);
+  return c.kind === "slot" ? `${c.label}: slot (${when})` : `${codeOf(c.courseId) ?? "…"} (${when})`;
 }
 
 export function libEdCoverage(plan: Plan, lookup: LibEdLookup): LibEdResult {

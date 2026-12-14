@@ -1,5 +1,5 @@
 import type { CourseId } from "./course";
-import { defaultStartTerm, termRange, type TermCode } from "./terms.ts";
+import { defaultStartTerm, termLabel, termRange, type TermCode } from "./terms.ts";
 
 /**
  * Persisted plan shape. Field names match the 2025 Supabase `plans` table on purpose,
@@ -60,6 +60,20 @@ export function semesterKindLabel(kind: SemesterKind | undefined): string | null
 }
 
 export const isPriorCredit = (s: Pick<Semester, "kind">) => s.kind === "prior";
+
+/**
+ * How to name a plan semester's term to the student. The prior-credit semester (B18) holds a synthetic term
+ * code one term before the first regular semester, so it must never read as a real term ("Summer 2022"):
+ * it is "prior credit" (lowercase, for mid-sentence use). Every other term is its `termLabel`.
+ * Takes the plan (or its semesters); a missing plan just means no semester is prior.
+ */
+export function planTermLabel(plan: { semesters: readonly Pick<Semester, "index" | "kind">[] } | readonly Pick<Semester, "index" | "kind">[] | null | undefined, term: TermCode): string {
+  const semesters = plan ? ("semesters" in plan ? plan.semesters : plan) : [];
+  return semesters.some((s) => s.index === term && s.kind === "prior") ? "prior credit" : termLabel(term);
+}
+
+/** A semester's name as a heading / accessible name: the prior-credit semester is its kind label, never a term. */
+export const semesterTitle = (s: Pick<Semester, "index" | "kind">): string => (s.kind === "prior" ? PRIOR_CREDIT_LABEL : termLabel(s.index));
 
 export const MAX_PLACEHOLDERS_PER_SEMESTER = 20;
 

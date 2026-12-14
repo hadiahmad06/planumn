@@ -3,9 +3,10 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { TWIN_CITIES_LIBED } from "@/domain/libed";
 import { cleanPlaceholder } from "@/domain/planOps";
-import { termLabel, type TermCode } from "@/domain/terms";
+import { planTermLabel } from "@/domain/plan";
+import type { TermCode } from "@/domain/terms";
 import { Modal } from "@/components/ui/Modal";
-import { planActions } from "./store";
+import { planActions, usePlanStore } from "./store";
 
 const SUGGESTIONS = ["Major elective", "Technical elective", "Upper-division elective (3xxx+)", "Free elective", "Minor course"];
 
@@ -14,6 +15,7 @@ const SUGGESTIONS = ["Major elective", "Technical elective", "Upper-division ele
  * A placeholder is a slot for a course not chosen yet; its credits count toward the plan.
  */
 export function PlaceholderDialog({ term, open, onOpenChange }: { term: TermCode; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const plan = usePlanStore((s) => s.plan);
   const [label, setLabel] = useState("");
   const [libEd, setLibEd] = useState("");
   const [credits, setCredits] = useState("3");
@@ -54,7 +56,7 @@ export function PlaceholderDialog({ term, open, onOpenChange }: { term: TermCode
         if (!o) reset();
         onOpenChange(o);
       }}
-      title={`Add a placeholder to ${termLabel(term)}`}
+      title={`Add a placeholder to ${planTermLabel(plan, term)}`}
       description="Hold a spot for a course you haven't picked yet. Its credits count toward this semester and your plan."
       initialFocus={nameInput}
     >

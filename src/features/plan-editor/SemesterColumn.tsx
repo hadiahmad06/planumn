@@ -4,8 +4,8 @@ import { useDndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useState } from "react";
 import { formatCredits } from "@/domain/course";
-import { placeholderCredits, SEMESTER_KINDS, semesterKindLabel, type Semester } from "@/domain/plan";
-import { compareTerms, termLabel } from "@/domain/terms";
+import { placeholderCredits, SEMESTER_KINDS, semesterKindLabel, semesterTitle, type Semester } from "@/domain/plan";
+import { compareTerms } from "@/domain/terms";
 import { currentTerm } from "@/domain/health";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { cn } from "@/components/ui/cn";
@@ -62,14 +62,16 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
   const [confirming, setConfirming] = useState(false);
   const [addingSlot, setAddingSlot] = useState(false);
   const [registering, setRegistering] = useState(false);
-  const label = termLabel(semester.index);
+  // The prior-credit semester (B18) is named by its kind, never by its placeholder term.
+  const label = semesterTitle(semester);
 
   const selected = useEditorUi((s) => s.selectedTerm === semester.index);
   const mobile = useIsMobile();
   const selectTerm = useEditorUi((s) => s.selectTerm);
 
-  const kindLabel = semesterKindLabel(semester.kind);
   const prior = semester.kind === "prior";
+  // For prior credit the heading already is the kind label, so no chip repeating it.
+  const kindLabel = prior ? null : semesterKindLabel(semester.kind);
   const remove = () => (semester.courses.length || slots.length ? setConfirming(true) : planActions.removeSemester(semester.index));
 
   // Register is for the semester in progress and later ones; a past semester's courses are already taken.

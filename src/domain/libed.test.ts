@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { libEdCodes, libEdCoverage, TWIN_CITIES_LIBED } from "./libed";
+import { libEdCodes, libEdCoverage, libEdEntryText, TWIN_CITIES_LIBED } from "./libed";
 import { createEmptyPlan } from "./plan";
-import { addCourse, addPlaceholder } from "./planOps";
+import { addCourse, addPlaceholder, addPriorCredit } from "./planOps";
 
 const plan = () => createEmptyPlan(new Date(2026, 3, 1)); // Fall 2026 … Summer 2030
 const covered = (r: ReturnType<typeof libEdCoverage>, code: string) =>
@@ -53,5 +53,21 @@ describe("libEdCoverage (B3)", () => {
     const r = libEdCoverage(plan(), {});
     expect(r.coverage.every((c) => c.courses.length === 0)).toBe(true);
     expect(r).toMatchObject({ pending: 0, unknown: 0 });
+  });
+});
+
+describe("libEdEntryText", () => {
+  it("never shows the prior-credit semester's synthetic term", () => {
+    let p = addPriorCredit(plan());
+    const prior = p.semesters.find((s) => s.kind === "prior")!.index;
+    p = addCourse(p, prior, 1);
+    p = addCourse(p, "1269", 2);
+    p = addPlaceholder(p, prior, { label: "Any SOCS", credits: 3, libEd: "SOCS" }, "k1");
+    const codeOf = (id: number) => (id === 1 ? "BIOL 1009" : id === 2 ? "MATH 1271" : null);
+    const text = (c: Parameters<typeof libEdEntryText>[0]) => libEdEntryText(c, p, codeOf);
+    expect(text({ kind: "course", courseId: 1, term: prior })).toBe("BIOL 1009 (prior credit)");
+    expect(text({ kind: "slot", label: "Any SOCS", term: prior })).toBe("Any SOCS: slot (prior credit)");
+    expect(text({ kind: "course", courseId: 2, term: "1269" })).toBe("MATH 1271 (Fall 2026)");
+    expect(libEdEntryText({ kind: "course", courseId: 9, term: "1269" }, p, codeOf)).toBe("… (Fall 2026)");
   });
 });

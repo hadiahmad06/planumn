@@ -3,9 +3,8 @@
 import { useState } from "react";
 import { courseCode, formatCredits } from "@/domain/course";
 import { offeringHistory, offeredInSeason } from "@/domain/health";
-import { placeholderCredits, type Semester } from "@/domain/plan";
+import { placeholderCredits, semesterTitle, type Semester } from "@/domain/plan";
 import { sumCredits } from "@/domain/planOps";
-import { termLabel } from "@/domain/terms";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useCourses } from "@/features/catalog/courseCache";
@@ -21,7 +20,7 @@ export function RegistrationDialog({ semester, open, onOpenChange }: { semester:
   const ids = semester.courses.map((c) => c.id);
   const courses = useCourses(open ? ids : []);
   const [copied, setCopied] = useState(false);
-  const label = termLabel(semester.index);
+  const label = semesterTitle(semester);
   const rows = semester.courses.map((pc) => ({ pc, c: courses[pc.id] }));
   const codes = rows.flatMap(({ c }) => (c ? [courseCode(c)] : []));
   const credits = sumCredits(rows.flatMap(({ c }) => (c ? [c.credits] : [])));

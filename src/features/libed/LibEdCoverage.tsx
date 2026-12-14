@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { courseCode } from "@/domain/course";
-import { libEdCoverage, type LibEdCoverage as Coverage, type LibEdGroup } from "@/domain/libed";
+import { libEdCoverage, libEdEntryText, type LibEdCoverage as Coverage, type LibEdGroup } from "@/domain/libed";
 import { plannedCourseIds, type Plan } from "@/domain/plan";
-import { termLabel } from "@/domain/terms";
 import { cn } from "@/components/ui/cn";
 import { useCourseCache } from "@/features/catalog/courseCache";
 import { useLibEd } from "./useLibEd";
@@ -17,7 +16,7 @@ const GROUPS: { group: LibEdGroup; title: string }[] = [
 
 const ONE_STOP = "https://onestop.umn.edu/academics/undergraduate/lib-ed-requirements-overview/liberal-education-requirements";
 
-function Row({ item }: { item: Coverage }) {
+function Row({ item, plan }: { item: Coverage; plan: Plan }) {
   const courses = useCourseCache((s) => s.courses);
   const has = item.courses.length > 0;
   return (
@@ -34,11 +33,7 @@ function Row({ item }: { item: Coverage }) {
         {has && (
           <p className="text-micro text-text-secondary">
             {item.courses
-              .map((c) => {
-                if (c.kind === "slot") return `${c.label}: slot (${termLabel(c.term)})`;
-                const course = courses[c.courseId];
-                return `${course ? courseCode(course) : "…"} (${termLabel(c.term)})`;
-              })
+              .map((c) => libEdEntryText(c, plan, (id) => (courses[id] ? courseCode(courses[id]) : null)))
               .join(" · ")}
           </p>
         )}
@@ -102,7 +97,7 @@ export function LibEdCoverage({ plan }: { plan: Plan }) {
                 {result.coverage
                   .filter((c) => c.designation.group === group)
                   .map((c) => (
-                    <Row key={c.designation.code} item={c} />
+                    <Row key={c.designation.code} item={c} plan={plan} />
                   ))}
               </ul>
             </div>
