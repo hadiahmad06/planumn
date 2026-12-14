@@ -6,6 +6,7 @@ import { courseCode, formatCredits } from "@/domain/course";
 import { limitedHistoryLabel, offeringHistory, offeringNote, seenSeasons } from "@/domain/health";
 import { TWIN_CITIES_LIBED } from "@/domain/libed";
 import { planTermLabel } from "@/domain/plan";
+import { lockPhaseForSemesters, lockWording } from "@/domain/lockWording";
 import { CATALOG_DATA_THROUGH, gopherGradesClassUrl } from "@/domain/dataSources";
 import { cn } from "@/components/ui/cn";
 import { buttonClasses, Button } from "@/components/ui/Button";
@@ -124,6 +125,8 @@ function PlanStatus({ course }: { course: Details }) {
   const terms = (plan?.semesters ?? []).filter((s) => s.courses.some((c) => c.id === course.id));
   if (terms.length === 0) return null;
   const locked = terms.every((s) => s.courses.find((c) => c.id === course.id)?.lock === "locked");
+  // Wording follows the latest term the course is in: a course registered for next term is not "taken".
+  const words = lockWording(lockPhaseForSemesters(terms, new Date()));
   return (
     <div className="flex flex-wrap items-center gap-2 text-micro">
       <span className="text-text-secondary">In your plan: {terms.map((s) => planTermLabel(plan, s.index)).join(", ")}</span>
@@ -135,7 +138,7 @@ function PlanStatus({ course }: { course: Details }) {
         onClick={() => terms.forEach((s) => planActions.setLock(s.index, course.id, locked ? "unlocked" : "locked"))}
         className="ml-auto"
       >
-        {locked ? "Locked (taken)" : "Lock as taken"}
+        {locked ? words.locked : words.lock}
       </Button>
     </div>
   );

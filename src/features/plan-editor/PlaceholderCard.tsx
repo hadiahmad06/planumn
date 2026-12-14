@@ -8,7 +8,7 @@ import { planActions } from "./store";
 /** A placeholder slot in a semester (B2). Written by Ishaan's Claude. Dashed, so it never reads as a real course. */
 export function PlaceholderCard({ term, slot }: { term: TermCode; slot: PlaceholderCourse }) {
   return (
-    <li className="flex min-h-11 list-none items-center gap-2 rounded-card border border-dashed border-border-strong bg-surface/50 px-2.5 py-1.5">
+    <li data-no-select="" className="flex min-h-11 list-none items-center gap-2 rounded-card border border-dashed border-border-strong bg-surface/50 px-2.5 py-1.5">
       <div className="min-w-0 flex-1">
         <p className="truncate text-text-primary" title={slot.label}>
           {slot.label}

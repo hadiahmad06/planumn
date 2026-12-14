@@ -1,3 +1,4 @@
+import { lockPhase, lockWording } from "../src/domain/lockWording";
 import { card, COURSES, expect, freshTerms, label, openSeeded, seededPlan, semester, test } from "./fixtures";
 
 /**
@@ -6,6 +7,8 @@ import { card, COURSES, expect, freshTerms, label, openSeeded, seededPlan, semes
  */
 const [fall, spring] = freshTerms();
 const course = COURSES.csci2041;
+// Fall of this calendar year is the current term from September, a future one before that: the wording follows.
+const words = lockWording(lockPhase(fall, new Date()));
 
 test("every card has a visible 'Course details' button that opens the preview", async ({ stubbed: page }) => {
   await openSeeded(page, seededPlan({ [fall]: [course.id] }));
@@ -51,10 +54,10 @@ test("the preview links to GopherGrades instead of listing instructors, and Lock
   await expect(grades).toHaveAttribute("target", "_blank");
   await expect(grades).toHaveAttribute("rel", /noopener/);
   await expect(dialog.getByText(/Grade data runs through/)).toBeVisible();
-  const lock = dialog.getByRole("button", { name: "Lock as taken" });
+  const lock = dialog.getByRole("button", { name: words.lock });
   expect((await lock.boundingBox())!.height).toBeGreaterThanOrEqual(24);
   await lock.click();
-  await expect(dialog.getByRole("button", { name: "Locked (taken)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("button", { name: words.locked })).toHaveAttribute("aria-pressed", "true");
   const catalog = dialog.getByRole("link", { name: `${course.code} in the UMN Catalog (opens in a new tab)` });
   if (await catalog.count()) {
     await expect(catalog).toHaveAttribute("target", "_blank");
@@ -67,7 +70,7 @@ test("the description sits below every button, so hovering it never moves them",
   await card(page, fall, course).click();
   const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
   const grades = dialog.getByRole("link", { name: `${course.code} on Gopher Grades (opens in a new tab)` });
-  const lock = dialog.getByRole("button", { name: "Lock as taken" });
+  const lock = dialog.getByRole("button", { name: words.lock });
   const toggle = dialog.getByRole("button", { name: /^Description/ });
   const before = [(await grades.boundingBox())!.y, (await lock.boundingBox())!.y];
   expect((await toggle.boundingBox())!.y).toBeGreaterThan(before[0]);
