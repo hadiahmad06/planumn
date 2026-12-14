@@ -24,9 +24,9 @@ import { focusPlanHeading } from "./startLocalPlan";
 
 const signInHref = () => `/auth?next=${encodeURIComponent(window.location.pathname)}`;
 const linkClass =
-  "hit-area inline-block min-h-6 rounded-sm px-1 leading-6 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current";
+  "hit-row inline-block min-h-6 rounded-sm px-1 leading-6 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current";
 const iconButton =
-  "hit-area inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current";
+  "hit-row inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current";
 
 /** Bottom-corner toast, shown the first time a new browser plan opens; it leaves by itself after about 6 seconds. */
 export function BrowserPlanToast({ planId }: { planId: string | null | undefined }) {

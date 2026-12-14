@@ -360,3 +360,14 @@ test("mobile: a dialog's Close button has a 44 px hit area, and no structural te
   }
   expect(bad).toEqual([]);
 });
+
+// PR #273 review: the grown hit areas must not cover a neighbour's visible box (the bug class that blocked the rail PR).
+test("mobile: no hit area covers a neighbouring control (heavy plan, 375 px, touch)", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openHeavy(page, await heavy1());
+  await expect(page.getByTestId("browser-plan-banner")).toBeVisible();
+  expect(await isCoarse(page)).toBe(true);
+  const { checked, problems } = await hitOverlaps(page);
+  expect(checked, "controls with .hit-area that were checked").toBeGreaterThan(15);
+  expect(problems).toEqual([]);
+});

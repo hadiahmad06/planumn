@@ -140,7 +140,9 @@
  * the control, so the drawn size does not change. Put `hit-area` on any button or link smaller than that. It sets
  * `position: relative` unless the element is already positioned (`absolute`, `fixed`, `sticky`). A control that
  * already draws 44px is unchanged (`max(100%, ...)`). Leave room around it: two neighbours closer than the
- * difference share the overlap and the later one in the DOM wins it.
+ * difference share the overlap and the later one in the DOM wins it. An ancestor with `overflow: hidden` (or auto or
+ * scroll) clips the grown area at its edge, so a control flush against such an edge gets less than 24 / 44px there.
+ * On touch, for controls in tight rows or stacks, use `hit-row` instead (a real 44px box, nothing grown).
  */
 @utility hit-area {
   &:not(.absolute, .fixed, .sticky) {
