@@ -178,6 +178,8 @@ export function Schedule({ plan }: { plan: Plan }) {
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Heading level 2 for the schedule, so the outline is the page h1, this h2, then the h3 of each term (and of prior credit). */}
+      <h2 className="sr-only">Schedule</h2>
       {prior ? (
         <SemesterColumn semester={prior} issues={issues} />
       ) : null}

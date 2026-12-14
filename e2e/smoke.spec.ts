@@ -67,7 +67,7 @@ test("keyboard only: arrow to a result and add it with Enter, or Tab to its + me
   await search.press("ArrowDown");
   await expect(search).toHaveAttribute("aria-activedescendant", (await options.nth(1).getAttribute("id"))!);
   await search.press("Enter");
-  await expect(semester(page, fall).getByRole("button", { name: /^CSCI 1103,/ })).toHaveCount(1);
+  await expect(semester(page, fall).getByRole("button", { name: /^CSCI 1103 / })).toHaveCount(1);
 
   // Tab from the input (past the filter button) reaches the first row's + (outside the option); Enter activates it.
   const add = page.getByRole("button", { name: `Add CSCI 1001 to ${label(fall)}`, exact: true });
@@ -76,7 +76,7 @@ test("keyboard only: arrow to a result and add it with Enter, or Tab to its + me
   await page.keyboard.press("Tab");
   await expect(add).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(semester(page, fall).getByRole("button", { name: /^CSCI 1001,/ })).toHaveCount(1);
+  await expect(semester(page, fall).getByRole("button", { name: /^CSCI 1001 / })).toHaveCount(1);
 });
 
 test("‹ › arrows snap a course to the next term it is offered", async ({ stubbed: page }) => {

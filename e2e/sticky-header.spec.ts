@@ -44,9 +44,9 @@ test("focusing a card far down the page leaves it clear of the sticky header", a
   const header = page.locator("[data-plan-header]");
   await page.locator("main").evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await page.getByRole("button", { name: "Add year" }).focus();
-  await page.getByRole("button", { name: /^CSCI 1933, / }).focus();
+  await page.getByRole("button", { name: /^CSCI 1933 / }).focus();
   const h = (await header.boundingBox())!;
-  const card = (await page.getByRole("button", { name: /^CSCI 1933, / }).boundingBox())!;
+  const card = (await page.getByRole("button", { name: /^CSCI 1933 / }).boundingBox())!;
   expect(card.y).toBeGreaterThanOrEqual(h.y + h.height - 1);
 });
 

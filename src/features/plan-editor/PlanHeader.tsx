@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { buttonClasses } from "@/components/ui/Button";
 import { AlertIcon, BrowserIcon, DotsIcon, HistoryIcon, DownloadIcon, SettingsIcon } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/Menu";
+import { useCompactHeader } from "@/hooks/useCompactHeader";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { CatalogUpdates } from "@/features/catalog-changes/CatalogUpdates";
 import { ExportPlanButton, ExportStatus, useExportPlan } from "@/features/export/ExportPlanButton";
@@ -60,13 +61,16 @@ function EditableTitle({ title, condensed }: { title: string; condensed?: boolea
 /**
  * Plan header (Hadi's Claude). Three tiers: the one primary action (Autofill), secondary actions (Share,
  * Export PDF), and a status cluster (progress, plan check, catalog updates, view) beside a muted line
- * under the title with the course count and save status. Below 768px Export PDF and Catalog updates
- * move into a "More" menu so the schedule stays above the fold.
+ * under the title with the course count and save status. When the window is narrow (< 768px) or short (< 560px,
+ * e.g. 200 % zoom) Export PDF and Catalog updates move into a "More" menu, which also holds Plan check, the
+ * requirements count and View, so the schedule stays above the fold and nothing is out of reach.
  */
 export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode }) {
   const courseCount = plan.semesters.reduce((n, s) => n + s.courses.length, 0);
   const slotCount = plan.semesters.reduce((n, s) => n + (s.placeholders?.length ?? 0), 0);
   const mobile = useIsMobile();
+  // Narrow or short: the More menu and the scrolling status row (see useCompactHeader). `mobile` stays for what is only about width.
+  const compact = useCompactHeader();
   const exporter = useExportPlan();
   const [catalogRequest, setCatalogRequest] = useState(0);
   const moreTrigger = useRef<HTMLButtonElement>(null);
@@ -78,7 +82,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
   const [checkOpen, setCheckOpen] = useState(false);
   const statusRef = useRef<HTMLDivElement>(null);
   const { met, total } = useAudit(plan);
-  // Phones: the chip row scrolls away, so the More menu brings the requirements count and View back into reach.
+  // Narrow or short windows: the chip row scrolls away, so the More menu brings the requirements count and View back into reach.
   // The row is scrolled to sit below the header's tallest height (+8), so it is clear whether the header ends
   // up condensed or expanded (scrollIntoView aimed at the condensed height, then the header grew over the row).
   // Focus is applied when the menu has finished closing (Menu's onCloseAutoFocus), not here, or Radix's
@@ -113,7 +117,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
       <div className="flex flex-wrap items-center gap-2 max-lg:max-w-full" role="group" aria-label="Plan status">
         <ProgressWidget plan={plan} />
         <HealthPanel plan={plan} open={checkOpen} onOpenChange={setCheckOpen} />
-        {!mobile && <CatalogUpdates />}
+        {!compact && <CatalogUpdates />}
         {/* L21: opt-in APAS overlay (flag-gated, shown only with the extension installed). */}
         <SendPlanButton plan={plan} />
         <ViewOptions />
@@ -167,7 +171,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
             <AutofillButton plan={plan} />
             {/* B15 editor action (Ishaan's Claude): guests and saved plans alike can share a snapshot. */}
             {!(stuck && mobile) && <SharePlanButton plan={plan} compact />}
-            {mobile ? (
+            {compact ? (
               <>
                 <Menu
                   onCloseAutoFocus={focusPending}
@@ -215,12 +219,12 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
           </div>
         </div>
         <ExportStatus exporter={exporter} />
-        {!mobile && statusRow}
+        {!compact && statusRow}
         {/* Desktop: the "only saved in your browser" banner folds away while stuck (it is back at the top); the title chip still says so. */}
-        {!mobile && <div className={cn("empty:hidden", stuck && "hidden")}>{banner}</div>}
+        {!compact && <div className={cn("empty:hidden", stuck && "hidden")}>{banner}</div>}
       </div>
-      {mobile && <div ref={statusRef} className="-mt-5">{statusRow}</div>}
-      {mobile && banner}
+      {compact && <div ref={statusRef} className="-mt-5">{statusRow}</div>}
+      {compact && banner}
     </>
   );
 }

@@ -34,7 +34,7 @@ function priorPlan(): Plan {
 const firstTerm = (plan: Plan) => plan.semesters.find((s) => s.kind !== "prior")!.index;
 
 const priorCard = (page: import("@playwright/test").Page, course: (typeof COURSES)[keyof typeof COURSES]) =>
-  prior(page).getByRole("button", { name: new RegExp(`^${course.code}, `) });
+  prior(page).getByRole("button", { name: new RegExp(`^${course.code} `) });
 
 test.describe("prior credit grid at 1280", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
@@ -86,7 +86,7 @@ test.describe("prior credit grid at 1280", () => {
 
   test("a course reorders inside the prior grid by dragging", async ({ stubbed: page }) => {
     await openSeeded(page, priorPlan());
-    const names = () => prior(page).locator("ul > li button[data-course-card]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!.split(",")[0]));
+    const names = () => prior(page).locator("ul > li button[data-course-card]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!.match(/^\S+ \S+/)![0]));
     expect(await names()).toEqual(["CSCI 2011", "CSCI 1933"]);
     const a = (await priorCard(page, COURSES.csci2011).boundingBox())!;
     const b = (await priorCard(page, COURSES.csci1933).boundingBox())!;
