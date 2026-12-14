@@ -23,6 +23,9 @@ export interface CellResult {
   media?: Record<string, boolean>;
 }
 
+/** One row per kind of element: aria-labels carry course titles and program names, so keep only their first words. */
+const normalize = (summary: string) => summary.replace(/\[aria-label="([^"]*)"\]/g, (_, label: string) => (label.length > 26 ? `[aria-label="${label.slice(0, 26).replace(/…$/, "")}…"]` : `[aria-label="${label}"]`));
+
 const SEVERITY = { defect: 0, candidate: 1 } as const;
 
 export function aggregate(): { findings: number; cells: number; summary: string } | null {
@@ -49,7 +52,7 @@ export function aggregate(): { findings: number; cells: number; summary: string 
   lines.push("## Counts", "", "| Kind | Findings | Distinct summaries | Defects | Candidates |", "|---|---|---|---|---|");
   for (const k of kinds) {
     const fs = findings.filter((f) => f.kind === k);
-    lines.push(`| ${k} | ${fs.length} | ${new Set(fs.map((f) => f.summary)).size} | ${fs.filter((f) => f.severity === "defect").length} | ${fs.filter((f) => f.severity === "candidate").length} |`);
+    lines.push(`| ${k} | ${fs.length} | ${new Set(fs.map((f) => normalize(f.summary))).size} | ${fs.filter((f) => f.severity === "defect").length} | ${fs.filter((f) => f.severity === "candidate").length} |`);
   }
   lines.push("");
 
@@ -77,7 +80,7 @@ export function aggregate(): { findings: number; cells: number; summary: string 
   for (const k of kinds) {
     const fs = findings.filter((f) => f.kind === k);
     const groups = new Map<string, Finding[]>();
-    for (const f of fs) groups.set(f.summary, [...(groups.get(f.summary) ?? []), f]);
+    for (const f of fs) groups.set(normalize(f.summary), [...(groups.get(normalize(f.summary)) ?? []), f]);
     const sorted = [...groups.entries()].sort((a, b) => {
       const sa = Math.min(...a[1].map((f) => SEVERITY[f.severity]));
       const sb = Math.min(...b[1].map((f) => SEVERITY[f.severity]));

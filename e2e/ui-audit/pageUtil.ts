@@ -22,7 +22,7 @@ export const UTIL_SRC = String.raw`(() => {
     const role = el.getAttribute("role");
     const aria = el.getAttribute("aria-label");
     const cls = (typeof el.className === "string" ? el.className : "").split(/\s+/).filter((c) => c && !/[\[\]:/()%]/.test(c)).slice(0, 3).map((c) => "." + c).join("");
-    const extra = aria ? '[aria-label="' + generic(trunc(aria, 40)) + '"]' : role ? '[role=' + role + ']' : "";
+    const extra = aria ? '[aria-label="' + trunc(generic(aria).replace(/(<code>, N cr,).*/, "$1"), 40) + '"]' : role ? '[role=' + role + ']' : "";
     return tag + id + cls + extra;
   };
   const box = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }; };
