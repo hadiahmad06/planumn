@@ -209,17 +209,44 @@ for (const width of [1280, 768]) {
     await expect(prior(page).getByText("Elective").first()).toBeVisible();
     const results = await items.evaluateAll((els) =>
       els.map((li) => {
-        const spans = [...li.querySelectorAll("span")].filter((sp) => /^\d+(\.\d+)? cr$/.test(sp.textContent?.trim() ?? "") && getComputedStyle(sp).visibility !== "hidden" && sp.getClientRects().length > 0);
-        return spans.map((sp) => ({ text: sp.textContent!.trim(), width: sp.getBoundingClientRect().width, scroll: sp.scrollWidth, client: sp.clientWidth }));
+        const shown = (sp: Element) => getComputedStyle(sp).visibility !== "hidden" && sp.getClientRects().length > 0;
+        const spans = [...li.querySelectorAll("span")].filter(shown);
+        const credits = spans.filter((sp) => /^\d+(\.\d+)? cr$/.test(sp.textContent?.trim() ?? ""));
+        const code = spans.find((sp) => sp.classList.contains("font-semibold"));
+        const chip = spans.find((sp) => sp.textContent?.trim() === "Elective" && sp.classList.contains("truncate"));
+        const card = li.getBoundingClientRect();
+        const c = credits[0]?.getBoundingClientRect();
+        const k = code?.getBoundingClientRect();
+        const info = li.querySelector<HTMLElement>('button[aria-label^="Course details"]')?.getBoundingClientRect();
+        const hit = c ? document.elementFromPoint(c.left + c.width * 0.75, c.top + c.height / 2) : null;
+        return {
+          code: code?.textContent?.trim() ?? "",
+          count: credits.length,
+          text: credits[0]?.textContent?.trim() ?? "",
+          width: c?.width ?? 0,
+          insideRight: c ? card.right - c.right : -1,
+          insideLeft: c ? c.left - card.left : -1,
+          gapToCode: c && k ? c.left - k.right : -1,
+          gapToInfo: c && info ? info.left - c.right : 99,
+          hitDesc: hit ? `${hit.tagName}` : "none",
+          hit: Boolean(hit && credits[0] && (hit === credits[0] || credits[0].contains(hit))),
+          chipTruncated: chip ? chip.scrollWidth > chip.clientWidth : false,
+        };
       }),
     );
-    for (const spans of results) {
-      expect(spans.length).toBeGreaterThanOrEqual(1);
-      for (const sp of spans) {
-        expect(sp.text).toMatch(/\d+(\.\d+)? cr/);
-        expect(sp.width).toBeGreaterThan(0);
-        expect(sp.scroll).toBeLessThanOrEqual(sp.client);
-      }
+    console.log(`prior cards at ${width}:`, results.map((r) => `${r.code} ${r.text} chipTruncated=${r.chipTruncated}`).join(" | "));
+    expect(results.map((r) => r.code)).toEqual(["CHEM 1061", "MATH 1155", "CHEM 1911W", "MATH 1471", "CSCI 1933"]);
+    for (const r of results) {
+      expect(r.count, r.code).toBe(1);
+      expect(r.text, r.code).toMatch(/^\d+(\.\d+)? cr$/);
+      expect(r.width, r.code).toBeGreaterThan(0);
+      expect(r.insideRight, `${r.code} credits right edge inside the card`).toBeGreaterThanOrEqual(-1);
+      expect(r.insideLeft, `${r.code} credits left edge inside the card`).toBeGreaterThanOrEqual(0);
+      expect(r.gapToCode, `${r.code} credits do not overlap the code`).toBeGreaterThanOrEqual(-0.5);
+      expect(r.gapToInfo, `${r.code} credits do not overlap the details button`).toBeGreaterThanOrEqual(-0.5);
+      expect(r.hit, `${r.code} credits are not clipped by an ancestor (hit ${r.hitDesc})`).toBe(true);
     }
+    // The row really is squeezed: at least one Elective chip had to give way.
+    expect(results.some((r) => r.chipTruncated)).toBe(true);
   });
 }

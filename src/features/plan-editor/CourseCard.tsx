@@ -114,7 +114,7 @@ function CourseCardTips({ course, lock, issues, elective, compact }: { course: C
   const hit = "relative before:absolute before:-inset-2 before:content-['']"; // >= 24px target around a 12px icon
   return (
     <div className="pointer-events-none absolute inset-0 flex pl-1">
-      <div className={cn("flex min-w-0 flex-1 flex-col justify-center px-2.5 py-1", narrow.tightY(elective))}>
+      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", narrow.reserve(elective), narrow.tightY(elective))}>
         <div className="flex items-center gap-1.5">
           <span className="invisible shrink-0 font-semibold whitespace-nowrap" aria-hidden>
             {course ? courseCode(course) : "…"}

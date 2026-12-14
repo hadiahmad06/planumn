@@ -17,7 +17,7 @@ export function cardHeight(course: CourseSummary | undefined) {
   return Math.max(44, (course?.credits.max ?? 3) * 12 + 8);
 }
 
-export const ELECTIVE_CHIP = "shrink-0 rounded-full border border-border px-1.5 text-[10px] leading-4 text-text-tertiary";
+export const ELECTIVE_CHIP = "rounded-full border border-border px-1.5 text-[10px] leading-4 text-text-tertiary";
 
 const issuesTone = (issues: HealthIssue[]) => (issues.some((i) => i.severity === "warning") ? "text-warning" : "text-text-tertiary");
 
@@ -85,7 +85,7 @@ export function CourseCardView({ course, lock, dragging, issues, elective, color
               <AlertIcon size={12} aria-hidden />
             </span>
           )}
-          {elective && <span className={cn(ELECTIVE_CHIP, "shrink min-w-0 truncate")}>Elective</span>}
+          {elective && <span className={cn(ELECTIVE_CHIP, "min-w-0 shrink truncate")}>Elective</span>}
           <span className={cn("ml-auto shrink-0 whitespace-nowrap text-micro text-text-secondary", narrow.creditsRow1(elective))}>{course ? `${formatCredits(course.credits)} cr` : ""}</span>
         </div>
         {course &&
