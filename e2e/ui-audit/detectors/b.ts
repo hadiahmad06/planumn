@@ -53,6 +53,8 @@ async function probeControls(page: Page): Promise<Probe[]> {
         if ((ix * iy) / area < 0.6) return { key: c.key, name: c.name, found: true, ok: false, reason: "outside the viewport" };
         const x = Math.max(r.left, 0) + ix / 2;
         const y = Math.max(r.top, 0) + iy / 2;
+        // A disabled control takes no pointer events, so a hit test goes through it to its parent: not a cover.
+        if ((el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true" || getComputedStyle(el).pointerEvents === "none") return { key: c.key, name: c.name, found: true, ok: true };
         const hit = document.elementFromPoint(x, y);
         if (!hit || !el.contains(hit)) return { key: c.key, name: c.name, found: true, ok: false, reason: `covered by ${hit ? au.describe(hit) : "nothing"}`, point: { x, y } };
         return { key: c.key, name: c.name, found: true, ok: true, point: { x, y } };
