@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UI audit canary: seeded defects for detectors A, B and E (test-only, never shipped)</title>
+<!-- Hadi's Claude, 2026-12-14. One deliberate defect per kind: see canaryABE.spec.ts. -->
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  /* B: a bar fixed over the top of the page, above the popover. */
+  #topbar { position: fixed; top: 0; left: 0; right: 0; height: 56px; z-index: 10; background: #223; color: #fff; display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; }
+  /* B: this header scrolls away (not sticky). */
+  #hdr { margin-top: 70px; padding: 8px 12px; background: #eee; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button, input { font: inherit; }
+  #pop { position: fixed; top: 20px; left: 100px; width: 260px; height: 160px; z-index: 1; background: #fff; border: 1px solid #888; border-radius: 0; padding: 8px; }
+  #pop[hidden] { display: none; }
+  /* A: a scroll area whose absolutely positioned label escapes it (the #223 shape: no `relative` on the scroller). */
+  aside { height: 160px; overflow: auto; border: 1px solid #aaa; margin: 12px; }
+    aside .spacer { height: 2900px; background: #f3f3f3; }
+  /* A: wider than the viewport. */
+  #wide { width: 1400px; height: 24px; background: #ccd; }
+  /* E */
+  .fake { cursor: pointer; padding: 8px; background: #fee; margin: 12px; width: 200px; }
+  .tiny:focus, .tiny:focus-visible { outline: none; }
+  .tiny { width: 16px; height: 16px; padding: 0; margin: 12px; border: 1px solid #333; background: #fff; }
+</style>
+</head>
+<body>
+<div id="topbar"><button aria-label="Open account menu" style="min-width: 32px; min-height: 32px">A</button></div>
+<header id="hdr">
+  <input aria-label="Plan title" value="Canary plan">
+  <button class="act" style="min-height: 32px">Autofill my plan</button>
+  <button class="act" style="min-height: 32px">Plan check · 10/120 cr</button>
+  <span title="Requirements met across your programs">3/8 requirements</span>
+  <button id="view" class="act" style="min-height: 32px">View</button>
+</header>
+<div id="pop" role="dialog" aria-label="View settings" hidden>View settings popover, partly under the top bar.</div>
+<aside aria-label="Requirements">
+  <div class="long">
+    <p>Requirements rail, 3000px of content.</p>
+    <div class="spacer"></div>
+    <span class="sr-only">No grade yet</span>
+  </div>
+</aside>
+<div id="wide">A 1400px wide bar</div>
+<div class="fake">Looks clickable (pointer cursor), does nothing</div>
+<button class="tiny" aria-label="Remove">x</button>
+<p style="height: 1200px; padding: 12px">Page body.</p>
+<script>
+  document.getElementById("view").addEventListener("click", () => { document.getElementById("pop").hidden = false; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.getElementById("pop").hidden = true; });
+</script>
+</body>
+</html>
