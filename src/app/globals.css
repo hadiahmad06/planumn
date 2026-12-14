@@ -220,3 +220,30 @@ body {
     }
   }
 }
+
+/*
+ * `hit-row`: like `hit-area` (24px hit area on a pointer), for controls that sit in stacked lists, text runs or wrapped rows, where a
+ * 44px zone grown around a small box would overlap its neighbours' and steal their taps (UI audit #267, PR review). Under
+ * `pointer: coarse` the control gets a real 44px-tall, 44px-wide box instead, so no zone is bigger than the box that takes it.
+ */
+@utility hit-row {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 24px);
+    height: max(100%, 24px);
+    transform: translate(-50%, -50%);
+  }
+  @media (pointer: coarse) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px !important;
+    min-width: 44px;
+    &::after {
+      content: none;
+    }
+  }
+}

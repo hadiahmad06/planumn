@@ -75,7 +75,7 @@ export function CatalogTextLabel({ mode, what, shownTitle }: { mode: CatalogText
   if (!mode.counted)
     return (
       <p className="text-text-tertiary">
-        <InfoTip content={shownTitle} className={"text-left hit-area"}>
+        <InfoTip content={shownTitle} className="text-left hit-area">
           {catalogTextBoxLabel(false)}
         </InfoTip>
       </p>
@@ -84,7 +84,7 @@ export function CatalogTextLabel({ mode, what, shownTitle }: { mode: CatalogText
     <>
       <p className="text-text-tertiary">
         <InfoTip
-          className={"text-left hit-area"}
+          className="text-left hit-area"
           content={
           `planu.mn read ${what} from the catalog's wording. For this program it counts these readings in your progress, tentatively: ${TEMPORARY}.` +
           (mode.check ? ` ${describeCatalogTextCheck(mode.check)}.` : " This program hasn't been checked against an APAS audit.") +

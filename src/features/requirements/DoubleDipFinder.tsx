@@ -60,7 +60,7 @@ export function DoubleDipFinder({ plan, results, loading = false }: { plan: Plan
   if (results.length === 0 && loading)
     return (
       <section className="flex scroll-mt-2 flex-col gap-2 border-t border-border pt-4" aria-label="Double-dip finder" aria-busy="true">
-        <div className="flex items-baseline gap-2 hit-area max-lg:min-h-6 max-lg:items-center">
+        <div className="flex items-baseline gap-2 max-lg:min-h-6 max-lg:items-center">
           <h3 className="min-w-0 flex-1 font-semibold">Double-dip finder</h3>
           <span aria-hidden className="shrink-0 text-micro text-text-secondary">…</span>
           <span aria-hidden className="text-micro text-text-tertiary opacity-0">▶</span>
@@ -96,7 +96,7 @@ export function DoubleDipFinder({ plan, results, loading = false }: { plan: Plan
           {error && (
             <p className="text-micro text-danger">
               {error}{" "}
-              <button type="button" onClick={retry} className="underline hit-area">
+              <button type="button" onClick={retry} className="underline hit-row">
                 Retry
               </button>
             </p>
@@ -130,7 +130,7 @@ export function DoubleDipFinder({ plan, results, loading = false }: { plan: Plan
             })}
           </ul>
           {dips.length > SHOWN && (
-            <button type="button" onClick={() => setShowAll(!showAll)} className="self-start text-micro text-text-secondary underline hover:text-accent hit-area">
+            <button type="button" onClick={() => setShowAll(!showAll)} className="self-start text-micro text-text-secondary underline hover:text-accent hit-row">
               {showAll ? "Show fewer" : `Show all ${dips.length}`}
             </button>
           )}

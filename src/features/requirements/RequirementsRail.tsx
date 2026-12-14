@@ -75,7 +75,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
           {plan.programs.map((id) => (
             <span key={id} className="flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pr-0.5 pl-3 text-[13px] text-accent">
               {programName(id)}
-              <button type="button" onClick={() => planActions.removeProgram(id)} aria-label={`Remove ${programName(id)}`} className="hit-area inline-flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
+              <button type="button" onClick={() => planActions.removeProgram(id)} aria-label={`Remove ${programName(id)}`} className="hit-area inline-flex size-6 pointer-coarse:size-11 cursor-pointer items-center justify-center rounded-full hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
                 <CloseIcon size={12} />
               </button>
             </span>
@@ -144,7 +144,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
                   aria-disabled={filtering || undefined}
                   title={filtering ? "Clear the filter to collapse this program" : undefined}
                   aria-controls={bodyId}
-                  className="hit-area -ml-1 flex min-h-6 w-full cursor-pointer items-baseline gap-1.5 rounded-row px-1 text-left font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+                  className="hit-area -ml-1 flex min-h-6 pointer-coarse:min-h-11 pointer-coarse:items-center w-full cursor-pointer items-baseline gap-1.5 rounded-row px-1 text-left font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   <span aria-hidden className={cn("inline-block shrink-0 text-micro text-text-tertiary transition-transform", !collapsed && "rotate-90")}>
                     ▶
@@ -166,7 +166,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
                 href={result.program.samplePlanUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hit-area -mt-1 self-start text-micro text-accent underline"
+                className="hit-row -mt-1 self-start text-micro text-accent underline"
                 title="The department's suggested semester-by-semester plan on UMN's sample plan site. Opens in a new tab."
               >
                 Sample four-year plan (UMN) ↗
@@ -186,7 +186,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
                 {canRetryProgram(entry) && (
                   <>
                     {" "}
-                    <button type="button" onClick={() => void loadProgram(id, true)} className="underline hit-area">
+                    <button type="button" onClick={() => void loadProgram(id, true)} className="underline hit-row">
                       Retry
                     </button>
                   </>

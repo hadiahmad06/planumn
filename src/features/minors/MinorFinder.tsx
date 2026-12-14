@@ -84,7 +84,7 @@ export function MinorFinder({ plan }: { plan: Plan }) {
           ) : state.phase === "error" ? (
             <p className="text-micro text-danger">
               {state.message}{" "}
-              <button type="button" onClick={() => void find()} className="underline hit-area">
+              <button type="button" onClick={() => void find()} className="underline hit-row">
                 Retry
               </button>
             </p>
@@ -109,7 +109,7 @@ export function MinorFinder({ plan }: { plan: Plan }) {
               ))}
               {state.minors.length > SHOWN && (
                 <li>
-                  <button type="button" onClick={() => setShowAll(!showAll)} className="text-micro text-accent underline hit-area">
+                  <button type="button" onClick={() => setShowAll(!showAll)} className="text-micro text-accent underline hit-row">
                     {showAll ? "Show fewer" : `Show all ${state.minors.length}`}
                   </button>
                 </li>

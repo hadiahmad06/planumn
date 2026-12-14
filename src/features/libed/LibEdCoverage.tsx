@@ -76,7 +76,7 @@ export function LibEdCoverage({ plan }: { plan: Plan }) {
           {error && (
             <p className="text-micro text-danger">
               {error}{" "}
-              <button type="button" onClick={retry} className="underline hit-area">
+              <button type="button" onClick={retry} className="underline hit-row">
                 Retry
               </button>
             </p>
