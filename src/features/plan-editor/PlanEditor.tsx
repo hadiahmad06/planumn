@@ -153,13 +153,12 @@ export function PlanEditor({ initialPlan }: { initialPlan: Plan }) {
                 <RequirementsRail plan={plan} />
               </aside>
             )}
-            <main className="relative min-h-0 overflow-y-auto p-4 md:p-6">
+            <main className="relative min-h-0 scroll-pt-(--sticky-h,0px) overflow-y-auto p-4 md:p-6">
               <div className="mx-auto flex max-w-6xl flex-col gap-6">
                 {/* Page heading for screen readers; the visible title is the editable field below (#144). */}
                 <h1 className="sr-only">{plan.title.trim() || "Untitled plan"}</h1>
-                <PlanHeader plan={plan} />
-                {/* Hadi's Claude: plans saved in the browser say so, quietly; the banner can be dismissed. */}
-                <BrowserPlanBanner key={plan.id ?? "new"} plan={plan} />
+                {/* Hadi's Claude: plans saved in the browser say so, quietly; the banner can be dismissed. It rides in the sticky header. */}
+                <PlanHeader plan={plan} banner={<BrowserPlanBanner key={plan.id ?? "new"} plan={plan} />} />
                 {mobile && <MobileRailSection plan={plan} />}
                 <Schedule plan={plan} />
               </div>

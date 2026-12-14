@@ -9,6 +9,8 @@ import { LibEdCoverage } from "@/features/libed/LibEdCoverage";
 import { MinorFinder } from "@/features/minors/MinorFinder";
 import { PrereqChain } from "@/features/unlocks/PrereqChain";
 import { planActions } from "@/features/plan-editor/store";
+import { useDisplaySettings } from "@/features/plan-editor/displaySettings";
+import { cn } from "@/components/ui/cn";
 import { loadProgram, usePrograms } from "./programStore";
 import { programName } from "./programOptions";
 import { apasPairIndex } from "@/domain/apasCompare";
@@ -50,6 +52,9 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
   const [query, setQuery] = useState("");
   const [hideDone, setHideDone] = useState(false);
   const dips = useDoubleDipCount();
+  // Hadi's Claude, 2026-12-14: each program's requirements list collapses; the choice persists per program id.
+  const collapsedPrograms = useDisplaySettings((s) => s.collapsedPrograms);
+  const toggleProgram = useDisplaySettings((s) => s.toggleProgram);
   // #214: remember how many requirements each program had, so its loading skeleton is as tall as the real list.
   useEffect(() => {
     for (const r of results) rememberRowCount(r.program.id, r.requirements.length);
@@ -124,10 +129,29 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
         // Hadi, 2026-11-04: ⚠ N = requirements that aren't "full", on every program; only APAS-checked
         // programs count their catalog-text readings, tentatively.
         const mode = result && catalogTextMode(result);
+        // A filter always shows matches: a collapsed program opens while the query is non-empty (without changing the saved choice).
+        const filtering = query.trim().length > 0;
+        const collapsed = collapsedPrograms.includes(id) && !filtering;
+        const bodyId = `program-${id}-requirements`;
         return (
           <section key={id} className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2">
-              <h3 className="min-w-0 flex-1 font-semibold">{result?.program.name ?? programName(id)}</h3>
+              <h3 className="min-w-0 flex-1 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => !filtering && toggleProgram(id)}
+                  aria-expanded={!collapsed}
+                  aria-disabled={filtering || undefined}
+                  title={filtering ? "Clear the filter to collapse this program" : undefined}
+                  aria-controls={bodyId}
+                  className="-ml-1 flex min-h-6 w-full cursor-pointer items-baseline gap-1.5 rounded-row px-1 text-left font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  <span aria-hidden className={cn("inline-block shrink-0 text-micro text-text-tertiary transition-transform", !collapsed && "rotate-90")}>
+                    ▶
+                  </span>
+                  <span className="min-w-0">{result?.program.name ?? programName(id)}</span>
+                </button>
+              </h3>
               {result && <ProgramCatalogTextBadge result={result} />}
               {result && (
                 <span className="shrink-0 text-micro text-text-secondary">
@@ -135,6 +159,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
                 </span>
               )}
             </div>
+            <div id={bodyId} className={cn("flex flex-col gap-2", collapsed && "hidden")}>
             {/* B17: UMN's own sample plan for the program, linked rather than copied (Hadi, 2026-10-27). */}
             {result?.program.samplePlanUrl && (
               <a
@@ -172,6 +197,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
                 {shown.length === 0 && <li className="text-text-tertiary">{query ? "No matching requirements" : "All requirements completed"}</li>}
               </ul>
             )}
+            </div>
           </section>
         );
       })}
