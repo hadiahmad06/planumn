@@ -34,6 +34,8 @@ export interface CourseCardViewProps {
   wrapTitle?: boolean;
   /** Leave room at the right edge for the editor's info button, which only shows in a card at least 180px wide (container query on the card's <li>). */
   reserveEnd?: boolean;
+  /** Compact grid card (prior credit): fixed 52px height, code + credits, one-line title, info button always shown. */
+  compact?: boolean;
 }
 
 /**
@@ -52,17 +54,29 @@ export const NARROW = {
   infoShown: (elective?: boolean) => (elective ? "hidden @min-[250px]:flex" : "hidden @min-[180px]:flex"),
 };
 
-export function CourseCardView({ course, lock, dragging, issues, elective, colorKey, wrapTitle, reserveEnd }: CourseCardViewProps) {
+/** Compact cards never reflow by width: the grid's minimum column width already leaves room for both rows. */
+export const COMPACT: Record<keyof typeof NARROW, (elective?: boolean) => string> = {
+  creditsRow1: () => "",
+  creditsRow2: () => "hidden",
+  creditsRow2Block: () => "hidden",
+  tightY: () => "",
+  reserve: () => "pr-9",
+  infoShown: () => "flex",
+};
+
+export function CourseCardView({ course, lock, dragging, issues, elective, colorKey, wrapTitle, reserveEnd, compact }: CourseCardViewProps) {
+  const height = compact ? 52 : cardHeight(course);
+  const narrow: typeof COMPACT = compact ? COMPACT : NARROW;
   return (
     <div
       className={cn(
         "relative flex overflow-hidden rounded-card border border-border bg-surface text-left shadow-card",
         dragging && "shadow-overlay ring-2 ring-accent/30",
       )}
-      style={wrapTitle ? { minHeight: cardHeight(course) } : { height: cardHeight(course) }}
+      style={wrapTitle ? { minHeight: height } : { height }}
     >
       <span className="w-1 shrink-0" style={{ background: stripeColor(course, colorKey) }} />
-      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", NARROW.tightY(elective), reserveEnd ? NARROW.reserve(elective) : "pr-2.5")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", narrow.tightY(elective), reserveEnd ? narrow.reserve(elective) : "pr-2.5")}>
         <div className="flex items-center gap-1.5">
           <span className="shrink-0 font-semibold whitespace-nowrap">{course ? courseCode(course) : "…"}</span>
           {lock === "locked" && <LockIcon className="shrink-0 text-text-tertiary" size={12} aria-label="Locked" />}
@@ -72,16 +86,16 @@ export function CourseCardView({ course, lock, dragging, issues, elective, color
             </span>
           )}
           {elective && <span className={ELECTIVE_CHIP}>Elective</span>}
-          <span className={cn("ml-auto min-w-0 truncate text-micro text-text-secondary", NARROW.creditsRow1(elective))}>{course ? `${formatCredits(course.credits)} cr` : ""}</span>
+          <span className={cn("ml-auto min-w-0 truncate text-micro text-text-secondary", narrow.creditsRow1(elective))}>{course ? `${formatCredits(course.credits)} cr` : ""}</span>
         </div>
         {course &&
-          (cardHeight(course) >= 52 ? (
+          (height >= 52 ? (
             <span className={cn("text-micro text-text-secondary", wrapTitle ? "line-clamp-2" : "truncate")}>
-              <span className={NARROW.creditsRow2(elective)}>{formatCredits(course.credits)} cr · </span>
+              <span className={narrow.creditsRow2(elective)}>{formatCredits(course.credits)} cr · </span>
               {course.title}
             </span>
           ) : (
-            <span className={cn("text-micro text-text-secondary", NARROW.creditsRow2Block(elective))}>{formatCredits(course.credits)} cr</span>
+            <span className={cn("text-micro text-text-secondary", narrow.creditsRow2Block(elective))}>{formatCredits(course.credits)} cr</span>
           ))}
       </div>
     </div>

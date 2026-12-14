@@ -24,7 +24,7 @@ const SEASONS: { value: Season; label: string }[] = [
  * Used in the editor's View popover; Michael's Codex also renders it in the Settings modal.
  */
 export function DisplaySettingsForm() {
-  const { colorKey, setColorKey, hiddenSeasons, setHiddenSeasons, layout, setLayout } = useDisplaySettings();
+  const { colorKey, setColorKey, hiddenSeasons, setHiddenSeasons, layout, setLayout, hidePastYears, setHidePastYears } = useDisplaySettings();
 
   return (
     <div className="flex flex-col gap-4">
@@ -81,6 +81,13 @@ export function DisplaySettingsForm() {
         </div>
         <p className="mt-1.5 text-micro text-text-tertiary">Hidden semesters keep their courses.</p>
       </fieldset>
+      <div>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={hidePastYears} onChange={(e) => setHidePastYears(e.target.checked)} className="accent-accent" />
+          Hide past years
+        </label>
+        <p className="mt-1.5 text-micro text-text-tertiary">Years before the current semester collapse into one row. They still count toward requirements and credits.</p>
+      </div>
     </div>
   );
 }
