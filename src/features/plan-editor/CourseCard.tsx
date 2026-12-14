@@ -17,7 +17,7 @@ import type { HealthIssue } from "@/domain/health";
 import { useCourseCache, useCourseInfo } from "@/features/catalog/courseCache";
 import { useIsElective } from "@/features/requirements/useElective";
 import { usePreviewStore } from "@/features/preview/store";
-import { CourseCardView, ELECTIVE_CHIP, NARROW, cardHeight, type CourseCardViewProps } from "./CourseCardView";
+import { CourseCardView, COMPACT, ELECTIVE_CHIP, NARROW, cardHeight, type CourseCardViewProps } from "./CourseCardView";
 import { plannedId, type DragData } from "./dnd";
 import { useDisplaySettings, type ColorKey } from "./displaySettings";
 import { hoverCourse, planActions, usePlanStore } from "./store";
@@ -29,7 +29,7 @@ const NO_PROGRAMS: string[] = [];
  * Always-visible "course details" button (Hadi, 2026-12-10: course info must not hide behind a click on the card
  * body). A sibling of the card's own button, in the top right corner the face leaves free (`reserveEnd`).
  */
-function CourseInfoButton({ code, elective, dragging, onOpen }: { code: string; elective?: boolean; dragging: boolean; onOpen: () => void }) {
+function CourseInfoButton({ code, elective, dragging, compact, onOpen }: { code: string; elective?: boolean; dragging: boolean; compact?: boolean; onOpen: () => void }) {
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopListening = useRef<(() => void) | null>(null);
@@ -93,7 +93,7 @@ function CourseInfoButton({ code, elective, dragging, onOpen }: { code: string; 
       }}
       aria-label={`Course details for ${code}`}
       title="Course details"
-      className={cn("absolute top-1/2 right-1.5 z-10 size-6 -translate-y-1/2 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none", NARROW.infoShown(elective))}
+      className={cn("absolute top-1/2 right-1.5 z-10 size-6 -translate-y-1/2 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none", (compact ? COMPACT : NARROW).infoShown(elective))}
     >
       <InfoIcon size={16} />
     </button>
@@ -107,13 +107,14 @@ const ELECTIVE_TEXT = "Elective: counts toward none of your programs' requiremen
  * this overlay is its sibling, laid out like the face's first row (invisible copies of the code and lock
  * keep the tips exactly over the visible icon and chip) with the card's text colour made transparent.
  */
-function CourseCardTips({ course, lock, issues, elective }: { course: CourseSummary | undefined; lock?: PlannedCourse["lock"]; issues?: HealthIssue[]; elective?: boolean }) {
+function CourseCardTips({ course, lock, issues, elective, compact }: { course: CourseSummary | undefined; lock?: PlannedCourse["lock"]; issues?: HealthIssue[]; elective?: boolean; compact?: boolean }) {
+  const narrow: typeof COMPACT = compact ? COMPACT : NARROW;
   const hasIssues = Boolean(issues && issues.length > 0);
   if (!hasIssues && !elective) return null;
   const hit = "relative before:absolute before:-inset-2 before:content-['']"; // >= 24px target around a 12px icon
   return (
     <div className="pointer-events-none absolute inset-0 flex pl-1">
-      <div className={cn("flex min-w-0 flex-1 flex-col justify-center px-2.5 py-1", NARROW.tightY(elective))}>
+      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", narrow.reserve(elective), narrow.tightY(elective))}>
         <div className="flex items-center gap-1.5">
           <span className="invisible shrink-0 font-semibold whitespace-nowrap" aria-hidden>
             {course ? courseCode(course) : "…"}
@@ -127,14 +128,15 @@ function CourseCardTips({ course, lock, issues, elective }: { course: CourseSumm
             </span>
           )}
           {elective && (
-            <span className="pointer-events-auto shrink-0">
-              <InfoTip content={ELECTIVE_TEXT} className={cn(hit, ELECTIVE_CHIP, "border-transparent text-transparent")}>
+            <span className="pointer-events-auto flex min-w-0 shrink">
+              <InfoTip content={ELECTIVE_TEXT} className={cn(hit, ELECTIVE_CHIP, "min-w-0 shrink truncate border-transparent text-transparent")}>
                 Elective
               </InfoTip>
             </span>
           )}
+          {course && <span className={cn("invisible ml-auto shrink-0 whitespace-nowrap text-micro", narrow.creditsRow1(elective))}>{formatCredits(course.credits)} cr</span>}
         </div>
-        {course && (cardHeight(course) >= 52 ? <span className="invisible text-micro">.</span> : <span className={cn("invisible text-micro", NARROW.creditsRow2Block(elective))}>.</span>)}
+        {course && ((compact ? 52 : cardHeight(course)) >= 52 ? <span className="invisible text-micro">.</span> : <span className={cn("invisible text-micro", narrow.creditsRow2Block(elective))}>.</span>)}
       </div>
     </div>
   );
@@ -146,7 +148,7 @@ export function CourseCardFace(props: Omit<CourseCardViewProps, "colorKey"> & { 
   return <CourseCardView {...props} colorKey={props.colorKey ?? savedColorKey} reserveEnd />;
 }
 
-export function CourseCard({ term, index, planned, issues, sortableId }: { sortableId?: string; term: TermCode; index: number; planned: PlannedCourse; issues?: HealthIssue[] }) {
+export function CourseCard({ term, index, planned, issues, sortableId, compact }: { sortableId?: string; compact?: boolean; term: TermCode; index: number; planned: PlannedCourse; issues?: HealthIssue[] }) {
   const course = useCourseInfo(planned.id);
   const programs = usePlanStore((s) => s.plan?.programs ?? NO_PROGRAMS);
   const elective = useIsElective(planned.id, programs);
@@ -171,7 +173,7 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
   usePlanStore((s) => s.plan);
   useCourseCache((s) => s.courses[planned.id]);
   const targets = locked ? { earlier: null, later: null } : moveTargets(term, planned.id, hiddenSeasons);
-  const face = <CourseCardFace course={course} lock={planned.lock} issues={issues} elective={elective} />;
+  const face = <CourseCardFace course={course} lock={planned.lock} issues={issues} elective={elective} compact={compact} />;
 
   if (mobile) {
     return (
@@ -184,8 +186,8 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
             </button>
           }
         />
-        <CourseCardTips course={course} lock={planned.lock} issues={issues} elective={elective} />
-        {course && <CourseInfoButton code={code} elective={elective} dragging={isDragging} onOpen={() => openPreview(planned.id)} />}
+        <CourseCardTips course={course} lock={planned.lock} issues={issues} elective={elective} compact={compact} />
+        {course && <CourseInfoButton code={code} elective={elective} dragging={isDragging} compact={compact} onOpen={() => openPreview(planned.id)} />}
       </li>
     );
   }
@@ -227,8 +229,8 @@ export function CourseCard({ term, index, planned, issues, sortableId }: { sorta
         >
           {face}
         </button>
-        <CourseCardTips course={course} lock={planned.lock} issues={issues} elective={elective} />
-        {course && <CourseInfoButton code={code} elective={elective} dragging={isDragging} onOpen={() => openPreview(planned.id)} />}
+        <CourseCardTips course={course} lock={planned.lock} issues={issues} elective={elective} compact={compact} />
+        {course && <CourseInfoButton code={code} elective={elective} dragging={isDragging} compact={compact} onOpen={() => openPreview(planned.id)} />}
         {!locked && (
           // ‹ › snap to the previous / next term the course is offered in (Hadi, 2026-10-27).
           <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex">

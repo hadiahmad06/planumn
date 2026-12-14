@@ -15,6 +15,8 @@ export function SemesterFrame({
   menu,
   state = "idle",
   sectionRef,
+  variant = "term",
+  intro,
   children,
 }: {
   /** Accessible name of the section (the term). */
@@ -30,6 +32,10 @@ export function SemesterFrame({
   menu?: ReactNode;
   state?: "idle" | "selected" | "over";
   sectionRef?: Ref<HTMLElement>;
+  /** "prior": the full-width prior-credit card (dashed, accent-tinted, no minimum height). */
+  variant?: "term" | "prior";
+  /** Short explanation under the header. */
+  intro?: ReactNode;
   /** The course list (<ul>) and any dialogs. */
   children: ReactNode;
 }) {
@@ -38,8 +44,15 @@ export function SemesterFrame({
       ref={sectionRef}
       aria-label={label}
       className={cn(
-        "@container flex min-h-40 min-w-0 flex-col rounded-card border bg-sunken/60 p-2 transition-colors",
-        state === "over" ? "border-accent bg-accent-soft/60" : state === "selected" ? "border-accent" : "border-transparent",
+        "@container flex min-w-0 flex-col rounded-card border p-2 transition-colors",
+        variant === "prior" ? "bg-accent-soft/30" : "min-h-40 bg-sunken/60",
+        state === "over"
+          ? "border-accent bg-accent-soft/60"
+          : state === "selected"
+            ? "border-accent"
+            : variant === "prior"
+              ? "border-dashed border-accent/40"
+              : "border-transparent",
       )}
     >
       <header className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
@@ -56,6 +69,7 @@ export function SemesterFrame({
           {menu}
         </span>
       </header>
+      {intro}
       {children}
     </section>
   );

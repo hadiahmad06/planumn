@@ -22,6 +22,11 @@ interface DisplaySettingsState {
   setHiddenSeasons: (s: Season[]) => void;
   setLayout: (l: ScheduleLayout) => void;
   toggleYear: (startYear: number) => void;
+  /** Replace the collapsed set: all of `startYears` (collapse all) or none (expand all). */
+  setCollapsedYears: (startYears: number[]) => void;
+  /** Hide every academic year whose terms are all before the current term (display only). */
+  hidePastYears: boolean;
+  setHidePastYears: (hide: boolean) => void;
 }
 
 export const useDisplaySettings = create<DisplaySettingsState>()(
@@ -34,6 +39,9 @@ export const useDisplaySettings = create<DisplaySettingsState>()(
       setColorKey: (colorKey) => set({ colorKey }),
       setHiddenSeasons: (hiddenSeasons) => set({ hiddenSeasons }),
       setLayout: (layout) => set({ layout }),
+      setCollapsedYears: (collapsedYears) => set({ collapsedYears }),
+      hidePastYears: false,
+      setHidePastYears: (hidePastYears) => set({ hidePastYears }),
       toggleYear: (y) =>
         set((s) => ({ collapsedYears: s.collapsedYears.includes(y) ? s.collapsedYears.filter((x) => x !== y) : [...s.collapsedYears, y] })),
     }),

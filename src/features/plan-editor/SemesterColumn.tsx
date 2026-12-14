@@ -1,7 +1,7 @@
 "use client";
 
 import { useDndContext, useDroppable } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { rectSortingStrategy, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useState } from "react";
 import { formatCredits } from "@/domain/course";
 import { placeholderCredits, SEMESTER_KINDS, semesterKindLabel, semesterTitle, type Semester } from "@/domain/plan";
@@ -27,12 +27,12 @@ import { ContextMenu } from "@/components/ui/ContextMenu";
 import { useIsMobile } from "@/hooks/useIsMobile";
 
 /** Quiet "Add placeholder" affordance: muted until hovered or focused, 24px+ target, so a plan full of empty semesters stays calm. */
-function AddPlaceholderLink({ onClick }: { onClick: () => void }) {
+function AddPlaceholderLink({ onClick, outlined }: { onClick: () => void; outlined?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 whitespace-nowrap text-micro font-medium text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:bg-accent-soft focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none"
+      className={cn("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 whitespace-nowrap text-micro font-medium text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:bg-accent-soft focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none", outlined && "min-h-8 border border-dashed border-border-strong px-3")}
     >
       <PlusIcon size={12} />
       Add placeholder
@@ -84,6 +84,15 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
     <SemesterFrame
       sectionRef={setNodeRef}
       label={label}
+      variant={prior ? "prior" : "term"}
+      intro={
+        prior ? (
+          <p className="mb-2 px-1 text-micro text-text-tertiary">
+            AP, IB, CLEP and transfer credit. Add the UMN course each one counts as (search, then drag it here), or a placeholder when there&apos;s
+            no direct equivalent. Your APAS shows how UMN actually applied them.
+          </p>
+        ) : null
+      }
       state={isOver ? "over" : selected ? "selected" : "idle"}
       heading={
         <button
@@ -111,7 +120,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
             </button>
           }
         >
-          <MenuItem onSelect={() => setRegistering(true)}>Register for this semester…</MenuItem>
+          {!prior && <MenuItem onSelect={() => setRegistering(true)}>Register for this semester…</MenuItem>}
           <MenuItem onSelect={() => setAddingSlot(true)}>Add placeholder…</MenuItem>
           {!prior && SEMESTER_KINDS.filter((k) => k.kind !== semester.kind).map((k) => (
             <MenuItem key={k.kind} onSelect={() => planActions.setSemesterKind(semester.index, k.kind)}>
@@ -123,16 +132,17 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
         </Menu>
       }
     >
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ul className="flex flex-1 flex-col gap-1.5">
+      <SortableContext items={ids} strategy={prior ? rectSortingStrategy : verticalListSortingStrategy}>
+        {/* Prior credit flows in a responsive grid (about 9 items would be a tall column); terms stay a column. */}
+        <ul className={prior ? "grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-1.5" : "flex flex-1 flex-col gap-1.5"} data-prior-grid={prior ? "" : undefined}>
           {semester.courses.map((c, i) => (
-            <CourseCard key={ids[i]} sortableId={ids[i]} term={semester.index} index={i} planned={c} issues={issues.get(issueKey(semester.index, c.id))} />
+            <CourseCard key={ids[i]} sortableId={ids[i]} term={semester.index} index={i} planned={c} compact={prior} issues={issues.get(issueKey(semester.index, c.id))} />
           ))}
           {slots.map((slot) => (
             <PlaceholderCard key={slot.key} term={semester.index} slot={slot} />
           ))}
           {semester.courses.length === 0 && slots.length === 0 && (
-            <li className="flex flex-1 list-none flex-col items-center justify-center gap-1 rounded-card border border-dashed border-border-strong/70 px-2 py-4 text-center text-micro text-text-tertiary">
+            <li className={cn("flex flex-1 list-none flex-col items-center justify-center gap-1 rounded-card border border-dashed border-border-strong/70 px-2 py-4 text-center text-micro text-text-tertiary", prior && "col-span-full")}>
               {prior
                 ? "Drag the UMN equivalents of AP, IB or transfer courses here, or add a placeholder"
                 : mobile
@@ -143,6 +153,11 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
           )}
         </ul>
       </SortableContext>
+      {prior && (semester.courses.length > 0 || slots.length > 0) && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <AddPlaceholderLink outlined onClick={() => setAddingSlot(true)} />
+        </div>
+      )}
       {canRegister && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <Button variant="secondary" size="sm" icon={<CalendarIcon size={14} />} onClick={() => setRegistering(true)} aria-label={`Register for ${label}`}>

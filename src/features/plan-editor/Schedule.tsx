@@ -5,15 +5,17 @@ import { formatCredits } from "@/domain/course";
 import { groupByYear, missingTermsInYear, type YearGroup } from "@/domain/planOps";
 import type { Plan } from "@/domain/plan";
 import type { HealthIssue } from "@/domain/health";
+import { currentTerm } from "@/domain/health";
 import { academicYearLabel, seasonOf, termLabel, toTermCode, type Season } from "@/domain/terms";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { cn } from "@/components/ui/cn";
-import { DotsIcon, PlusIcon } from "@/components/ui/icons";
+import { ChevronDownIcon, DotsIcon, PlusIcon } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/Menu";
 import { useCreditTotal } from "@/features/catalog/courseCache";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useDisplaySettings } from "./displaySettings";
+import { earlierYearsText, splitPastYears } from "./pastYears";
 import { useHealth } from "./useHealth";
 import { SemesterColumn } from "./SemesterColumn";
 import { planActions } from "./store";
@@ -83,8 +85,17 @@ function YearRow({ group, plan, seasons, issues, columns }: { group: YearGroup; 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => toggleYear(group.startYear)} aria-expanded={!collapsed} className="flex items-center gap-1.5 rounded-row font-semibold hover:text-accent">
-          <span aria-hidden className={cn("inline-block text-micro text-text-tertiary transition-transform", !collapsed && "rotate-90")}>▶</span>
+        <button
+          type="button"
+          onClick={() => toggleYear(group.startYear)}
+          aria-expanded={!collapsed}
+          aria-label={`${collapsed ? "Expand" : "Collapse"} ${label}`}
+          title={`${collapsed ? "Expand" : "Collapse"} ${label}`}
+          className="group/year flex items-center gap-1.5 rounded-row font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <span aria-hidden className="flex size-6 items-center justify-center rounded-full border border-border-strong bg-surface text-text-secondary group-hover/year:border-accent group-hover/year:text-accent">
+            <ChevronDownIcon size={14} className={cn("transition-transform motion-reduce:transition-none", collapsed && "-rotate-90")} />
+          </span>
           {label}
         </button>
         <span className="text-micro text-text-tertiary">
@@ -142,22 +153,20 @@ export function Schedule({ plan }: { plan: Plan }) {
   const seasons = SEASONS.filter((s) => !hidden.includes(s));
   // B18: the prior-credit bucket gets its own panel, not a column in the year grid.
   const prior = plan.semesters.find((s) => s.kind === "prior");
-  const years = groupByYear(plan.semesters.filter((s) => s.kind !== "prior"));
+  const allYears = groupByYear(plan.semesters.filter((s) => s.kind !== "prior"));
   const issues = useHealth(plan).byCourse;
+  const hidePast = useDisplaySettings((s) => s.hidePastYears);
+  const setHidePast = useDisplaySettings((s) => s.setHidePastYears);
+  const collapsedYears = useDisplaySettings((s) => s.collapsedYears);
+  const setCollapsedYears = useDisplaySettings((s) => s.setCollapsedYears);
+  const { visible, hiddenCount } = splitPastYears(allYears, currentTerm(new Date()), hidePast);
+  const years = visible;
+  const allCollapsed = visible.length > 0 && visible.every((g) => collapsedYears.includes(g.startYear));
 
   return (
     <div className="flex flex-col gap-6">
       {prior ? (
-        <div className="flex flex-col gap-2">
-          <h2 className="font-semibold">Credit before your first semester</h2>
-          <p className="text-micro text-text-tertiary">
-            AP, IB, CLEP and transfer credit. Add the UMN course each one counts as (search, then drag it here), or a
-            placeholder when there&apos;s no direct equivalent. Your APAS shows how UMN actually applied them.
-          </p>
-          <div className="max-w-md">
-            <SemesterColumn semester={prior} issues={issues} />
-          </div>
-        </div>
+        <SemesterColumn semester={prior} issues={issues} />
       ) : null}
       {/* Schedule toolbar: things you add around the grid (were small grey text links). */}
       <div className="-mt-3 -ml-3.5 flex flex-wrap gap-1">
@@ -169,7 +178,27 @@ export function Schedule({ plan }: { plan: Plan }) {
         <Button variant="ghost" size="sm" icon={<PlusIcon />} className="text-accent!" onClick={planActions.addYearAtStart}>
           Add earlier year
         </Button>
+        {layout === "years" || mobile ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<ChevronDownIcon className={cn(!allCollapsed && "rotate-180")} />}
+            className="text-accent!"
+            onClick={() => setCollapsedYears(allCollapsed ? [] : visible.map((g) => g.startYear))}
+          >
+            {allCollapsed ? "Expand all years" : "Collapse all years"}
+          </Button>
+        ) : null}
       </div>
+      {hiddenCount > 0 && (
+        <div className="flex items-center gap-2 rounded-card border border-dashed border-border-strong/70 px-3 py-2 text-micro text-text-secondary">
+          <span>{earlierYearsText(hiddenCount)}</span>
+          <span aria-hidden>·</span>
+          <button type="button" onClick={() => setHidePast(false)} className="rounded-row font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+            Show
+          </button>
+        </div>
+      )}
       {layout === "seasons" && !mobile ? (
         <SeasonGrid plan={plan} years={years} seasons={seasons} issues={issues} />
       ) : (
