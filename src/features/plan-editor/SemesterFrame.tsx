@@ -61,7 +61,8 @@ export function SemesterFrame({
               : cn("border-transparent", onSelect && "hover:border-border-strong hover:bg-sunken"),
       )}
     >
-      <header className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
+      {/* pointer-coarse:min-h-[30px]: the 44px hit areas of Select and the workload pill then reach 7px past this row, inside the section padding and the margin below, so they cover no neighbour. */}
+      <header className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pointer-coarse:min-h-[30px]">
         <h3>{heading}</h3>
         {kindLabel && (
           <span className="rounded-full bg-accent-soft px-1.5 py-px text-xs font-medium text-accent" title={`${label}: ${kindLabel}`}>

@@ -120,7 +120,8 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 
-  --text-micro: 11px;
+  /* 12px floor for every student-facing text (UI audit #266, #271 Q3): secondary text only, never body copy. */
+  --text-micro: 12px;
   --text-body: 14px;
   --text-label: 16px;
   --text-title: 32px;
@@ -131,6 +132,35 @@
 
   --shadow-card: var(--shadow-card);
   --shadow-overlay: var(--shadow-overlay);
+}
+
+/*
+ * Hit area (Hadi's Claude, 2026-12-14; UI audit #266, #268-#270, #271 Q2). A control takes the click over at least
+ * 24x24 px everywhere (WCAG 2.5.8) and 44x44 px on a coarse pointer (touch), through a transparent ::after centred on
+ * the control, so the drawn size does not change. Put `hit-area` on any button or link smaller than that. It sets
+ * `position: relative` unless the element is already positioned (`absolute`, `fixed`, `sticky`). A control that
+ * already draws 44px is unchanged (`max(100%, ...)`). Leave room around it: two neighbours closer than the
+ * difference share the overlap and the later one in the DOM wins it.
+ */
+@utility hit-area {
+  &:not(.absolute, .fixed, .sticky) {
+    position: relative;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 24px);
+    height: max(100%, 24px);
+    transform: translate(-50%, -50%);
+  }
+  @media (pointer: coarse) {
+    &::after {
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+    }
+  }
 }
 
 html,
@@ -194,31 +224,6 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 2px;
-}
-
-/*
- * Hadi's Claude, 2026-12-14 (UI audit #267 / #271 Q2). `hit-area`: a transparent pseudo-element that grows a small control's
- * click target to 24x24 CSS px (WCAG 2.2 AA 2.5.8), or 44x44 under `@media (pointer: coarse)`, without moving or resizing
- * anything drawn. Local and minimal: if a shared target-size utility lands, swap this one definition for it. Needs a parent
- * that doesn't clip (no overflow-hidden/truncate on the element itself), and uses ::after (::before stays free).
- */
-@utility hit-area {
-  position: relative;
-  &::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: max(100%, 24px);
-    height: max(100%, 24px);
-    transform: translate(-50%, -50%);
-  }
-  @media (pointer: coarse) {
-    &::after {
-      width: max(100%, 44px);
-      height: max(100%, 44px);
-    }
-  }
 }
 
 /*

@@ -13,7 +13,7 @@ const STYLE: Record<WorkloadLevel, string> = {
   heavy: "bg-warning-soft text-warning",
 };
 
-const PILL = "rounded-full px-1.5 py-px text-[10px] font-medium";
+const PILL = "hit-area rounded-full px-1.5 py-px text-micro font-medium";
 
 /**
  * Small light / moderate / heavy pill on a semester header (B7). Rated only once every course in the

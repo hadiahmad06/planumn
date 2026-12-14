@@ -26,14 +26,14 @@ export function ConfirmDialog({
           <Dialog.Title className="text-label font-semibold">{title}</Dialog.Title>
           <Dialog.Description className="mt-2 text-text-secondary">{description}</Dialog.Description>
           <div className="mt-6 flex justify-end gap-2">
-            <Dialog.Close className="rounded-full px-4 py-1.5 text-text-secondary hover:bg-sunken">Cancel</Dialog.Close>
+            <Dialog.Close className="hit-area rounded-full px-4 py-1.5 text-text-secondary hover:bg-sunken">Cancel</Dialog.Close>
             <button
               type="button"
               onClick={() => {
                 onConfirm();
                 onOpenChange(false);
               }}
-              className="rounded-full bg-danger px-4 py-1.5 text-surface hover:opacity-90"
+              className="hit-area rounded-full bg-danger px-4 py-1.5 text-surface hover:opacity-90"
             >
               {confirmLabel}
             </button>

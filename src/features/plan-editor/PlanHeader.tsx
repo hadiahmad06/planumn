@@ -50,7 +50,7 @@ function EditableTitle({ title, condensed }: { title: string; condensed?: boolea
       aria-label="Plan title"
       maxLength={120}
       className={cn(
-        "min-w-0 rounded-row bg-transparent leading-tight [field-sizing:content] sm:max-w-[calc(100%-9rem)] sm:min-w-40 font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface",
+        "min-w-0 rounded-row bg-transparent leading-tight pointer-coarse:-my-[7px] pointer-coarse:py-[7px] [field-sizing:content] sm:max-w-[calc(100%-9rem)] sm:min-w-40 font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface",
         condensed ? "text-[18px] max-sm:flex-1" : "text-[24px] max-sm:w-full",
       )}
     />
@@ -110,7 +110,8 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
 
   const statusRow = (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div className="flex flex-wrap items-center gap-2 max-lg:max-w-full" role="group" aria-label="Plan status">
+      {/* hit-area on every trigger here (Plan check, View, Catalog updates, APAS): their popovers are portalled, so this only reaches the triggers. */}
+      <div className="flex flex-wrap items-center gap-2 pointer-coarse:gap-y-3 max-lg:max-w-full [&_button]:hit-area" role="group" aria-label="Plan status">
         <ProgressWidget plan={plan} />
         <HealthPanel plan={plan} open={checkOpen} onOpenChange={setCheckOpen} />
         {!mobile && <CatalogUpdates />}
@@ -146,7 +147,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
                 // Neutral on purpose: being stored in the browser is a normal state, not an error.
                 <InfoTip
                   content={`Only saved in this browser. Clearing browser data or using another browser or device won't have it. ${signedIn ? "Back it up to your account." : "Sign in to back it up."}`}
-                  className="inline-flex shrink-0 items-center gap-1 border border-border bg-surface px-2 py-0.5 text-[12px] font-medium text-text-secondary"
+                  className="hit-area inline-flex shrink-0 items-center gap-1 border border-border bg-surface px-2 py-0.5 text-[12px] font-medium text-text-secondary"
                 >
                   <BrowserIcon size={13} />
                   In your browser
@@ -219,7 +220,8 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
         {/* Desktop: the "only saved in your browser" banner folds away while stuck (it is back at the top); the title chip still says so. */}
         {!mobile && <div className={cn("empty:hidden", stuck && "hidden")}>{banner}</div>}
       </div>
-      {mobile && <div ref={statusRef} className="-mt-5">{statusRow}</div>}
+      {/* pointer-coarse:-mt-3: 8px more room for the 44px hit areas of the buttons above and the chips here, which would otherwise share the 4px between them. */}
+      {mobile && <div ref={statusRef} className="-mt-5 pointer-coarse:-mt-3">{statusRow}</div>}
       {mobile && banner}
     </>
   );
