@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UI audit canary: clean control for detectors A, B and E (test-only, never shipped)</title>
+<!-- Hadi's Claude, 2026-12-14. Same structure as abe-defects.html with every defect fixed; no detector may flag it. -->
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  #topbar { position: fixed; top: 0; left: 0; right: 0; height: 56px; z-index: 10; background: #223; color: #fff; display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; }
+  /* The header sticks under the top bar, and the popover sits above everything. */
+  #hdr { position: sticky; top: 56px; z-index: 5; background: #eee; padding: 8px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 56px; }
+  button, input { font: inherit; }
+  .act { min-height: 32px; min-width: 32px; cursor: pointer; background: #fff; border: 1px solid #889; }
+  .act:hover { background: #cde; }
+  .act:focus-visible { outline: 2px solid #06c; }
+  #topbar button { min-width: 32px; min-height: 32px; cursor: pointer; background: #334; color: #fff; border: 1px solid #889; }
+  #topbar button:hover { background: #556; }
+  #topbar button:focus-visible { outline: 2px solid #fff; }
+  #pop { position: fixed; top: 130px; left: 100px; width: 260px; height: 160px; z-index: 100; background: #fff; border: 1px solid #888; padding: 8px; }
+  #pop[hidden] { display: none; }
+  aside { position: relative; height: 160px; overflow: auto; border: 1px solid #aaa; margin: 12px; }
+    aside .spacer { height: 2900px; background: #f3f3f3; }
+  p.plain { padding: 12px; }
+</style>
+</head>
+<body>
+<div id="topbar"><button aria-label="Open account menu">A</button></div>
+<header id="hdr">
+  <input aria-label="Plan title" value="Canary plan">
+  <button class="act">Autofill my plan</button>
+  <button class="act">Plan check · 10/120 cr</button>
+  <span title="Requirements met across your programs">3/8 requirements</span>
+  <button id="view" class="act">View</button>
+</header>
+<div id="pop" role="dialog" aria-label="View settings" hidden>View settings popover, above the top bar.</div>
+<aside aria-label="Requirements">
+  <div class="long">
+    <p>Requirements rail, 3000px of content.</p>
+    <div class="spacer"></div>
+    <span class="sr-only">No grade yet</span>
+  </div>
+</aside>
+<p class="plain" style="height: 1200px">Page body. <a href="#top" style="cursor: pointer">A text link in running text.</a></p>
+<script>
+  document.getElementById("view").addEventListener("click", () => { document.getElementById("pop").hidden = false; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.getElementById("pop").hidden = true; });
+</script>
+</body>
+</html>
