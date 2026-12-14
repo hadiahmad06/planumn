@@ -115,11 +115,14 @@ function PreviewPanel({
     const clamp = () =>
       setPosition((p) => {
         const rect = element.getBoundingClientRect();
+        // Growing (the description opening on hover) must never move the panel: that would shift
+        // every button in it under the pointer (Hadi, 2026-12-14). So only the panel's top 120px has
+        // to stay on screen here; extra height scrolls inside the panel (see maxHeight below).
         const next = clampPanel(
           p.x,
           p.y,
           rect.width,
-          rect.height,
+          Math.min(rect.height, 120),
           window.innerWidth,
           window.innerHeight,
         );
@@ -204,7 +207,8 @@ function PreviewPanel({
         left: position.x,
         top: position.y,
         zIndex: 100 + index,
-        maxHeight: "calc(100dvh - 16px)",
+        // Grow down to the viewport's bottom edge, then scroll inside; the top edge stays put.
+        maxHeight: `calc(100dvh - ${position.y + 8}px)`,
         visibility: placed ? undefined : "hidden",
         ...(width !== null ? { width } : {}),
       }}

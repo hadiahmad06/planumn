@@ -32,6 +32,7 @@ export function PreviewHeading({ course, className }: { course: Details; classNa
   );
 }
 
+/** Opens on hover or click, so it changes height: render it last in its card (see CourseDetails). */
 function Description({ text, alwaysOpen }: { text: string; alwaysOpen: boolean }) {
   const [pinned, setPinned] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -160,7 +161,8 @@ function Links({ course }: { course: Details }) {
 }
 
 /**
- * `pinned`: the persistent card (charts under the heading, collapsible description, links).
+ * `pinned`: the persistent card (charts under the heading, links, then the collapsible description,
+ * which must stay at the very bottom: see the note in the JSX).
  * `hover`: the wide quick look (charts beside the heading, description open, no links).
  */
 export function CourseDetails({ course, variant = "pinned" }: { course: Details; variant?: "pinned" | "hover" }) {
@@ -192,8 +194,13 @@ export function CourseDetails({ course, variant = "pinned" }: { course: Details;
       <Facts course={course} />
       <PlanStatus course={course} />
       <Prerequisites text={course.prereqText} />
-      <Description text={course.description} alwaysOpen={false} />
       <Links course={course} />
+      {/*
+        Keep the description LAST, below every button and link. It expands on hover, so anything
+        placed under it would jump down while the pointer is over it (Hadi, 2026-12-14). Do not move
+        controls below this line.
+      */}
+      <Description text={course.description} alwaysOpen={false} />
     </div>
   );
 }
