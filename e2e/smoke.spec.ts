@@ -154,16 +154,6 @@ test("share link opens a read-only /share# view", async ({ stubbed: page }) => {
   // Edit after sharing, so the browser autosave differs from the snapshot.
   await page.getByRole("textbox", { name: "Plan title" }).fill("Local edits");
   await page.getByRole("textbox", { name: "Plan title" }).press("Enter");
-  await page.waitForTimeout(4000);
-  console.log("DBG", JSON.stringify(await page.evaluate(() => ({
-    statuses: [...document.querySelectorAll("[role=status]")].map((e) => ({ t: e.textContent, hidden: !!e.closest("[aria-hidden=true]"), inert: !!e.closest("[inert]") })),
-    dialogs: document.querySelectorAll("[role=dialog]").length,
-    active: document.activeElement?.outerHTML.slice(0, 120),
-    title: (document.querySelector("[aria-label='Plan title']") as HTMLInputElement | null)?.value,
-    ls: Object.keys(localStorage),
-    scroll: document.querySelector("main")?.scrollTop,
-    stuck: document.querySelector("[data-plan-header]")?.getAttribute("data-stuck"),
-  }))));
   await expect(page.getByRole("status").filter({ hasText: /^Saved in your browser/ })).toBeVisible();
   const editorUrl = page.url();
   const key = planKey(SEEDED_ID);
