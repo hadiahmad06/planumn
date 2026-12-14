@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UI audit canary</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; color: #111; background: #fff; }
+  main { padding: 16px; }
+  h1 { font-size: 24px; margin: 0 0 12px; }
+  .btn { background: #0b5cad; color: #fff; font: inherit; padding: 8px 12px; border: 0; border-radius: 4px; }
+  .menu { border: 1px solid #333; padding: 8px; margin: 8px 0; background: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Canary: popover Escape</h1>
+  <p>
+    <button class="btn" type="button" id="m1" aria-haspopup="menu" aria-expanded="false" aria-controls="menu1">Menu stays open</button>
+    <button class="btn" type="button" id="m2" aria-haspopup="menu" aria-expanded="false" aria-controls="menu2">Menu loses focus</button>
+  </p>
+  <div id="menu1" class="menu" role="menu" aria-label="Menu stays open" hidden><button role="menuitem" type="button">Item</button></div>
+  <div id="menu2" class="menu" role="menu" aria-label="Menu loses focus" hidden><button role="menuitem" type="button">Item</button></div>
+  <script>
+    const wire = (btn, menu, onEscape) => {
+      btn.addEventListener("click", () => { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); menu.querySelector("button").focus(); });
+      menu.addEventListener("keydown", (e) => { if (e.key === "Escape") onEscape(); });
+    };
+    // Escape does nothing at all.
+    wire(document.getElementById("m1"), document.getElementById("menu1"), () => {});
+    // Escape closes it, but focus is sent to the page body instead of back to the opener.
+    const m2 = document.getElementById("m2"), menu2 = document.getElementById("menu2");
+    wire(m2, menu2, () => { menu2.hidden = true; m2.setAttribute("aria-expanded", "false"); document.activeElement.blur(); });
+  </script>
+  <p><button class="btn" type="button">Save plan</button></p>
+</main>
+</body>
+</html>
