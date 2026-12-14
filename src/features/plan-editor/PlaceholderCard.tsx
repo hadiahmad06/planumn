@@ -20,7 +20,7 @@ export function PlaceholderCard({ term, slot }: { term: TermCode; slot: Placehol
         type="button"
         onClick={() => planActions.removePlaceholder(term, slot.key)}
         aria-label={`Remove placeholder ${slot.label}`}
-        className="shrink-0 rounded-full p-0.5 text-text-tertiary hover:bg-sunken hover:text-danger"
+        className="hit-area shrink-0 rounded-full p-0.5 text-text-tertiary hover:bg-sunken hover:text-danger"
       >
         <CloseIcon size={12} />
       </button>

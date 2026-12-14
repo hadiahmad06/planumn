@@ -105,7 +105,8 @@ export function CatalogTextLabel({ mode, what, shownTitle }: { mode: CatalogText
 export function CatalogTextBadge({ n, label, title }: { n: number; label: string; title: string }) {
   if (n <= 0) return null;
   return (
-    <InfoTip label={label} content={title} className={`inline-flex shrink-0 items-center gap-0.5 px-0.5 text-micro font-medium text-warning hit-area`}>
+    <InfoTip label={label} content={title} // Tap area grows to the right, over the row's edge, never left over the requirement button beside it (PR #275 review).
+    className="relative inline-flex shrink-0 items-center gap-0.5 px-0.5 text-micro font-medium text-warning after:absolute after:top-1/2 after:left-0 after:h-6 after:w-6 after:min-w-full after:-translate-y-1/2 after:content-[''] pointer-coarse:after:h-11 pointer-coarse:after:w-11">
       <AlertIcon size={12} />
       {n}
     </InfoTip>

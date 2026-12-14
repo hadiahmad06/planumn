@@ -218,7 +218,7 @@ export function SearchBox() {
         if (!rootRef.current?.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
     >
-      <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 focus-within:border-accent">
+      <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 pointer-coarse:gap-3 focus-within:border-accent">
         <SearchIcon className="shrink-0 text-text-tertiary" />
         <input
           ref={inputRef}
@@ -256,7 +256,8 @@ export function SearchBox() {
           aria-expanded={open}
           aria-controls={listId}
           aria-activedescendant={open && results[activeIndex] ? `${listId}-${activeIndex}` : undefined}
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-text-tertiary"
+          // The input fills the field (py, not the wrapper), so a click anywhere in it focuses it; 44px on touch.
+          className="min-w-0 flex-1 self-stretch bg-transparent py-1.5 outline-none placeholder:text-text-tertiary pointer-coarse:min-h-11"
         />
         <button
           type="button"
@@ -267,7 +268,7 @@ export function SearchBox() {
           aria-label={explicit ? "Search filters (active)" : "Search filters"}
           aria-pressed={showFilters}
           className={cn(
-            "relative shrink-0 rounded-full p-0.5 hover:text-accent",
+            "hit-area shrink-0 rounded-full p-0.5 hover:text-accent",
             showFilters || explicit ? "text-accent" : "text-text-tertiary",
           )}
         >

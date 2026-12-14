@@ -50,7 +50,7 @@ function EditableTitle({ title, condensed }: { title: string; condensed?: boolea
       aria-label="Plan title"
       maxLength={120}
       className={cn(
-        "min-w-0 rounded-row bg-transparent leading-tight [field-sizing:content] sm:max-w-[calc(100%-9rem)] sm:min-w-40 font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface",
+        "min-w-0 rounded-row bg-transparent leading-tight pointer-coarse:relative pointer-coarse:-my-[7px] pointer-coarse:py-[7px] [field-sizing:content] sm:max-w-[calc(100%-9rem)] sm:min-w-40 font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface",
         condensed ? "text-[18px] max-sm:flex-1" : "text-[24px] max-sm:w-full",
       )}
     />
@@ -113,7 +113,8 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
 
   const statusRow = (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div className="flex flex-wrap items-center gap-2 max-lg:max-w-full" role="group" aria-label="Plan status">
+      {/* hit-area on every trigger here (Plan check, View, Catalog updates, APAS): their popovers are portalled, so this only reaches the triggers. */}
+      <div className="flex flex-wrap items-center gap-2 max-md:pointer-coarse:gap-y-3 max-lg:max-w-full [&_button]:hit-area" role="group" aria-label="Plan status">
         <ProgressWidget plan={plan} />
         <HealthPanel plan={plan} open={checkOpen} onOpenChange={setCheckOpen} />
         {!compact && <CatalogUpdates />}
@@ -143,13 +144,14 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
       >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <div className="flex min-w-[19rem] flex-1 flex-col gap-0.5 max-sm:min-w-0 max-sm:basis-full">
-            <div className={cn("flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1", stuck && "max-sm:flex-row max-sm:items-center")}>
+            <div className={cn("flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1 pointer-coarse:max-sm:gap-[7px]", stuck && "max-sm:flex-row max-sm:items-center")}>
               <EditableTitle title={plan.title} condensed={stuck} />
               {inBrowser && !(stuck && compact) && (
                 // Neutral on purpose: being stored in the browser is a normal state, not an error.
                 <InfoTip
                   content={`Only saved in this browser. Clearing browser data or using another browser or device won't have it. ${signedIn ? "Back it up to your account." : "Sign in to back it up."}`}
-                  className="inline-flex shrink-0 items-center gap-1 border border-border bg-surface px-2 py-0.5 text-[12px] font-medium text-text-secondary"
+                  // Touch: the 44px tap area grows only downward (nothing interactive below; the 7px above belongs to the title), so the header stays as tall as before.
+                  className="relative inline-flex shrink-0 items-center gap-1 border border-border bg-surface px-2 py-0.5 text-[12px] font-medium text-text-secondary pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-0 pointer-coarse:after:h-11 pointer-coarse:after:content-['']"
                 >
                   <BrowserIcon size={13} />
                   In your browser
@@ -228,7 +230,8 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
         {/* Desktop: the "only saved in your browser" banner folds away while stuck (it is back at the top); the title chip still says so. */}
         {!compact && <div className={cn("empty:hidden", stuck && "hidden")}>{banner}</div>}
       </div>
-      {compact && <div ref={statusRef} className="-mt-5">{statusRow}</div>}
+      {/* pointer-coarse:-mt-3: 8px more room for the 44px hit areas of the buttons above and the chips here, which would otherwise share the 4px between them. */}
+      {compact && <div ref={statusRef} className="-mt-5 pointer-coarse:-mt-3">{statusRow}</div>}
       {compact && banner}
     </>
   );

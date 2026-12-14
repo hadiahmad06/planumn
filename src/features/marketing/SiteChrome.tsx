@@ -8,13 +8,13 @@ export function SiteHeader() {
     <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-6 sm:gap-6 sm:px-6">
       <Link
         href="/"
-        className="rounded-row text-xl font-semibold sm:text-2xl tracking-tight text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="hit-area rounded-row text-xl font-semibold sm:text-2xl tracking-tight text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         planu.mn
       </Link>
       <nav aria-label="Main navigation" className="flex items-center gap-2 sm:gap-4">
         <Link
-          className="hidden rounded-row px-2 py-1 text-sm text-text-secondary hover:text-accent sm:block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="hit-area hidden rounded-row px-2 py-1 text-sm text-text-secondary hover:text-accent sm:block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           href="/info/contact"
         >
           Contact
@@ -32,15 +32,15 @@ export function SiteFooter() {
       <div className="flex flex-wrap justify-between gap-5">
         <p>Built by UMN students. Independently run.</p>
         <nav aria-label="Footer navigation" className="flex gap-6">
-          <Link href="/info/contact" className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-row hover:text-accent">
+          <Link href="/info/contact" className="hit-area focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-row hover:text-accent">
             Contact
           </Link>
-          <Link href="/info/privacy" className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-row hover:text-accent">
+          <Link href="/info/privacy" className="hit-area focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-row hover:text-accent">
             Privacy
           </Link>
           <a
             href="https://github.com/hadiahmad06/planumn"
-            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-row hover:text-accent"
+            className="hit-area focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-row hover:text-accent"
           >
             GitHub
           </a>
