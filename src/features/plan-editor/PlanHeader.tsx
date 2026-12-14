@@ -4,7 +4,7 @@ import { plural } from "@/domain/plural";
 import { flushSync } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/Button";
-import { BrowserIcon, DotsIcon, HistoryIcon, DownloadIcon, SettingsIcon } from "@/components/ui/icons";
+import { AlertIcon, BrowserIcon, DotsIcon, HistoryIcon, DownloadIcon, SettingsIcon } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/Menu";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { CatalogUpdates } from "@/features/catalog-changes/CatalogUpdates";
@@ -74,6 +74,8 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
   const signedIn = useAuthStore((s) => Boolean(s.user));
   const { header, stuck, expandedH } = useStuckHeader();
   const pendingFocus = useRef<HTMLElement | null>(null);
+  const openCheckOnClose = useRef(false);
+  const [checkOpen, setCheckOpen] = useState(false);
   const statusRef = useRef<HTMLDivElement>(null);
   const { met, total } = useAudit(plan);
   // Phones: the chip row scrolls away, so the More menu brings the requirements count and View back into reach.
@@ -81,7 +83,8 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
   // up condensed or expanded (scrollIntoView aimed at the condensed height, then the header grew over the row).
   // Focus is applied when the menu has finished closing (Menu's onCloseAutoFocus), not here, or Radix's
   // return-focus-to-trigger would win the race.
-  const showStatus = (focusView: boolean) => {
+  const showStatus = (focusView: boolean, openCheck = false) => {
+    openCheckOnClose.current = openCheck;
     const row = statusRef.current;
     const scroller = row?.closest("main");
     if (!row || !scroller) return;
@@ -93,6 +96,13 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
   const focusPending = (e: Event) => {
     const target = pendingFocus.current;
     pendingFocus.current = null;
+    // Plan check: its popup opens (and takes focus) once the menu has closed, anchored to the chip that was scrolled into reach.
+    if (openCheckOnClose.current) {
+      openCheckOnClose.current = false;
+      e.preventDefault();
+      setCheckOpen(true);
+      return;
+    }
     if (!target) return;
     e.preventDefault();
     target.focus({ preventScroll: true });
@@ -102,7 +112,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <div className="flex flex-wrap items-center gap-2 max-lg:max-w-full" role="group" aria-label="Plan status">
         <ProgressWidget plan={plan} />
-        <HealthPanel plan={plan} />
+        <HealthPanel plan={plan} open={checkOpen} onOpenChange={setCheckOpen} />
         {!mobile && <CatalogUpdates />}
         {/* L21: opt-in APAS overlay (flag-gated, shown only with the extension installed). */}
         <SendPlanButton plan={plan} />
@@ -177,6 +187,9 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
                   )}
                   <MenuItem onSelect={() => setCatalogRequest((n) => n + 1)}>
                     <span className="flex items-center gap-2"><HistoryIcon /> Catalog updates</span>
+                  </MenuItem>
+                  <MenuItem onSelect={() => showStatus(false, true)}>
+                    <span className="flex items-center gap-2"><AlertIcon /> Plan check</span>
                   </MenuItem>
                   {total > 0 && (
                     <MenuItem onSelect={() => showStatus(false)}>

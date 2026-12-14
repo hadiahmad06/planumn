@@ -12,7 +12,7 @@ export function ViewOptions() {
         <SettingsIcon /> View
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} className="z-50 w-72 rounded-card border border-border bg-surface p-4 shadow-overlay">
+        <Popover.Content align="end" sideOffset={6} collisionPadding={8} className="z-50 max-h-(--radix-popover-content-available-height) w-[min(18rem,calc(100vw-16px))] overflow-y-auto rounded-card border border-border bg-surface p-4 shadow-overlay">
           <div className="flex flex-col gap-4">
             <DisplaySettingsForm />
             <ThemeSegmentedControl />

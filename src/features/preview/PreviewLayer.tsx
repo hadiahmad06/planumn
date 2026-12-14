@@ -301,7 +301,7 @@ function PreviewPanel({
               <CloseIcon />
             </button>
           </div>
-          <div className="min-h-0 overflow-y-auto overscroll-contain">{course ? <CourseDetails course={course} /> : status}</div>
+          <div className="relative min-h-0 overflow-y-auto overscroll-contain">{course ? <CourseDetails course={course} /> : status}</div>
         </>
       )}
     </div>

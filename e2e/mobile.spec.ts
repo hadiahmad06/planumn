@@ -1,4 +1,5 @@
 import { card, COURSES, expect, freshTerms, label, openSeeded, PROGRAM, seededPlan, semester, test, throwTestError } from "./fixtures";
+import { heavy1, openHeavy } from "./ui-audit/fixtures";
 
 /** A3 smoke test, mobile viewport (Hadi's Claude, 2026-11-22). Runs in the "mobile" project (Pixel 7). */
 
@@ -197,4 +198,36 @@ test("mobile: every control in the requirements rail passes WCAG 2.5.8 target si
       .map((x) => `${x.name}: ${Math.round(x.r - x.l)}x${Math.round(x.b - x.t)}`);
   });
   expect(failures).toEqual([]);
+});
+
+test.describe("phone 375x667, long plan scrolled to the bottom", () => {
+  test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+  test("mobile: Plan check is reachable from the More menu and opens its popup in view (UI audit, kind B)", async ({ stubbed: page }) => {
+    // Hadi's Claude, 2026-12-14: the Plan check chip scrolls away with the content; More used to offer only requirements and View.
+    const fx = await heavy1();
+    await openHeavy(page, fx);
+    const main = page.locator("main");
+    await main.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(page.locator("[data-plan-header]")).toHaveAttribute("data-stuck", "true");
+    const chip = page.getByRole("button", { name: /^Plan check/ });
+    await expect(chip).not.toBeInViewport();
+    await page.getByRole("button", { name: "More plan actions" }).tap();
+    await page.getByRole("menuitem", { name: "Plan check" }).tap();
+    const popup = page.getByRole("dialog");
+    await expect(popup).toBeVisible();
+    await expect(popup.getByRole("heading", { name: "Plan check" })).toBeVisible();
+    const r = await popup.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, vw: window.innerWidth, vh: window.innerHeight };
+    });
+    expect(r.left).toBeGreaterThanOrEqual(0);
+    expect(r.top).toBeGreaterThanOrEqual(0);
+    expect(r.right).toBeLessThanOrEqual(r.vw);
+    expect(r.bottom).toBeLessThanOrEqual(r.vh);
+    // Escape closes it and focus returns to the chip.
+    await page.keyboard.press("Escape");
+    await expect(popup).toHaveCount(0);
+    await expect(chip).toBeFocused();
+  });
 });
