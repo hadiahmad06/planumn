@@ -30,6 +30,9 @@ interface DisplaySettingsState {
   hidePastYears: boolean;
   setHidePastYears: (hide: boolean) => void;
   toggleProgram: (programId: string) => void;
+  /** Rail tools (double-dips, Lib Ed coverage, prereq chain, minor finder) the student has opened. Absent = collapsed, the default (UI audit #271 Q1). */
+  openTools: string[];
+  setToolOpen: (tool: string, open: boolean) => void;
 }
 
 export const useDisplaySettings = create<DisplaySettingsState>()(
@@ -48,6 +51,9 @@ export const useDisplaySettings = create<DisplaySettingsState>()(
       setHidePastYears: (hidePastYears) => set({ hidePastYears }),
       toggleYear: (y) =>
         set((s) => ({ collapsedYears: s.collapsedYears.includes(y) ? s.collapsedYears.filter((x) => x !== y) : [...s.collapsedYears, y] })),
+      openTools: [],
+      setToolOpen: (tool, open) =>
+        set((s) => (s.openTools.includes(tool) === open ? s : { openTools: open ? [...s.openTools, tool] : s.openTools.filter((x) => x !== tool) })),
       toggleProgram: (id) =>
         set((s) => ({ collapsedPrograms: s.collapsedPrograms.includes(id) ? s.collapsedPrograms.filter((x) => x !== id) : [...s.collapsedPrograms, id] })),
     }),

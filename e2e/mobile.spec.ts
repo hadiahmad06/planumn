@@ -1,5 +1,6 @@
 import { card, COURSES, expect, freshTerms, label, openSeeded, PROGRAM, seededPlan, semester, test, throwTestError } from "./fixtures";
-import { heavy1, openHeavy } from "./ui-audit/fixtures";
+import { hitSize } from "./hitArea";
+import { heavy1, MATH_MINOR, openHeavy, seedDisplaySettings, stubHeavy } from "./ui-audit/fixtures";
 
 /** A3 smoke test, mobile viewport (Hadi's Claude, 2026-11-22). Runs in the "mobile" project (Pixel 7). */
 
@@ -230,4 +231,107 @@ test.describe("phone 375x667, long plan scrolled to the bottom", () => {
     await expect(popup).toHaveCount(0);
     await expect(chip).toBeFocused();
   });
+});
+
+test("mobile: small rail controls take a 44px tap and the tools start collapsed (#267 R1, R3; #271 Q1, Q2)", async ({ stubbed: page }) => {
+  await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+  await page.getByRole("button", { name: /^Requirements/ }).click();
+  const toggles = ["Double-dip finder", "Liberal Education coverage", "Prerequisite chain", "Minor finder"].map((name) =>
+    page.getByRole("region", { name }).getByRole("button", { name: new RegExp(`^${name === "Liberal Education coverage" ? "Liberal Education" : name}`) }),
+  );
+  for (const t of toggles) await expect(t).toHaveAttribute("aria-expanded", "false");
+  const controls = [
+    page.getByRole("checkbox", { name: "Hide completed requirements" }),
+    page.getByRole("button", { name: `Remove ${PROGRAM.name}` }),
+    page.getByRole("button", { name: new RegExp(`^${PROGRAM.name}`) }),
+    page.getByRole("group", { name: "Planning tools" }).getByRole("button", { name: "Find a minor" }),
+    ...toggles,
+  ];
+  for (const c of controls) {
+    const { w, h, coarse } = await hitSize(c);
+    expect(coarse, "the mobile project is a touch device").toBe(true);
+    expect(Math.min(w, h), `${await c.evaluate((e) => e.getAttribute("aria-label") ?? (e.textContent?.slice(0, 30) || e.outerHTML.slice(0, 60)))}: ${w}x${h}`).toBeGreaterThanOrEqual(44);
+  }
+});
+
+/** Every `hit-area` / `hit-row` control in the page's main area: its own box (centre, top and bottom edges) must hit the control, and the 15px around its centre (inside a 44px target) must never hit a different control. */
+async function railOverlaps(page: import("@playwright/test").Page) {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const main = document.querySelector("main") ?? document.body;
+    const controls = [...main.querySelectorAll<HTMLElement>('[class~="hit-area"],[class~="hit-row"]')].filter((el) => {
+      const cs = getComputedStyle(el);
+      return cs.display !== "none" && cs.visibility === "visible" && el.getClientRects().length > 0 && !el.closest("[aria-hidden=true]");
+    });
+    const name = (el: HTMLElement) => (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40);
+    let checked = 0;
+    // And the promised 44x44 zones of two different controls never intersect (a tap in the overlap would be a coin toss).
+    const zones = controls.map((el) => {
+      const r = el.getClientRects()[0];
+      const w = Math.max(r.width, 44), h = Math.max(r.height, 44);
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      return { el, x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 };
+    });
+    for (let i = 0; i < zones.length; i++)
+      for (let j = i + 1; j < zones.length; j++) {
+        const a = zones[i], b = zones[j];
+        if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+        const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+        if (ox > 1 && oy > 1) out.push(`hit zones of "${name(a.el)}" and "${name(b.el)}" overlap by ${Math.round(ox)}x${Math.round(oy)}`);
+      }
+    const interactive = "button,a[href],input,select,textarea,label,summary,[role=button],[role=link],[role=checkbox]";
+    for (const el of controls) {
+      el.scrollIntoView({ block: "center" });
+      const r = el.getClientRects()[0];
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      // The control's own box (centre and both edges) must hit the control; the 15px around its centre, which a 44px target
+      // promises, may land on text but never on a different control.
+      const own = [cy, r.top + 1.5, r.bottom - 1.5];
+      for (const y of [...own, cy - 15, cy + 15]) {
+        if (y < 60 || y > innerHeight - 1) continue; // under the sticky header or off screen
+        const hit = document.elementFromPoint(cx, y);
+        const other = hit?.closest(interactive);
+        const mine = !!hit && (el.contains(hit) || hit.closest("label") === el);
+        const bad = own.includes(y) ? !mine : !!other && !mine && !(other instanceof HTMLLabelElement && other.contains(el));
+        if (bad) {
+          out.push(`${name(el)} [${Math.round(r.width)}x${Math.round(r.height)}] at y${y >= cy ? "+" : ""}${Math.round(y - cy)} from its centre is covered by ${hit?.tagName} "${(hit?.textContent ?? "").trim().slice(0, 30)}"`);
+          break;
+        }
+      }
+      checked++;
+    }
+    if (checked < 10) out.push(`only ${checked} controls checked`);
+    return out;
+  });
+}
+
+test("mobile: no hit-area control in the rail has its box or centre covered by a neighbour's hit area (#272 review)", async ({ stubbed: page }) => {
+  // A heavy plan: several programs (admission links, two or more remove buttons), and one program answering 500 so Retry shows.
+  await page.setViewportSize({ width: 375, height: 812 }); // narrow enough that the program pills stack
+  const fx = await heavy1();
+  await stubHeavy(page, fx);
+  await seedDisplaySettings(page, { ...fx.display });
+  await page.route(`**/api/programs/${MATH_MINOR.id}`, (route) => route.fulfill({ status: 500, json: { error: "Couldn't load this program. Try again." } }));
+  await openSeeded(page, fx.plan, "local-e2e-heavy");
+  await page.getByRole("button", { name: /^Requirements/ }).click();
+  await expect(page.getByRole("button", { name: "Retry" }).first()).toBeVisible();
+  // Open every tool and every notes/links expander, so every kind of control is on the page.
+  for (const t of ["Double-dip finder", "Liberal Education", "Prerequisite chain", "Minor finder"])
+    await page.getByRole("region", { name: new RegExp(t) }).getByRole("button", { name: new RegExp(`^${t}`) }).click();
+  while (await page.getByRole("button", { name: /Show what the catalog says/ }).count()) await page.getByRole("button", { name: /Show what the catalog says/ }).first().click();
+
+  const failures = await railOverlaps(page);
+  expect(failures).toEqual([]);
+});
+
+test("mobile: stacked remove-program buttons never steal each other's taps (#272 review)", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const plan = seededPlan({ [fall]: [COURSES.csci2041.id] });
+  plan.programs = ["026421707", "214929607", PROGRAM.id, "0264MING07"]; // long names: the pills stack, one per row
+  await openSeeded(page, plan);
+  await page.getByRole("button", { name: /^Requirements/ }).click();
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(4);
+  const failures = await railOverlaps(page);
+  expect(failures).toEqual([]);
 });

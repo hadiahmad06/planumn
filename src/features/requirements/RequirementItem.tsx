@@ -9,7 +9,7 @@ import type { ApasPair } from "@/domain/apasCompare";
 import { catalogTextReadings } from "@/domain/catalogTextReadings";
 import { optionAsRow, optionCourseIds, type CourseChoice, type CourseOption, type RequirementResult, type RuleResult } from "@/domain/requirements";
 import { cn } from "@/components/ui/cn";
-import { InfoTip, TIP_HIT } from "@/components/ui/InfoTip";
+import { InfoTip } from "@/components/ui/InfoTip";
 import { externalId, type DragData } from "@/features/plan-editor/dnd";
 import { usePreviewStore } from "@/features/preview/store";
 import { ActionMenu } from "@/components/ui/Menu";
@@ -153,7 +153,7 @@ function Notes({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="text-micro text-text-tertiary">
-      <button type="button" onClick={() => setOpen(!open)} className="underline decoration-dotted underline-offset-2 hover:text-text-secondary max-lg:min-h-6">
+      <button type="button" onClick={() => setOpen(!open)} className="underline decoration-dotted underline-offset-2 hover:text-text-secondary hit-row max-lg:min-h-6">
         {open ? "Hide notes" : "Notes"}
       </button>
       {open && <p className="mt-1 whitespace-pre-line">{text}</p>}
@@ -169,7 +169,7 @@ function RuleDescription({ text }: { text: string }) {
     <div className="text-micro text-text-secondary">
       <p className={cn("whitespace-pre-line", long && !open && "line-clamp-3")}>{text}</p>
       {long && (
-        <button type="button" onClick={() => setOpen(!open)} className="text-accent hover:underline max-lg:min-h-6">
+        <button type="button" onClick={() => setOpen(!open)} className="text-accent hover:underline hit-row max-lg:min-h-6">
           {open ? "Less" : "More"}
         </button>
       )}
@@ -208,7 +208,7 @@ function CreditConstraints({ items, mode }: { items: ConstraintProgress[]; mode:
               {p.constraint.kind === "max" && p.met === false && <span className="block text-right font-medium text-warning">over the {p.constraint.credits} cr limit</span>}
             </span>
             {capNote(p, mode.counted) && (
-              <InfoTip content={capNote(p, mode.counted)!} label="How these credits were counted" className={cn("shrink-0 text-text-tertiary", TIP_HIT)}>
+              <InfoTip content={capNote(p, mode.counted)!} label="How these credits were counted" className={cn("shrink-0 text-text-tertiary", "hit-area")}>
                 ⓘ
               </InfoTip>
             )}
@@ -270,7 +270,7 @@ function CoursePatternBox({ pattern, matches, mode }: { pattern: CoursePattern; 
               type="button"
               onClick={() => openSearchWith({ ...(s.dept ? { dept: s.dept } : {}), ...(s.level ? { level: s.level } : {}) })}
               title={`Open course search filtered to ${s.dept ?? "any department"}${s.level ? `, level ${s.level === 5000 ? "5xxx and up" : `${s.level / 1000}xxx`}` : ""}`}
-              className="text-accent hover:underline max-lg:min-h-6"
+              className="text-accent hover:underline hit-row max-lg:min-h-6"
             >
               {s.label}
             </button>
@@ -352,7 +352,7 @@ function RuleView({
           ))}
           {rule.choices.length > MAX_CHOICES && (
             <li>
-              <button type="button" onClick={() => setShowAll(!showAll)} className="text-micro text-accent hover:underline max-lg:min-h-6">
+              <button type="button" onClick={() => setShowAll(!showAll)} className="text-micro text-accent hover:underline hit-row max-lg:min-h-6">
                 {showAll ? "Show fewer" : `Show all ${rule.choices.length}`}
               </button>
             </li>

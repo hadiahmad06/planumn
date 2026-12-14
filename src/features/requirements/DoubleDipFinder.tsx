@@ -7,7 +7,7 @@ import { libEdCoverage } from "@/domain/libed";
 import { plannedCourseIds, type Plan } from "@/domain/plan";
 import { optionsOf, type CourseOption, type ProgramResult } from "@/domain/requirements";
 import { cn } from "@/components/ui/cn";
-import { useRailTool, publishDoubleDipCount, type DipCount } from "./railTools";
+import { useRailTool, useToolOpen, publishDoubleDipCount, type DipCount } from "./railTools";
 import { useCourseCache } from "@/features/catalog/courseCache";
 import { useLibEd } from "@/features/libed/useLibEd";
 import { OptionChip } from "./RequirementItem";
@@ -38,7 +38,7 @@ function TargetChip({ target, showProgram }: { target: DipTarget; showProgram: b
  * uncovered Lib Ed designations at once. Drag a course into a semester, or click it for its preview.
  */
 export function DoubleDipFinder({ plan, results, loading = false }: { plan: Plan; results: ProgramResult[]; loading?: boolean }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useToolOpen("double-dips");
   const toggleRef = useRailTool("double-dips", setOpen);
   const [showAll, setShowAll] = useState(false);
   const plannedIds = plannedCourseIds(plan);
@@ -65,8 +65,12 @@ export function DoubleDipFinder({ plan, results, loading = false }: { plan: Plan
           <span aria-hidden className="shrink-0 text-micro text-text-secondary">…</span>
           <span aria-hidden className="text-micro text-text-tertiary opacity-0">▶</span>
         </div>
-        <p className="text-micro text-text-tertiary">{INTRO}</p>
-        <FinderRowsSkeleton />
+        {open && (
+          <>
+            <p className="text-micro text-text-tertiary">{INTRO}</p>
+            <FinderRowsSkeleton />
+          </>
+        )}
       </section>
     );
   if (results.length === 0) return null;
@@ -79,7 +83,7 @@ export function DoubleDipFinder({ plan, results, loading = false }: { plan: Plan
 
   return (
     <section className="flex scroll-mt-2 flex-col gap-2 border-t border-border pt-4" aria-label="Double-dip finder">
-      <button ref={toggleRef} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
+      <button ref={toggleRef} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left hit-area max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Double-dip finder</h3>
         <span className="shrink-0 text-micro text-text-secondary">
           {dips.length} found{pending > 0 && !error ? "…" : ""}
@@ -92,7 +96,7 @@ export function DoubleDipFinder({ plan, results, loading = false }: { plan: Plan
           {error && (
             <p className="text-micro text-danger">
               {error}{" "}
-              <button type="button" onClick={retry} className="underline">
+              <button type="button" onClick={retry} className="underline hit-row">
                 Retry
               </button>
             </p>
@@ -126,7 +130,7 @@ export function DoubleDipFinder({ plan, results, loading = false }: { plan: Plan
             })}
           </ul>
           {dips.length > SHOWN && (
-            <button type="button" onClick={() => setShowAll(!showAll)} className="self-start text-micro text-text-secondary underline hover:text-accent">
+            <button type="button" onClick={() => setShowAll(!showAll)} className="self-start text-micro text-text-secondary underline hover:text-accent hit-row">
               {showAll ? "Show fewer" : `Show all ${dips.length}`}
             </button>
           )}

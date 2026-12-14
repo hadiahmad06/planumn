@@ -50,7 +50,7 @@ export function ApasProgramSummary({ audit, comparison }: { audit: ApasAudit; co
       </p>
       <p className="text-text-tertiary">
         APAS is the official audit; this tab only. Requirements are matched by name.{" "}
-        <button type="button" onClick={() => setOpen(!open)} className="text-accent hover:underline" aria-expanded={open}>
+        <button type="button" onClick={() => setOpen(!open)} className="text-accent hover:underline hit-row" aria-expanded={open}>
           {open ? "Hide details" : "Details"}
         </button>
       </p>
