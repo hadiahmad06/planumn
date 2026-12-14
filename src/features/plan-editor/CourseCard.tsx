@@ -23,7 +23,7 @@ import { plannedId, type DragData } from "./dnd";
 import { useDisplaySettings, type ColorKey } from "./displaySettings";
 import { hoverCourse, planActions, usePlanStore } from "./store";
 import { moveFullLabel, moveTargets, moveTo } from "./moveCourse";
-import { TOUCH_HIT_DOWN, TOUCH_HIT_END } from "./touchHit";
+import { TOUCH_HIT_ARROW, TOUCH_HIT_END } from "./touchHit";
 
 const NO_PROGRAMS: string[] = [];
 
@@ -241,7 +241,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
         {course && <CourseInfoButton code={code} elective={elective} dragging={isDragging} compact={compact} onOpen={() => openPreview(planned.id)} />}
         {!locked && (
           // ‹ › snap to the previous / next term the course is offered in (Hadi, 2026-10-27).
-          <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex [@media(pointer:coarse)]:overflow-visible">
+          <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex [@media(pointer:coarse)]:-bottom-[3px] [@media(pointer:coarse)]:overflow-visible">
             {(["earlier", "later"] as const).map((dir) => {
               const target = targets[dir];
               return (
@@ -253,7 +253,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
                   onClick={() => target && moveTo(term, planned.id, target, code)}
                   aria-label={`${code}: ${moveFullLabel(dir, target)}`}
                   title={moveFullLabel(dir, target)}
-                  className={cn(TOUCH_HIT_DOWN, "relative flex h-6 min-w-6 items-center justify-center px-1 text-micro [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:rounded-full text-text-secondary hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary")}
+                  className={cn(TOUCH_HIT_ARROW[dir], "relative flex h-6 min-w-6 items-center justify-center px-1 text-micro [@media(pointer:coarse)]:rounded-full text-text-secondary hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary")}
                 >
                   {dir === "earlier" ? "‹" : "›"}
                 </button>

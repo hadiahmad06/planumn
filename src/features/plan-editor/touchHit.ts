@@ -15,9 +15,12 @@ export const TOUCH_HIT_END =
   "[@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:-right-0.5 [@media(pointer:coarse)]:after:size-11 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-['']";
 
 /**
- * The ‹ › arrows sit half over the card's bottom edge, so their touch box only grows outward, away from the card
- * face: the button's own top and sides (on a coarse pointer each button is 44px wide, so the pair is a wider pill)
- * and 20px downward, to 44px tall. It never reaches into the card beyond the visible pill.
+ * The ‹ › arrows sit half over the card's bottom edge, and cards are only 6px apart, so on a coarse pointer the pill
+ * is lifted to end 3px (half the gap) below its card, and its touch box is the button itself plus 20px sideways
+ * away from the other arrow: 44px wide, 24px tall, entirely inside the card's box (+3px). A taller box would cover
+ * the next card's top or the card's own face (reviews of #274). 44px tall is not possible here.
  */
-export const TOUCH_HIT_DOWN =
-  "[@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-x-0 [@media(pointer:coarse)]:after:top-0 [@media(pointer:coarse)]:after:h-11 [@media(pointer:coarse)]:after:content-['']";
+export const TOUCH_HIT_ARROW = {
+  earlier: "[@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-left-5 [@media(pointer:coarse)]:after:right-0 [@media(pointer:coarse)]:after:inset-y-0 [@media(pointer:coarse)]:after:content-['']",
+  later: "[@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:left-0 [@media(pointer:coarse)]:after:-right-5 [@media(pointer:coarse)]:after:inset-y-0 [@media(pointer:coarse)]:after:content-['']",
+} as const;

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Plan } from "@/domain/plan";
 import { Button } from "@/components/ui/Button";
 import { ShareIcon } from "@/components/ui/icons";
@@ -11,11 +11,17 @@ export function SharePlanButton({
   plan,
   disabled = false,
   compact = false,
+  hideTrigger = false,
+  openRequest = 0,
 }: {
   plan: Plan;
   disabled?: boolean;
   /** Ishaan's Claude (B15 editor action): small variant for the plan header, next to Export PDF. */
   compact?: boolean;
+  /** The compact plan header's "More" menu opens the dialog from outside while the button is hidden (Hadi's Claude). */
+  hideTrigger?: boolean;
+  /** Each new value opens the dialog. */
+  openRequest?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
@@ -36,6 +42,15 @@ export function SharePlanButton({
     }
     setOpen(true);
   }
+  const lastRequest = useRef(openRequest);
+  useEffect(() => {
+    if (openRequest !== lastRequest.current) {
+      lastRequest.current = openRequest;
+      prepare();
+    }
+    // `prepare` only uses state setters and the plan it is rendered with; run it for a new request only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
@@ -47,16 +62,18 @@ export function SharePlanButton({
   }
   return (
     <>
-      <Button
-        variant="secondary"
-        size="sm"
-        icon={<ShareIcon />}
-        disabled={disabled}
-        onClick={prepare}
-        aria-label={compact ? "Share snapshot" : undefined}
-      >
-        {compact ? "Share" : "Share snapshot"}
-      </Button>
+      {!hideTrigger && (
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<ShareIcon />}
+          disabled={disabled}
+          onClick={prepare}
+          aria-label={compact ? "Share snapshot" : undefined}
+        >
+          {compact ? "Share" : "Share snapshot"}
+        </Button>
+      )}
       <Modal
         open={open}
         onOpenChange={setOpen}
