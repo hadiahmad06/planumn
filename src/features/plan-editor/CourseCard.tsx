@@ -23,7 +23,7 @@ import { plannedId, type DragData } from "./dnd";
 import { useDisplaySettings, type ColorKey } from "./displaySettings";
 import { hoverCourse, planActions, usePlanStore } from "./store";
 import { moveFullLabel, moveTargets, moveTo } from "./moveCourse";
-import { TOUCH_HIT, TOUCH_HIT_END } from "./touchHit";
+import { TOUCH_HIT_DOWN, TOUCH_HIT_END } from "./touchHit";
 
 const NO_PROGRAMS: string[] = [];
 
@@ -166,11 +166,12 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
   });
   const hiddenSeasons = useDisplaySettings((s) => s.hiddenSeasons);
   const actions = courseActions(term, planned, course, hiddenSeasons, compact ? "prior" : undefined);
-  // Label-in-name (WCAG 2.5.3): starts with the visible text, in visible order and without added punctuation
-  // ("EE 2361 4 cr · Introduction to Microcontrollers"; Elective sits after the code); the warning and lock state
-  // follow it, so speech input ("click EE 2361") and screen readers both work.
+  // Label-in-name (WCAG 2.5.3): starts with the visible text, in visible order, with no punctuation of its own:
+  // "EE 2361 4 cr Introduction to Microcontrollers" (Elective sits after the code). The "·" the narrow layout draws
+  // between credits and title is not in the label, so the same label matches both layouts. The warning and lock
+  // state follow it, so speech input ("click EE 2361") and screen readers both work.
   const label = course
-    ? `${courseCode(course)}${elective ? " Elective" : ""} ${formatCredits(course.credits)} cr · ${course.title}${issues && issues.length > 0 ? `. Warning: ${issues.map((i) => i.message).join("; ")}` : ""}${locked ? `, ${lockWording(lockPhase(term, new Date(), compact ? "prior" : undefined)).locked.toLowerCase()}` : ""}`
+    ? `${courseCode(course)}${elective ? " Elective" : ""} ${formatCredits(course.credits)} cr ${course.title}${issues && issues.length > 0 ? `. Warning: ${issues.map((i) => i.message).join("; ")}` : ""}${locked ? `, ${lockWording(lockPhase(term, new Date(), compact ? "prior" : undefined)).locked.toLowerCase()}` : ""}`
     : "Course";
   const code = course ? courseCode(course) : "Course";
   // Re-render when the plan or this course's details change, so the arrows' targets stay current.
@@ -252,7 +253,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
                   onClick={() => target && moveTo(term, planned.id, target, code)}
                   aria-label={`${code}: ${moveFullLabel(dir, target)}`}
                   title={moveFullLabel(dir, target)}
-                  className={cn(TOUCH_HIT, "relative flex h-6 min-w-6 items-center justify-center px-1 text-micro [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:rounded-full text-text-secondary hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary")}
+                  className={cn(TOUCH_HIT_DOWN, "relative flex h-6 min-w-6 items-center justify-center px-1 text-micro [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:rounded-full text-text-secondary hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary")}
                 >
                   {dir === "earlier" ? "‹" : "›"}
                 </button>

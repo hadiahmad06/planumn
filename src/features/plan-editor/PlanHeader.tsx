@@ -7,7 +7,6 @@ import { buttonClasses } from "@/components/ui/Button";
 import { AlertIcon, BrowserIcon, DotsIcon, HistoryIcon, DownloadIcon, SettingsIcon } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/Menu";
 import { useCompactHeader } from "@/hooks/useCompactHeader";
-import { useIsMobile } from "@/hooks/useIsMobile";
 import { CatalogUpdates } from "@/features/catalog-changes/CatalogUpdates";
 import { ExportPlanButton, ExportStatus, useExportPlan } from "@/features/export/ExportPlanButton";
 import type { Plan } from "@/domain/plan";
@@ -68,8 +67,7 @@ function EditableTitle({ title, condensed }: { title: string; condensed?: boolea
 export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode }) {
   const courseCount = plan.semesters.reduce((n, s) => n + s.courses.length, 0);
   const slotCount = plan.semesters.reduce((n, s) => n + (s.placeholders?.length ?? 0), 0);
-  const mobile = useIsMobile();
-  // Narrow or short: the More menu and the scrolling status row (see useCompactHeader). `mobile` stays for what is only about width.
+  // Narrow or short: the More menu and the scrolling status row (see useCompactHeader).
   const compact = useCompactHeader();
   const exporter = useExportPlan();
   const [catalogRequest, setCatalogRequest] = useState(0);
@@ -146,7 +144,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
           <div className="flex min-w-[19rem] flex-1 flex-col gap-0.5 max-sm:min-w-0 max-sm:basis-full">
             <div className={cn("flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1", stuck && "max-sm:flex-row max-sm:items-center")}>
               <EditableTitle title={plan.title} condensed={stuck} />
-              {inBrowser && !(stuck && mobile) && (
+              {inBrowser && !(stuck && compact) && (
                 // Neutral on purpose: being stored in the browser is a normal state, not an error.
                 <InfoTip
                   content={`Only saved in this browser. Clearing browser data or using another browser or device won't have it. ${signedIn ? "Back it up to your account." : "Sign in to back it up."}`}
@@ -170,7 +168,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
             {/* B24: suggest courses for the remaining semesters (review first). */}
             <AutofillButton plan={plan} />
             {/* B15 editor action (Ishaan's Claude): guests and saved plans alike can share a snapshot. */}
-            {!(stuck && mobile) && <SharePlanButton plan={plan} compact />}
+            {!(stuck && compact) && <SharePlanButton plan={plan} compact />}
             {compact ? (
               <>
                 <Menu
