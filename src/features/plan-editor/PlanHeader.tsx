@@ -50,7 +50,7 @@ function EditableTitle({ title, condensed }: { title: string; condensed?: boolea
       aria-label="Plan title"
       maxLength={120}
       className={cn(
-        "min-w-0 rounded-row bg-transparent leading-tight pointer-coarse:-my-[7px] pointer-coarse:py-[7px] [field-sizing:content] sm:max-w-[calc(100%-9rem)] sm:min-w-40 font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface",
+        "min-w-0 rounded-row bg-transparent leading-tight pointer-coarse:min-h-11 [field-sizing:content] sm:max-w-[calc(100%-9rem)] sm:min-w-40 font-semibold outline-none placeholder:text-text-tertiary hover:bg-surface/60 focus:bg-surface",
         condensed ? "text-[18px] max-sm:flex-1" : "text-[24px] max-sm:w-full",
       )}
     />
@@ -141,7 +141,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
       >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <div className="flex min-w-[19rem] flex-1 flex-col gap-0.5 max-sm:min-w-0 max-sm:basis-full">
-            <div className={cn("flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1", stuck && "max-sm:flex-row max-sm:items-center")}>
+            <div className={cn("flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1 pointer-coarse:max-sm:gap-3", stuck && "max-sm:flex-row max-sm:items-center")}>
               <EditableTitle title={plan.title} condensed={stuck} />
               {inBrowser && !(stuck && mobile) && (
                 // Neutral on purpose: being stored in the browser is a normal state, not an error.

@@ -218,7 +218,7 @@ export function SearchBox() {
         if (!rootRef.current?.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
     >
-      <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 focus-within:border-accent">
+      <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 pointer-coarse:gap-3 focus-within:border-accent">
         <SearchIcon className="shrink-0 text-text-tertiary" />
         <input
           ref={inputRef}

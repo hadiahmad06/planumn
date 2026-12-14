@@ -140,7 +140,9 @@
  * the control, so the drawn size does not change. Put `hit-area` on any button or link smaller than that. It sets
  * `position: relative` unless the element is already positioned (`absolute`, `fixed`, `sticky`). A control that
  * already draws 44px is unchanged (`max(100%, ...)`). Leave room around it: two neighbours closer than the
- * difference share the overlap and the later one in the DOM wins it.
+ * difference share the overlap and the later one in the DOM wins it. An ancestor with `overflow: hidden` (or auto or
+ * scroll) clips the grown area at its edge, so a control flush against such an edge gets less than 24 / 44px there.
+ * On touch, for controls in tight rows or stacks, use `hit-box` instead (a real 44px box, nothing grown).
  */
 @utility hit-area {
   &:not(.absolute, .fixed, .sticky) {
@@ -159,6 +161,34 @@
     &::after {
       width: max(100%, 44px);
       height: max(100%, 44px);
+    }
+  }
+}
+
+/*
+ * `hit-box` (Hadi's Claude, 2026-12-14, PR #273 review): the 24px hit area of `hit-area` on a fine pointer, but under
+ * `pointer: coarse` a real 44px-tall, 44px-wide box and no grown ::after, so no hit zone is bigger than the box that
+ * takes it and a neighbour can never lose part of its own box. For controls side by side in a thin row (banner links).
+ */
+@utility hit-box {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 24px);
+    height: max(100%, 24px);
+    transform: translate(-50%, -50%);
+  }
+  @media (pointer: coarse) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px !important; /* beats a utility such as min-h-6 on the same element */
+    min-width: 44px;
+    &::after {
+      content: none;
     }
   }
 }

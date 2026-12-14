@@ -113,3 +113,57 @@ export async function sweepEditor(page: Page, min: number) {
   return bad;
 }
 
+
+/**
+ * Touch overlap check (PR #273 review): for every `.hit-area` control (and the plan title and search inputs) inside the plan header, top bar, banner, search and
+ * semester headers, the grown ::after hit area must not sit on top of a neighbour. A control's own centre and its visible
+ * top and bottom edges (2px inside) must hit itself or a descendant, and the points 15px either side of its centre
+ * (left, right, above, below) must never land on a different interactive control. Cards are skipped, as in the sweeps.
+ */
+const OVERLAP_PROBE = `(roots, skip) => {
+  const interactive = 'a[href],button,summary,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=menuitem],[role=tab]';
+  const seen = new Set();
+  const problems = [];
+  const describe = (e) => e ? e.tagName.toLowerCase() + " " + ((e.getAttribute("aria-label") || e.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 32)) : "nothing";
+  let checked = 0;
+  for (const root of roots) {
+    for (const el of root.querySelectorAll(".hit-area,input[aria-label=\\"Plan title\\"],input[role=combobox]")) {
+      if (seen.has(el)) continue;
+      seen.add(el);
+      if (skip && el.closest(skip)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility !== "visible" || el.disabled || el.closest("[aria-hidden=true],[inert]")) continue;
+      el.scrollIntoView({ block: "center", inline: "center" });
+      const r = el.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1) continue;
+      checked++;
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const own = (p) => { const h = document.elementFromPoint(p[0], p[1]); return !!h && el.contains(h); };
+      const name = describe(el);
+      // A 5 x 3 grid over the visible box (2px inside its edges): every point must hit the control or a descendant.
+      const xs = [r.left + 2, r.left + r.width * 0.25, cx, r.left + r.width * 0.75, r.right - 2];
+      const ys = [r.top + 2, cy, r.bottom - 2];
+      for (const y of ys) for (const x of xs) {
+        if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+        if (!own([x, y])) problems.push(name + ": its box at " + Math.round(x - r.left) + "," + Math.round(y - r.top) + " is covered by " + describe(document.elementFromPoint(x, y)));
+      }
+      for (const [label, p] of [["left", [cx - 15, cy]], ["right", [cx + 15, cy]], ["above", [cx, cy - 15]], ["below", [cx, cy + 15]]]) {
+        const h = document.elementFromPoint(p[0], p[1]);
+        const other = h && h.closest(interactive);
+        if (other && other !== el && !el.contains(other)) problems.push(name + ": the point 15px " + label + " of its centre lands on " + describe(other));
+      }
+    }
+  }
+  return { checked, problems };
+}`;
+
+export async function hitOverlaps(page: Page): Promise<{ checked: number; problems: string[] }> {
+  const roots = ["header.sticky.top-0", "[data-plan-header]", '[role=group][aria-label="Plan status"]', '[data-testid="browser-plan-banner"]', '[data-testid="browser-plan-toast"]', "main section[aria-label] > header", "main section[aria-label]"];
+  return page.evaluate(
+    ([src, selectors, skip]) => {
+      const found = selectors.flatMap((s) => [...document.querySelectorAll(s)]);
+      return (0, eval)(src)(found, skip) as { checked: number; problems: string[] };
+    },
+    [OVERLAP_PROBE, roots, CARD_SKIP] as const,
+  );
+}
