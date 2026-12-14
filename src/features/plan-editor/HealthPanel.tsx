@@ -11,13 +11,14 @@ import { usePreviewStore } from "@/features/preview/store";
 import { useHealth } from "./useHealth";
 
 /** Plan health in the header (B5 pacing + B6 health check): credits toward 120, finish term, and every issue. */
-export function HealthPanel({ plan }: { plan: Plan }) {
+/** `open` / `onOpenChange` let the phone's More menu open the popup; without them it manages itself. */
+export function HealthPanel({ plan, open, onOpenChange }: { plan: Plan; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const { issues, pace } = useHealth(plan);
   const openPreview = usePreviewStore((s) => s.openPreview);
   const warnings = issues.filter((i) => i.severity === "warning").length;
 
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger
         className={cn(
           "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 sm:min-w-[17rem] rounded-full border bg-surface px-3 text-[13px] whitespace-nowrap transition-colors motion-reduce:transition-none max-sm:max-w-full max-sm:whitespace-normal max-sm:text-left",
@@ -33,7 +34,7 @@ export function HealthPanel({ plan }: { plan: Plan }) {
         <ChevronDownIcon size={14} className="shrink-0" />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} className="z-50 w-[min(24rem,calc(100vw-24px))] rounded-card border border-border bg-surface p-4 shadow-overlay">
+        <Popover.Content align="end" sideOffset={6} collisionPadding={8} className="z-50 max-h-(--radix-popover-content-available-height) w-[min(24rem,calc(100vw-16px))] overflow-y-auto rounded-card border border-border bg-surface p-4 shadow-overlay">
           <h3 className="font-semibold">Plan check</h3>
           <p className="mt-1 text-text-secondary">
             {pace.credits} of {GRADUATION_CREDITS} credits planned

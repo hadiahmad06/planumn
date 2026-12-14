@@ -80,7 +80,7 @@ export function InfoTip({
             if (!pinned.current) set(false);
           }}
           className={cn(
-            "cursor-help rounded-full focus-visible:outline-2 focus-visible:outline-accent",
+            "relative cursor-help rounded-full focus-visible:outline-2 focus-visible:outline-accent",
             className,
           )}
         >

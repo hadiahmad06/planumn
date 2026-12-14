@@ -119,7 +119,13 @@ function YearRow({ group, plan, seasons, issues, columns }: { group: YearGroup; 
 /** Transposed layout: one row per season, academic years across (A30, 2025 "transpose"). */
 function SeasonGrid({ plan, years, seasons, issues }: { plan: Plan; years: YearGroup[]; seasons: Season[]; issues: Map<string, HealthIssue[]> }) {
   return (
-    <div className="overflow-x-auto pb-2">
+    // `relative`: this scroller must be the containing block of everything absolutely positioned inside it (the
+    // sr-only text of every workload tip, say). Otherwise that text is placed against <main> and widens it (#223, #242).
+    // Focus moves the scroller sideways to the focused control (the browser's own scroll leaves it half cut off).
+    <div
+      className="relative scroll-px-3 overflow-x-auto pb-2"
+      onFocus={(e) => e.target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" })}
+    >
       <div className="grid gap-3" style={{ gridTemplateColumns: `5rem repeat(${years.length}, minmax(13rem, 1fr))` }}>
         <span />
         {years.map((g) => (

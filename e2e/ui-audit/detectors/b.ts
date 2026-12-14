@@ -8,7 +8,7 @@ import type { Cell, Detector, Finding } from "../types";
  * 1. At the current scroll position of the page, the plan title, Autofill, Plan check, the requirements count, View and
  *    the account menu are in the viewport (at least 60% of the box, and the point at its centre hits the control, not
  *    something sticky over it) or one tap away in "More" (phones: a menu item that brings the requirement count or View
- *    back; there is none for the title, Autofill or Plan check). Editor cells only.
+ *    back, or opens Plan check; there is none for the title or Autofill). Editor cells only.
  * 2. Each popover and menu that opens from the page (View, Plan check, Share, account, More, a card's right-click menu,
  *    the course preview) is opened and checked: at its centre and four corners, clamped into the viewport, `elementFromPoint`
  *    is inside it, and it is not cut off by the viewport or by an ancestor that clips. Opening is skipped for controls that
@@ -24,7 +24,7 @@ const CONTROLS: { key: string; name: string; find: string }[] = [
   { key: "account", name: "Account menu", find: `document.querySelector('button[aria-label*="account menu" i]')` },
 ];
 // What More offers on phones.
-const IN_MORE: Record<string, RegExp> = { count: /requirements met/i, view: /view options/i };
+const IN_MORE: Record<string, RegExp> = { check: /plan check/i, count: /requirements met/i, view: /view options/i };
 
 interface Probe {
   key: string;
