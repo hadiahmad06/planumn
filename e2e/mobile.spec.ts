@@ -56,7 +56,7 @@ test("mobile: a semester's workload tip opens on tap and closes on a second tap 
   await expect(popup).toHaveCount(0);
 });
 
-// 812x375 is phone landscape (#176): the desktop sidebar layout, so the toolbar wraps below `lg` too.
+// 812x375 is phone landscape (#176): the desktop sidebar layout, but short, so the header is compact like a phone's (More menu).
 for (const [width, height] of [[320, 812], [375, 812], [414, 812], [812, 375]]) {
   test(`mobile: every plan action fits at ${width}x${height} without sideways scroll (#147, #176)`, async ({ stubbed: page }) => {
     await page.setViewportSize({ width, height });
@@ -69,8 +69,8 @@ for (const [width, height] of [[320, 812], [375, 812], [414, 812], [812, 375]]) 
     const autofill = (await page.getByRole("button", { name: "Autofill my plan" }).boundingBox())!;
     if (width < 768) expect(autofill.y).toBeGreaterThanOrEqual(title.y + title.height);
     await expect(actions).toBeVisible();
-    // Below 768px Export PDF and Catalog updates live in the "More" menu; the desktop layout (812x375) shows them.
-    const phone = width < 768;
+    // Narrow (< 768px) or short (< 560px) windows keep Export PDF and Catalog updates in the "More" menu.
+    const phone = width < 768 || height < 560;
     const targets = [
       actions.getByRole("button", { name: "Autofill my plan" }),
       actions.getByRole("button", { name: "Share snapshot" }),
@@ -229,5 +229,43 @@ test.describe("phone 375x667, long plan scrolled to the bottom", () => {
     await page.keyboard.press("Escape");
     await expect(popup).toHaveCount(0);
     await expect(chip).toBeFocused();
+  });
+});
+
+/**
+ * The hit area: the ::after box is 44x44 and points 21px either side of the centre, in both axes, still land on the
+ * element (21, not 22: two buttons side by side meet exactly at 22, and the hit test snaps to whole pixels).
+ */
+const hitArea44 = (el: Element, endAnchored = false) => {
+  const b = el.getBoundingClientRect();
+  const at = (dx: number, dy: number) => {
+    const e = document.elementFromPoint(b.left + b.width / 2 + dx, b.top + b.height / 2 + dy);
+    return Boolean(e && el.contains(e));
+  };
+  // The info button's box is anchored to the card's edge: 2px past the control on the right, the rest to its left.
+  const pts = endAnchored ? [at(1, 0), at(-19, 0), at(-29, 0), at(0, 21), at(0, -21)] : [at(21, 0), at(-21, 0), at(0, 21), at(0, -21)];
+  const after = getComputedStyle(el, "::after");
+  return { box: [Math.round(b.width), Math.round(b.height)], pts, after: [after.width, after.height], ok: pts.every(Boolean) && after.width === "44px" && after.height === "44px" };
+};
+
+test("mobile: a course card's info button has a 44px touch target", async ({ stubbed: page }) => {
+  // UI audit S4 (Hadi's Claude, 2026-12-14): 24px controls are fine for a pointer, too small for a finger.
+  await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+  const info = page.getByRole("button", { name: "Course details for CSCI 2041" });
+  await expect(info).toBeVisible();
+  expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+  const r = await info.evaluate(hitArea44, true);
+  expect(r.box).toEqual([24, 24]); // the control itself does not grow
+  expect(r.ok).toBe(true);
+});
+
+test.describe("touch tablet (1024 wide, not phone layout)", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
+  test("the ‹ › arrows have a 44px touch target and the card's info button too", async ({ stubbed: page }) => {
+    await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+    const arrows = semester(page, fall).getByRole("button", { name: /^CSCI 2041: (Move|No )/ });
+    await expect(arrows).toHaveCount(2);
+    for (const i of [0, 1]) expect((await arrows.nth(i).evaluate(hitArea44)).ok, `arrow ${i}`).toBe(true);
+    expect((await semester(page, fall).getByRole("button", { name: "Course details for CSCI 2041" }).evaluate(hitArea44, true)).ok).toBe(true);
   });
 });

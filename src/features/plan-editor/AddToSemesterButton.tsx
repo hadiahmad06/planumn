@@ -9,6 +9,7 @@ import { ActionMenu } from "@/components/ui/Menu";
 import { addCourseActions } from "./courseActions";
 import { useDisplaySettings } from "./displaySettings";
 import { planActions, useEditorUi, usePlanStore } from "./store";
+import { TOUCH_HIT } from "./touchHit";
 
 /**
  * "+" on any course outside the schedule (Hadi, 2026-10-27: select a semester, then click "+"). With a
@@ -30,7 +31,8 @@ export function AddToSemesterButton({ courseId, code, className }: { courseId: C
   const target = selectedTerm && plan?.semesters.some((s) => s.index === selectedTerm) ? selectedTerm : null;
   const already = target ? plan!.semesters.find((s) => s.index === target)!.courses.some((c) => c.id === courseId) : false;
   const base = cn(
-    "flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+    "relative flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+    TOUCH_HIT,
     className,
   );
   // dnd-kit starts drags on pointer down; keep presses on "+" from starting one on the parent row.
