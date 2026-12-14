@@ -31,7 +31,7 @@ export function useCourseSearch(query: string, filters: SearchFilters = {}, dela
       try {
         const res = await fetch(`/api/courses/search?${key}`, { signal: controller.signal });
         const body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error((body as { error?: string } | null)?.error ?? `Search failed (${res.status}).`);
+        if (!res.ok) throw new Error((body as { error?: string } | null)?.error ?? "Couldn't search courses. Try again.", { cause: res.status });
         const results = body as CourseSummary[];
         useCourseCache.getState().putSummaries(results);
         setState({ key, results, loading: false, error: null });

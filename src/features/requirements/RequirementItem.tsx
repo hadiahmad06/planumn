@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useDraggable } from "@dnd-kit/core";
 import { useId, useState } from "react";
 import { describePattern, patternSearchLinks, type CoursePattern, type PatternMatch } from "@/domain/coursePatterns";
@@ -285,7 +286,7 @@ function ruleStatus(r: RuleResult): string | null {
     const { minCourses, minCredits } = r.rule;
     if (minCourses === 0 && minCredits === 0) return "optional";
     const parts = [];
-    if (minCourses > 0) parts.push(`${Math.min(r.coursesCount ?? 0, minCourses)}/${minCourses} course${minCourses === 1 ? "" : "s"}`);
+    if (minCourses > 0) parts.push(`${Math.min(r.coursesCount ?? 0, minCourses)}/${minCourses} ${minCourses === 1 ? "course" : "courses"}`);
     if (minCredits > 0) parts.push(`${r.credits ?? 0}/${minCredits} cr`);
     return parts.join(" · ");
   }
@@ -293,7 +294,7 @@ function ruleStatus(r: RuleResult): string | null {
   if (r.rule.kind === "numberOf") {
     const count = r.rule.count ?? 1;
     const total = r.rule.totalCourses;
-    return `${Math.min(r.areas ?? 0, count)}/${count} areas` + (total ? ` · ${Math.min(r.coursesCount ?? 0, total)}/${total} courses` : "");
+    return `${Math.min(r.areas ?? 0, count)}/${count} ${count === 1 ? "area" : "areas"}` + (total ? ` · ${Math.min(r.coursesCount ?? 0, total)}/${total} ${total === 1 ? "course" : "courses"}` : "");
   }
   if (r.rule.kind === "allOf") return r.units ? `${r.filled}/${r.units}` : null;
   return null;
@@ -340,7 +341,7 @@ function RuleView({
       {rule.kind === "numberOf" && (
         <p className="text-micro text-text-secondary">
           Complete {rule.count ?? 1} of these {rule.children.length}
-          {rule.totalCourses ? `, ${rule.totalCourses} courses in all` : ""}. A course counts in one of them only.
+          {rule.totalCourses ? `, ${plural(rule.totalCourses, "course")} in all` : ""}. A course counts in one of them only.
         </p>
       )}
       {rule.kind === "text" && <p className="text-text-secondary">{rule.text}</p>}

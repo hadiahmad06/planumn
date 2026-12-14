@@ -143,7 +143,9 @@ export function UserMenu({
         description={
           modal === "auth"
             ? "Sign in to save plans to your account."
-            : "Choose how your plan looks and manage your account."
+            : user
+              ? "Choose how your plan looks and manage your account."
+              : "Choose how your plan looks."
         }
       >
         {modal === "auth" ? (

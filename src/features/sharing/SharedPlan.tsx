@@ -207,7 +207,7 @@ export function SharedPlan() {
                             <p className="font-medium">
                               {course
                                 ? courseCode(course)
-                                : `Course ID ${entry.id}`}
+                                : "Unknown course"}
                               {entry.lock === "locked" && " · Locked"}
                             </p>
                             <p className="break-words text-text-secondary">

@@ -1,4 +1,5 @@
 "use client";
+import { plural } from "@/domain/plural";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { HistoryIcon } from "@/components/ui/icons";
@@ -175,9 +176,9 @@ export function CatalogUpdates({ hideTrigger = false, openRequest = 0, returnFoc
         {result && comparison && (
           <div className="space-y-4 text-sm">
             <p>
-              {result.check.items.length} catalog items checked ·{" "}
+              {plural(result.check.items.length, "catalog item")} checked ·{" "}
               {comparison.firstSeen} without a previous reference ·{" "}
-              {result.check.unavailable.length} could not be checked.
+              {plural(result.check.unavailable.length, "item")} could not be checked.
             </p>
             {comparison.changed.length ? (
               <>

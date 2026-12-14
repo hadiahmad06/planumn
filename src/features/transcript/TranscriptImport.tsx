@@ -1,4 +1,5 @@
 "use client";
+import { plural } from "@/domain/plural";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
 import { ArrowLeftIcon, ArrowRightIcon, UploadIcon } from "@/components/ui/icons";
@@ -151,7 +152,7 @@ export function TranscriptImport() {
       {result && (
         <section aria-label="Import review" className="space-y-4">
           <h2 ref={resultRef} tabIndex={-1} className="text-xl font-semibold focus:outline-none">
-            {result.matched} course entries matched
+            {plural(result.matched, "course entry", "course entries")} matched
           </h2>
           <p>
             Review your imported courses in the plan before relying on it. The

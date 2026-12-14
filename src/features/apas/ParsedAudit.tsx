@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useEffect, useMemo } from "react";
 import type {
   ApasAudit,
@@ -74,8 +75,8 @@ function Requirement({ r }: { r: ApasRequirement }) {
   const s = STATUS[r.status];
   const open = r.subrequirements.filter((x) => x.status === "incomplete");
   const needs = [
-    r.needs?.credits != null && `${r.needs.credits} credits`,
-    r.needs?.courses != null && `${r.needs.courses} courses`,
+    r.needs?.credits != null && plural(r.needs.credits, "credit"),
+    r.needs?.courses != null && plural(r.needs.courses, "course"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -98,7 +99,7 @@ function Requirement({ r }: { r: ApasRequirement }) {
         </p>
         {open.map((x, i) => (
           <p key={i} className="text-sm text-text-secondary">
-            {x.required && <strong>R </strong>}
+            {x.required && <strong>Required: </strong>}
             {x.title}
             {x.options.length > 0 &&
               ` Options: ${x.options.slice(0, 12).join(", ")}${x.options.length > 12 ? ` and ${x.options.length - 12} more` : ""}.`}

@@ -86,7 +86,7 @@ export function DisplaySettingsForm() {
           <input type="checkbox" checked={hidePastYears} onChange={(e) => setHidePastYears(e.target.checked)} className="accent-accent" />
           Hide past years
         </label>
-        <p className="mt-1.5 text-micro text-text-tertiary">Years before the current semester collapse into one row. They still count toward requirements and credits.</p>
+        <p className="mt-1.5 text-micro text-text-tertiary">Years that are completely over fold into one row (for example &ldquo;2 earlier years hidden · Show&rdquo;). Their courses still count toward requirements and credits.</p>
       </div>
     </div>
   );

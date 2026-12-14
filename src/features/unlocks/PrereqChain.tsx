@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useState } from "react";
 import { courseCode, type CourseId } from "@/domain/course";
 import { planTermLabel, type Plan } from "@/domain/plan";
@@ -29,7 +30,7 @@ export function PrereqChain({ plan }: { plan: Plan }) {
     <section className="flex scroll-mt-2 flex-col gap-2 border-t border-border pt-4" aria-label="Prerequisite chain">
       <button ref={toggleRef} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Prerequisite chain</h3>
-        {criticalPath.length > 0 && <span className="shrink-0 text-micro text-text-secondary">{criticalPath.length} courses long</span>}
+        {criticalPath.length > 0 && <span className="shrink-0 text-micro text-text-secondary">{plural(criticalPath.length, "course")} long</span>}
         <span aria-hidden className={cn("text-micro text-text-tertiary transition-transform", open && "rotate-90")}>▶</span>
       </button>
       {open && (
