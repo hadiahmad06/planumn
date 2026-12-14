@@ -40,32 +40,22 @@ test("a semester with courses has Register and Add placeholder buttons; an empty
   await expect(semester(page, spring).getByRole("button", { name: "Add placeholder" })).toBeVisible();
 });
 
-test("the preview shows grades and terms as headings, no disclosure widgets, and Lock / catalog are buttons", async ({ stubbed: page }) => {
+test("the preview links to GopherGrades instead of listing instructors, and Lock / catalog are buttons", async ({ stubbed: page }) => {
   await openSeeded(page, seededPlan({ [fall]: [course.id] }));
   await card(page, fall, course).click();
   const dialog = page.getByRole("dialog", { name: `${course.code} preview` });
-  await expect(dialog.getByRole("heading", { name: "Grades by instructor" })).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "Terms recorded" })).toBeVisible();
-  // Description (and prerequisites) come before the instructor list, which is capped until "Show all".
-  const descriptionFirst = await dialog.evaluate((el) => {
-    const find = (re: RegExp, tag: string) => [...el.querySelectorAll(tag)].find((n) => re.test(n.textContent ?? ""));
-    const description = find(/^Description/, "button");
-    const grades = find(/^Grades by instructor$/, "h4");
-    return !!description && !!grades && !!(description.compareDocumentPosition(grades) & Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-  expect(descriptionFirst).toBe(true);
-  const showAll = dialog.getByRole("button", { name: /^Show all \d+ instructors$/ });
-  await expect(showAll).toBeVisible();
-  const n = Number(/\d+/.exec((await showAll.textContent())!)![0]);
-  await expect(dialog.locator("details", { has: page.locator("summary") }).filter({ hasText: "recorded grades" })).toHaveCount(3);
-  await showAll.click();
-  await expect(dialog.locator("details").filter({ hasText: "recorded grades" })).toHaveCount(n);
-  await expect(dialog.locator("details > summary", { hasText: /Grades by instructor|Terms recorded/ })).toHaveCount(0);
+  await expect(dialog.getByText("Grades by instructor")).toHaveCount(0);
+  await expect(dialog.getByText("Terms recorded")).toHaveCount(0);
+  const grades = dialog.getByRole("link", { name: `${course.code} on Gopher Grades (opens in a new tab)` });
+  await expect(grades).toHaveAttribute("href", `https://umn.lol/class/${course.code.replace(/\s+/g, "")}`);
+  await expect(grades).toHaveAttribute("target", "_blank");
+  await expect(grades).toHaveAttribute("rel", /noopener/);
+  await expect(dialog.getByText(/Grade data runs through/)).toBeVisible();
   const lock = dialog.getByRole("button", { name: "Lock as taken" });
   expect((await lock.boundingBox())!.height).toBeGreaterThanOrEqual(24);
   await lock.click();
   await expect(dialog.getByRole("button", { name: "Locked (taken)" })).toHaveAttribute("aria-pressed", "true");
-  const catalog = dialog.getByRole("link", { name: /Open in the UMN catalog/ });
+  const catalog = dialog.getByRole("link", { name: `${course.code} in the UMN Catalog (opens in a new tab)` });
   if (await catalog.count()) {
     await expect(catalog).toHaveAttribute("target", "_blank");
     await expect(catalog).toHaveAttribute("rel", /noopener/);
@@ -95,9 +85,9 @@ test("a press on the (i) button that is dragged away does not open the preview",
   await page.mouse.move(box.x + box.width / 2 + 9, box.y + box.height / 2);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); // back on the button, but it was a drag
   await page.mouse.up();
-  // Hovering shows the quick look; only a pinned preview has the "Grades by instructor" section.
+  // Hovering shows the quick look; only a pinned preview has the GopherGrades link.
   await page.waitForTimeout(600);
-  await expect(page.getByRole("heading", { name: "Grades by instructor" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /on Gopher Grades/ })).toHaveCount(0);
 });
 
 const previewDialog = (page: import("@playwright/test").Page) => page.getByRole("dialog", { name: `${course.code} preview` });
