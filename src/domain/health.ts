@@ -10,8 +10,8 @@ import { compareTerms, seasonOf, termLabel, toTermCode, type Season, type TermCo
  */
 
 export const GRADUATION_CREDITS = 120;
-/** Loads above this usually need an adviser's or college's approval at UMN. Shown as a heads-up. */
-export const HEAVY_LOAD = 18;
+/** UMN: loads above 20 credits need approval; 20 and below are fine (Hadi, Dec 2026). Shown as a heads-up. */
+export const HEAVY_LOAD = 20;
 /** Below this a fall/spring semester is part-time. */
 export const FULL_TIME = 12;
 
@@ -203,7 +203,7 @@ export function healthCheck({ plan, courses, prereqs, now = new Date() }: Health
         severity: "info",
         term: load.term,
         courseId: null,
-        message: `${termLabel(load.term)}: ${load.credits} credits. Loads over ${HEAVY_LOAD} usually need approval.`,
+        message: `${termLabel(load.term)}: ${load.credits} credits. Loads over ${HEAVY_LOAD} need approval.`,
       });
     else if (seasonOf(load.term) !== "summer" && load.credits < FULL_TIME)
       issues.push({

@@ -88,10 +88,18 @@ describe("pacing (B5)", () => {
 });
 
 describe("health check (B6)", () => {
+  it("treats 20 credits as a normal load and 21 as heavy", () => {
+    const courses = { 1: course(1, 20, ["1213", "1223", "1233"]), 2: course(2, 21, ["1213", "1223", "1233"]) };
+    const at = (id: number) => healthCheck({ plan: addCourse(plan(), "1279", id), courses, prereqs: new Map(), now }).filter((i) => i.kind === "heavy");
+    expect(at(1)).toHaveLength(0);
+    expect(at(2)).toHaveLength(1);
+    expect(at(2)[0].message).toContain("Loads over 20 need approval.");
+  });
+
   it("reports offering, load and total-credit issues, skipping locked courses", () => {
-    const courses = { 1: course(1, 4, ["1219", "1229", "1239"]), 2: course(2, 20, ["1213", "1223", "1233"]), 3: course(3, 4, ["1213", "1223", "1233"]) };
+    const courses = { 1: course(1, 4, ["1219", "1229", "1239"]), 2: course(2, 21, ["1213", "1223", "1233"]), 3: course(3, 4, ["1213", "1223", "1233"]) };
     let p = addCourse(plan(), "1273", 1); // fall-only course in Spring
-    p = addCourse(p, "1279", 2); // 20 credits in Fall 2027: heavy
+    p = addCourse(p, "1279", 2); // 21 credits in Fall 2027: heavy (over 20)
     p = addCourse(p, "1283", 3); // 4 credits in Spring 2028: light
     p = addCourse(addSemester(p, "1263"), "1263", 1); // past term (the semester has to exist first)
     p = setLock(p, "1263", 1, "locked");
