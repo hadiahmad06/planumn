@@ -79,6 +79,8 @@ export function CourseCardView({ course, lock, dragging, issues, elective, color
       <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", narrow.tightY(elective), reserveEnd ? narrow.reserve(elective) : "pr-2.5")}>
         <div className="flex items-center gap-1.5">
           <span className="shrink-0 font-semibold whitespace-nowrap">{course ? courseCode(course) : "…"}</span>
+          {/* Real spaces between the text pieces (flex layout ignores them visually): assistive tech and axe join the visible text without them ("EE 21154 crTitle"), so a label that starts with the visible text could never match (WCAG 2.5.3). */}
+          {" "}
           {lock === "locked" && <LockIcon className="shrink-0 text-text-tertiary" size={12} aria-label="Locked" />}
           {issues && issues.length > 0 && (
             <span className={cn("shrink-0", issuesTone(issues))}>
@@ -86,8 +88,10 @@ export function CourseCardView({ course, lock, dragging, issues, elective, color
             </span>
           )}
           {elective && <span className={cn(ELECTIVE_CHIP, "min-w-0 shrink truncate")}>Elective</span>}
+          {" "}
           <span className={cn("ml-auto shrink-0 whitespace-nowrap text-micro text-text-secondary", narrow.creditsRow1(elective))}>{course ? `${formatCredits(course.credits)} cr` : ""}</span>
         </div>
+        {" "}
         {course &&
           (height >= 52 ? (
             <span className={cn("text-micro text-text-secondary", wrapTitle ? "line-clamp-2" : "truncate")} title={wrapTitle ? undefined : course.title}>

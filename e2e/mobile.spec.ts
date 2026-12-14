@@ -57,7 +57,7 @@ test("mobile: a semester's workload tip opens on tap and closes on a second tap 
   await expect(popup).toHaveCount(0);
 });
 
-// 812x375 is phone landscape (#176): the desktop sidebar layout, so the toolbar wraps below `lg` too.
+// 812x375 is phone landscape (#176): the desktop sidebar layout, but short, so the header is compact like a phone's (More menu).
 for (const [width, height] of [[320, 812], [375, 812], [414, 812], [812, 375]]) {
   test(`mobile: every plan action fits at ${width}x${height} without sideways scroll (#147, #176)`, async ({ stubbed: page }) => {
     await page.setViewportSize({ width, height });
@@ -70,8 +70,8 @@ for (const [width, height] of [[320, 812], [375, 812], [414, 812], [812, 375]]) 
     const autofill = (await page.getByRole("button", { name: "Autofill my plan" }).boundingBox())!;
     if (width < 768) expect(autofill.y).toBeGreaterThanOrEqual(title.y + title.height);
     await expect(actions).toBeVisible();
-    // Below 768px Export PDF and Catalog updates live in the "More" menu; the desktop layout (812x375) shows them.
-    const phone = width < 768;
+    // Narrow (< 768px) or short (< 560px) windows keep Export PDF and Catalog updates in the "More" menu.
+    const phone = width < 768 || height < 560;
     const targets = [
       actions.getByRole("button", { name: "Autofill my plan" }),
       actions.getByRole("button", { name: "Share snapshot" }),
@@ -335,3 +335,143 @@ test("mobile: stacked remove-program buttons never steal each other's taps (#272
   const failures = await railOverlaps(page);
   expect(failures).toEqual([]);
 });
+
+/**
+ * Hit area of a card control: its ::after box, and that points inside it land on the control.
+ * `end`: the info button, 44x44, anchored to the card edge (2px past the control on the right, the rest to its left).
+ * `arrow`: a ‹ › arrow, 44px wide (its own 24px + 20px sideways) and 24px tall, with the pill lifted so it ends 3px (half the gap)
+ * below the card: anything lower covers the next card's top (review of #274).
+ */
+const hitArea = (el: Element, mode: string) => {
+  const b = el.getBoundingClientRect();
+  const at = (dx: number, dy: number) => {
+    const e = document.elementFromPoint(b.left + b.width / 2 + dx, b.top + b.height / 2 + dy);
+    return Boolean(e && el.contains(e));
+  };
+  const after = getComputedStyle(el, "::after");
+  const want = mode === "end" ? ["44px", "44px"] : ["44px", "24px"];
+  const pts = mode === "end" ? [at(1, 0), at(-19, 0), at(-29, 0), at(0, 21), at(0, -21)] : [at(0, 0), at(0, 11), at(0, -11)];
+  return { box: [Math.round(b.width), Math.round(b.height)], pts, after: [after.width, after.height], ok: pts.every(Boolean) && after.width === want[0] && after.height === want[1] };
+};
+
+test("mobile: a course card's info button has a 44px touch target", async ({ stubbed: page }) => {
+  // UI audit S4 (Hadi's Claude, 2026-12-14): 24px controls are fine for a pointer, too small for a finger.
+  await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+  const info = page.getByRole("button", { name: "Course details for CSCI 2041" });
+  await expect(info).toBeVisible();
+  expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+  const r = await info.evaluate(hitArea, "end");
+  expect(r.box).toEqual([24, 24]); // the control itself does not grow
+  expect(r.ok).toBe(true);
+});
+
+test.describe("touch tablet (1024 wide, not phone layout)", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
+  test("the ‹ › arrows are 44px wide and the info button 44x44, inside the card", async ({ stubbed: page }) => {
+    await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+    const arrows = semester(page, fall).getByRole("button", { name: /^CSCI 2041: (Move|No )/ });
+    await expect(arrows).toHaveCount(2);
+    // CSCI 2041 is offered in the fall only: ‹ has no earlier term and is disabled, › is enabled. The enabled one has the box.
+    const later = semester(page, fall).getByRole("button", { name: /^CSCI 2041: Move later/ });
+    expect((await later.evaluate(hitArea, "arrow")).ok).toBe(true);
+    expect((await semester(page, fall).getByRole("button", { name: "Course details for CSCI 2041" }).evaluate(hitArea, "end")).ok).toBe(true);
+  });
+
+  test("touch boxes never sit over the card face, and a disabled arrow takes no tap", async ({ stubbed: page }) => {
+    await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+    const section = semester(page, fall);
+    const cardBtn = section.locator("[data-course-card]");
+    await expect(cardBtn).toBeVisible();
+    const earlier = section.getByRole("button", { name: /^CSCI 2041: No earlier/ });
+    const later = section.getByRole("button", { name: /^CSCI 2041: Move later/ });
+    await expect(earlier).toBeDisabled();
+    const r = await page.evaluate(() => {
+      const card = document.querySelector("[data-course-card]") as HTMLElement;
+      const li = card.closest("li")!;
+      const b = card.getBoundingClientRect();
+      const who = (x: number, y: number) => {
+        const e = document.elementFromPoint(x, y);
+        return e === card || card.contains(e) ? "card" : e?.closest("button")?.getAttribute("aria-label") ?? e?.tagName ?? "nothing";
+      };
+      const cx = b.left + b.width / 2;
+      const cy = b.top + b.height / 2;
+      // The info button's own corner (right ~42px) is its touch box; the arrows' pill straddles the bottom edge at the centre.
+      const face = {
+        // Second row (the title): the first row can carry the warning and Elective tips, which are real controls.
+        "centre of the card face": who(cx, b.top + b.height * 0.55),
+        "10px in from the left": who(b.left + 10, cy),
+        "10px in from the top": who(b.left + b.width * 0.2, b.top + 10),
+        "10px in from the bottom, left quarter": who(b.left + b.width * 0.2, b.bottom - 10),
+        "10px in from the bottom, right quarter": who(b.left + b.width * 0.75, b.bottom - 10),
+        "50px in from the right": who(b.right - 50, cy),
+      };
+      const centre = (label: string) => {
+        const el = li.querySelector(`button[aria-label^="${label}"]`) as HTMLElement;
+        const r = el.getBoundingClientRect();
+        return who(r.left + r.width / 2, r.top + r.height / 2);
+      };
+      return { face, later: centre("CSCI 2041: Move later"), earlier: centre("CSCI 2041: No earlier"), info: centre("Course details for CSCI 2041") };
+    });
+    for (const [where, hit] of Object.entries(r.face)) expect(hit, where).toBe("card");
+    expect(r.later).toMatch(/^CSCI 2041: Move later/);
+    expect(r.info).toBe("Course details for CSCI 2041");
+    // The disabled ‹ takes no tap: whatever is under it gets it (the card or the pill), never the disabled button.
+    expect(r.earlier).not.toMatch(/No earlier/);
+    await expect(later).toBeEnabled();
+  });
+});
+
+/**
+ * Sweeps every point (3px grid) of every card face in view and returns those that land on a DIFFERENT card's control
+ * (an arrow's touch box reaching into the next card, say). A card's own controls over its own face are fine and have
+ * their own tests. Two scroll positions.
+ */
+async function stolenTaps(page: import("@playwright/test").Page) {
+  const out = { stolen: 0, total: 0, withArrows: 0, sample: [] as string[] };
+  for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
+    await page.locator("main").evaluate((el, f) => el.scrollTo(0, (el.scrollHeight - el.clientHeight) * f), frac);
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const res = { stolen: 0, total: 0, withArrows: 0, sample: [] as string[] };
+      const vh = innerHeight;
+      const header = document.querySelector("[data-plan-header]")?.getBoundingClientRect();
+      for (const card of document.querySelectorAll<HTMLElement>("li[data-no-select] > button:first-child")) {
+        const own = card.closest("li");
+        const b = card.getBoundingClientRect();
+        if (b.top < 60 || b.bottom > vh - 2 || (header && b.top < header.bottom + 2)) continue; // fully in view, clear of the pinned header
+        if (own?.querySelector('button[aria-label*=" Move "], button[aria-label*=": No "]')) res.withArrows++;
+        for (let y = b.top + 1; y < b.bottom - 1; y += 3)
+          for (let x = b.left + 1; x < b.right - 1; x += 3) {
+            res.total++;
+            const e = document.elementFromPoint(x, y);
+            const li = e?.closest("li");
+            if (li && li !== own && li.hasAttribute("data-no-select")) {
+              res.stolen++;
+              if (res.sample.length < 4) res.sample.push(`${card.getAttribute("aria-label")?.slice(0, 24)} @${Math.round(x - b.left)},${Math.round(y - b.top)} -> ${e?.closest("button")?.getAttribute("aria-label")?.slice(0, 40)}`);
+            }
+          }
+      }
+      return res;
+    });
+    out.stolen += r.stolen;
+    out.total += r.total;
+    out.withArrows += r.withArrows;
+    out.sample.push(...r.sample);
+  }
+  return out;
+}
+
+for (const width of [375, 768, 1024]) {
+  test.describe(`touch ${width}`, () => {
+    test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true });
+    test(`no card's controls cover another card's face at ${width} (heavy plan)`, async ({ stubbed: page }) => {
+      await openHeavy(page, await heavy1());
+      await expect(page.locator("li[data-no-select] > button:first-child").first()).toBeVisible();
+      expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+      const r = await stolenTaps(page);
+      expect(r.total, "cards were swept").toBeGreaterThan(500);
+      if (width >= 768) expect(r.withArrows, "cards with arrows (unlocked terms) were swept").toBeGreaterThan(5);
+      expect(r.sample, `${r.stolen} of ${r.total} face points land on another card's control`).toEqual([]);
+    });
+  });
+}

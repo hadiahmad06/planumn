@@ -102,7 +102,7 @@ test("Enter on a card opens its preview; Shift+Space starts a keyboard drag with
 test("card accessible name carries code, credits and title", async ({ stubbed: page }) => {
   await openSeeded(page, seededPlan({ [fall]: [course.id] }));
   const name = await card(page, fall, course).getAttribute("aria-label");
-  expect(name).toMatch(new RegExp(`^${course.code}.*\\d+ cr, ${course.title}`));
+  expect(name).toMatch(new RegExp(`^${course.code}.*\\d+ cr ${course.title}`));
 });
 
 test.describe("375px targets", () => {

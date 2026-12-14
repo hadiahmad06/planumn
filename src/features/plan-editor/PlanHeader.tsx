@@ -4,9 +4,9 @@ import { plural } from "@/domain/plural";
 import { flushSync } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/Button";
-import { AlertIcon, BrowserIcon, DotsIcon, HistoryIcon, DownloadIcon, SettingsIcon } from "@/components/ui/icons";
+import { AlertIcon, BrowserIcon, DotsIcon, HistoryIcon, DownloadIcon, SettingsIcon, ShareIcon } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/Menu";
-import { useIsMobile } from "@/hooks/useIsMobile";
+import { useCompactHeader } from "@/hooks/useCompactHeader";
 import { CatalogUpdates } from "@/features/catalog-changes/CatalogUpdates";
 import { ExportPlanButton, ExportStatus, useExportPlan } from "@/features/export/ExportPlanButton";
 import type { Plan } from "@/domain/plan";
@@ -60,15 +60,18 @@ function EditableTitle({ title, condensed }: { title: string; condensed?: boolea
 /**
  * Plan header (Hadi's Claude). Three tiers: the one primary action (Autofill), secondary actions (Share,
  * Export PDF), and a status cluster (progress, plan check, catalog updates, view) beside a muted line
- * under the title with the course count and save status. Below 768px Export PDF and Catalog updates
- * move into a "More" menu so the schedule stays above the fold.
+ * under the title with the course count and save status. When the window is narrow (< 768px) or short (< 560px,
+ * e.g. 200 % zoom) Export PDF and Catalog updates move into a "More" menu, which also holds Plan check, the
+ * requirements count and View, so the schedule stays above the fold and nothing is out of reach.
  */
 export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode }) {
   const courseCount = plan.semesters.reduce((n, s) => n + s.courses.length, 0);
   const slotCount = plan.semesters.reduce((n, s) => n + (s.placeholders?.length ?? 0), 0);
-  const mobile = useIsMobile();
+  // Narrow or short: the More menu and the scrolling status row (see useCompactHeader).
+  const compact = useCompactHeader();
   const exporter = useExportPlan();
   const [catalogRequest, setCatalogRequest] = useState(0);
+  const [shareRequest, setShareRequest] = useState(0);
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const inBrowser = isLocalPlanId(plan.id);
   const signedIn = useAuthStore((s) => Boolean(s.user));
@@ -78,7 +81,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
   const [checkOpen, setCheckOpen] = useState(false);
   const statusRef = useRef<HTMLDivElement>(null);
   const { met, total } = useAudit(plan);
-  // Phones: the chip row scrolls away, so the More menu brings the requirements count and View back into reach.
+  // Narrow or short windows: the chip row scrolls away, so the More menu brings the requirements count and View back into reach.
   // The row is scrolled to sit below the header's tallest height (+8), so it is clear whether the header ends
   // up condensed or expanded (scrollIntoView aimed at the condensed height, then the header grew over the row).
   // Focus is applied when the menu has finished closing (Menu's onCloseAutoFocus), not here, or Radix's
@@ -113,7 +116,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
       <div className="flex flex-wrap items-center gap-2 max-lg:max-w-full" role="group" aria-label="Plan status">
         <ProgressWidget plan={plan} />
         <HealthPanel plan={plan} open={checkOpen} onOpenChange={setCheckOpen} />
-        {!mobile && <CatalogUpdates />}
+        {!compact && <CatalogUpdates />}
         {/* L21: opt-in APAS overlay (flag-gated, shown only with the extension installed). */}
         <SendPlanButton plan={plan} />
         <ViewOptions />
@@ -142,7 +145,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
           <div className="flex min-w-[19rem] flex-1 flex-col gap-0.5 max-sm:min-w-0 max-sm:basis-full">
             <div className={cn("flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1", stuck && "max-sm:flex-row max-sm:items-center")}>
               <EditableTitle title={plan.title} condensed={stuck} />
-              {inBrowser && !(stuck && mobile) && (
+              {inBrowser && !(stuck && compact) && (
                 // Neutral on purpose: being stored in the browser is a normal state, not an error.
                 <InfoTip
                   content={`Only saved in this browser. Clearing browser data or using another browser or device won't have it. ${signedIn ? "Back it up to your account." : "Sign in to back it up."}`}
@@ -166,8 +169,9 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
             {/* B24: suggest courses for the remaining semesters (review first). */}
             <AutofillButton plan={plan} />
             {/* B15 editor action (Ishaan's Claude): guests and saved plans alike can share a snapshot. */}
-            {!(stuck && mobile) && <SharePlanButton plan={plan} compact />}
-            {mobile ? (
+            {/* Stuck and compact: no room for the button, so Share moves into More (the dialog stays mounted here). */}
+            <SharePlanButton plan={plan} compact hideTrigger={stuck && compact} openRequest={shareRequest} />
+            {compact ? (
               <>
                 <Menu
                   onCloseAutoFocus={focusPending}
@@ -177,6 +181,11 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
                     </button>
                   }
                 >
+                  {stuck && (
+                    <MenuItem onSelect={() => setShareRequest((n) => n + 1)}>
+                      <span className="flex items-center gap-2"><ShareIcon /> Share snapshot</span>
+                    </MenuItem>
+                  )}
                   <MenuItem onSelect={() => void exporter.download()} disabled={exporter.pending || !exporter.plan}>
                     <span className="flex items-center gap-2"><DownloadIcon /> {exporter.pending ? "Preparing PDF…" : "Export PDF"}</span>
                   </MenuItem>
@@ -215,12 +224,12 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
           </div>
         </div>
         <ExportStatus exporter={exporter} />
-        {!mobile && statusRow}
+        {!compact && statusRow}
         {/* Desktop: the "only saved in your browser" banner folds away while stuck (it is back at the top); the title chip still says so. */}
-        {!mobile && <div className={cn("empty:hidden", stuck && "hidden")}>{banner}</div>}
+        {!compact && <div className={cn("empty:hidden", stuck && "hidden")}>{banner}</div>}
       </div>
-      {mobile && <div ref={statusRef} className="-mt-5">{statusRow}</div>}
-      {mobile && banner}
+      {compact && <div ref={statusRef} className="-mt-5">{statusRow}</div>}
+      {compact && banner}
     </>
   );
 }

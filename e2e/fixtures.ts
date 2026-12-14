@@ -225,7 +225,7 @@ export function semester(page: Page, term: TermCode) {
 
 /** A planned course card inside a semester. */
 export function card(page: Page, term: TermCode, course: (typeof COURSES)[keyof typeof COURSES]) {
-  return semester(page, term).getByRole("button", { name: new RegExp(`^${course.code}, (Elective, )?[\\d.]+(-[\\d.]+)? cr, `) });
+  return semester(page, term).getByRole("button", { name: new RegExp(`^${course.code} (Elective )?[\\d.]+(-[\\d.]+)? cr `) });
 }
 
 export const test = base.extend<{ stubbed: Page }, { noSupabaseProject: void }>({

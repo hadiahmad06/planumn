@@ -23,6 +23,7 @@ import { plannedId, type DragData } from "./dnd";
 import { useDisplaySettings, type ColorKey } from "./displaySettings";
 import { hoverCourse, planActions, usePlanStore } from "./store";
 import { moveFullLabel, moveTargets, moveTo } from "./moveCourse";
+import { TOUCH_HIT_ARROW, TOUCH_HIT_END } from "./touchHit";
 
 const NO_PROGRAMS: string[] = [];
 
@@ -94,7 +95,7 @@ function CourseInfoButton({ code, elective, dragging, compact, onOpen }: { code:
       }}
       aria-label={`Course details for ${code}`}
       title="Course details"
-      className={cn("absolute top-1/2 right-1.5 z-10 size-6 -translate-y-1/2 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none", (compact ? COMPACT : NARROW).infoShown(elective))}
+      className={cn(TOUCH_HIT_END, "absolute top-1/2 right-1.5 z-10 size-6 -translate-y-1/2 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none", (compact ? COMPACT : NARROW).infoShown(elective))}
     >
       <InfoIcon size={16} />
     </button>
@@ -165,9 +166,12 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
   });
   const hiddenSeasons = useDisplaySettings((s) => s.hiddenSeasons);
   const actions = courseActions(term, planned, course, hiddenSeasons, compact ? "prior" : undefined);
-  // Label-in-name (WCAG 2.5.3): starts with the visible text, in visible order (code, Elective, credits, title).
+  // Label-in-name (WCAG 2.5.3): starts with the visible text, in visible order, with no punctuation of its own:
+  // "EE 2361 4 cr Introduction to Microcontrollers" (Elective sits after the code). The "·" the narrow layout draws
+  // between credits and title is not in the label, so the same label matches both layouts. The warning and lock
+  // state follow it, so speech input ("click EE 2361") and screen readers both work.
   const label = course
-    ? `${courseCode(course)}${elective ? ", Elective" : ""}, ${formatCredits(course.credits)} cr, ${course.title}${issues && issues.length > 0 ? `. Warning: ${issues.map((i) => i.message).join("; ")}` : ""}${locked ? `, ${lockWording(lockPhase(term, new Date(), compact ? "prior" : undefined)).locked.toLowerCase()}` : ""}`
+    ? `${courseCode(course)}${elective ? " Elective" : ""} ${formatCredits(course.credits)} cr ${course.title}${issues && issues.length > 0 ? `. Warning: ${issues.map((i) => i.message).join("; ")}` : ""}${locked ? `, ${lockWording(lockPhase(term, new Date(), compact ? "prior" : undefined)).locked.toLowerCase()}` : ""}`
     : "Course";
   const code = course ? courseCode(course) : "Course";
   // Re-render when the plan or this course's details change, so the arrows' targets stay current.
@@ -237,7 +241,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
         {course && <CourseInfoButton code={code} elective={elective} dragging={isDragging} compact={compact} onOpen={() => openPreview(planned.id)} />}
         {!locked && (
           // ‹ › snap to the previous / next term the course is offered in (Hadi, 2026-10-27).
-          <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex">
+          <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex [@media(pointer:coarse)]:-bottom-[3px] [@media(pointer:coarse)]:overflow-visible">
             {(["earlier", "later"] as const).map((dir) => {
               const target = targets[dir];
               return (
@@ -249,7 +253,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
                   onClick={() => target && moveTo(term, planned.id, target, code)}
                   aria-label={`${code}: ${moveFullLabel(dir, target)}`}
                   title={moveFullLabel(dir, target)}
-                  className="flex h-6 min-w-6 items-center justify-center px-1 text-micro text-text-secondary hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
+                  className={cn(TOUCH_HIT_ARROW[dir], "relative flex h-6 min-w-6 items-center justify-center px-1 text-micro [@media(pointer:coarse)]:rounded-full text-text-secondary hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary")}
                 >
                   {dir === "earlier" ? "‹" : "›"}
                 </button>

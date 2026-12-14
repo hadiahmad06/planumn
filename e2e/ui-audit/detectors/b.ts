@@ -217,6 +217,9 @@ export const detect: Detector = async (page: Page, cell: Cell): Promise<Finding[
   const editor = cell.page === "editor";
   if (state.scroller === "rail") return [];
   const probes = editor ? await probeControls(page) : [];
+  // More exists in a narrow (< 768px) or short (< 560px) window, measured on the real viewport (a 200 % zoom cell is half its nominal width).
+  const vp = page.viewportSize();
+  const compact = !vp || vp.width < 768 || vp.height < 560;
   let more: string[] | null | undefined;
   for (const p of probes) {
     if (p.ok) continue;
@@ -225,7 +228,7 @@ export const detect: Detector = async (page: Page, cell: Cell): Promise<Finding[
       continue;
     }
     const inMore = IN_MORE[p.key];
-    if (inMore && cell.width < 768) {
+    if (inMore && compact) {
       more ??= await moreItems(page);
       if (more?.some((t) => inMore.test(t))) continue;
     }
@@ -243,7 +246,7 @@ export const detect: Detector = async (page: Page, cell: Cell): Promise<Finding[
     await run("View", clickAt(point("view")));
     await run("Plan check", clickAt(point("check")));
     await run("Share", () => clickCentre(page, 'button[aria-label="Share snapshot"]'));
-    if (cell.width < 768) await run("More", () => clickCentre(page, 'button[aria-label="More plan actions"]'));
+    if (compact) await run("More", () => clickCentre(page, 'button[aria-label="More plan actions"]'));
     await run("Course menu", () => clickCentre(page, "[data-course-card]", "right"));
     await run("Course preview", async () => (await clickCentre(page, 'button[aria-label^="Course details for"]')) || clickCentre(page, "[data-course-card]"));
   }
