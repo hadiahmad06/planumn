@@ -121,10 +121,16 @@ function SeasonGrid({ plan, years, seasons, issues }: { plan: Plan; years: YearG
   return (
     // `relative`: this scroller must be the containing block of everything absolutely positioned inside it (the
     // sr-only text of every workload tip, say). Otherwise that text is placed against <main> and widens it (#223, #242).
-    // Focus moves the scroller sideways to the focused control (the browser's own scroll leaves it half cut off).
+    // Keyboard focus moves the scroller sideways to the focused control (the browser's own scroll leaves it half cut
+    // off). Only for keyboard focus (:focus-visible), so a click never shifts the grid under the pointer, and only for
+    // elements really inside the scroller: React focus events bubble out of portals (context menus, popovers).
     <div
       className="relative scroll-px-3 overflow-x-auto pb-2"
-      onFocus={(e) => e.target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" })}
+      onFocus={(e) => {
+        const t = e.target;
+        if (!e.currentTarget.contains(t) || !t.matches(":focus-visible")) return;
+        t.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
+      }}
     >
       <div className="grid gap-3" style={{ gridTemplateColumns: `5rem repeat(${years.length}, minmax(13rem, 1fr))` }}>
         <span />

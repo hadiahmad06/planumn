@@ -228,5 +228,6 @@ test.describe("phone 375x667, long plan scrolled to the bottom", () => {
     // Escape closes it and focus returns to the chip.
     await page.keyboard.press("Escape");
     await expect(popup).toHaveCount(0);
+    await expect(chip).toBeFocused();
   });
 });

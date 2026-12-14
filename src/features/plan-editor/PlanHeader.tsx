@@ -111,7 +111,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <div className="flex flex-wrap items-center gap-2 max-lg:max-w-full" role="group" aria-label="Plan status">
         <ProgressWidget plan={plan} />
-        <HealthPanel plan={plan} open={mobile ? checkOpen : undefined} onOpenChange={mobile ? setCheckOpen : undefined} />
+        <HealthPanel plan={plan} open={checkOpen} onOpenChange={setCheckOpen} />
         {!mobile && <CatalogUpdates />}
         {/* L21: opt-in APAS overlay (flag-gated, shown only with the extension installed). */}
         <SendPlanButton plan={plan} />
