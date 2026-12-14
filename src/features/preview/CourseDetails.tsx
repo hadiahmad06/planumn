@@ -59,6 +59,8 @@ function Description({ text, alwaysOpen }: { text: string; alwaysOpen: boolean }
       )}
       <div
         id={id}
+        // Lets PreviewLayer reserve room for the opened text, so opening it never moves the panel.
+        data-preview-grow={alwaysOpen ? undefined : ""}
         className={cn(
           "grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none",
           open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",

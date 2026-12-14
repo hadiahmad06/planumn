@@ -104,7 +104,7 @@ function PreviewPanel({
       }
     }
     const rect = element.getBoundingClientRect();
-    setPosition(farthestCorner(box, rect.width, rect.height, window.innerWidth, window.innerHeight, temporary ? 0 : index));
+    setPosition(farthestCorner(box, rect.width, fullHeight(element), window.innerWidth, window.innerHeight, temporary ? 0 : index));
     setPlaced(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- placement is decided once, when the panel opens
   }, [width]);
@@ -115,14 +115,13 @@ function PreviewPanel({
     const clamp = () =>
       setPosition((p) => {
         const rect = element.getBoundingClientRect();
-        // Growing (the description opening on hover) must never move the panel: that would shift
-        // every button in it under the pointer (Hadi, 2026-12-14). So only the panel's top 120px has
-        // to stay on screen here; extra height scrolls inside the panel (see maxHeight below).
+        // Clamp with the fully open height: the course loading in can still move the panel, but the
+        // description opening (same full height) never does. See fullHeight.
         const next = clampPanel(
           p.x,
           p.y,
           rect.width,
-          Math.min(rect.height, 120),
+          fullHeight(element),
           window.innerWidth,
           window.innerHeight,
         );
@@ -139,13 +138,13 @@ function PreviewPanel({
 
   function move(x: number, y: number) {
     const rect = panel.current?.getBoundingClientRect();
-    if (rect)
+    if (rect && panel.current)
       setPosition(
         clampPanel(
           x,
           y,
           rect.width,
-          rect.height,
+          fullHeight(panel.current),
           window.innerWidth,
           window.innerHeight,
         ),
@@ -207,8 +206,7 @@ function PreviewPanel({
         left: position.x,
         top: position.y,
         zIndex: 100 + index,
-        // Grow down to the viewport's bottom edge, then scroll inside; the top edge stays put.
-        maxHeight: `calc(100dvh - ${position.y + 8}px)`,
+        maxHeight: "calc(100dvh - 16px)",
         visibility: placed ? undefined : "hidden",
         ...(width !== null ? { width } : {}),
       }}
@@ -308,6 +306,21 @@ function PreviewPanel({
       )}
     </div>
   );
+}
+
+
+/**
+ * The panel's height with every collapsible section open (Hadi, 2026-12-14). Placement and clamping
+ * use this, so opening the description never moves the panel (which would shift its buttons under
+ * the pointer) and the opened text always fits on screen. Sections opt in with `data-preview-grow`.
+ */
+function fullHeight(element: HTMLElement) {
+  let height = element.getBoundingClientRect().height;
+  element.querySelectorAll<HTMLElement>("[data-preview-grow]").forEach((region) => {
+    const content = region.firstElementChild as HTMLElement | null;
+    if (content) height += Math.max(0, content.scrollHeight - region.getBoundingClientRect().height);
+  });
+  return height;
 }
 
 export function PreviewLayer() {
