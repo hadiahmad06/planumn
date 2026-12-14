@@ -11,7 +11,7 @@ import { PrereqChain } from "@/features/unlocks/PrereqChain";
 import { planActions } from "@/features/plan-editor/store";
 import { useDisplaySettings } from "@/features/plan-editor/displaySettings";
 import { cn } from "@/components/ui/cn";
-import { loadProgram, usePrograms } from "./programStore";
+import { canRetryProgram, loadProgram, usePrograms } from "./programStore";
 import { programName } from "./programOptions";
 import { apasPairIndex } from "@/domain/apasCompare";
 import { AdmissionChecklist } from "./AdmissionChecklist";
@@ -26,7 +26,7 @@ import { useApasComparisons } from "./useApasComparison";
 import { useAudit } from "./useAudit";
 
 /** Tools strip buttons: quiet bordered chips with an accent icon, so the strip reads as a toolset, not as calls to action. */
-const TOOL = "gap-1.5! border-border-strong! bg-surface! hover:bg-sunken! hover:border-accent! px-2.5! text-text-primary! [&_svg]:text-accent";
+const TOOL = "hit-area gap-1.5! border-border-strong! bg-surface! hover:bg-sunken! hover:border-accent! px-2.5! text-text-primary! [&_svg]:text-accent";
 
 /** Searchable text of a rule: its name, notes, and listed course codes/titles (not JSON keys or ids). */
 function ruleText(rule: Rule): string[] {
@@ -75,7 +75,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
           {plan.programs.map((id) => (
             <span key={id} className="flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pr-0.5 pl-3 text-[13px] text-accent">
               {programName(id)}
-              <button type="button" onClick={() => planActions.removeProgram(id)} aria-label={`Remove ${programName(id)}`} className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
+              <button type="button" onClick={() => planActions.removeProgram(id)} aria-label={`Remove ${programName(id)}`} className="hit-area inline-flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
                 <CloseIcon size={12} />
               </button>
             </span>
@@ -87,7 +87,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
       {/* Tools: the finders further down the rail, one click away (scroll to, expand and focus them). */}
       <div className="flex flex-col gap-1.5" role="group" aria-label="Planning tools">
         <h2 className="text-micro font-semibold tracking-wide text-text-secondary uppercase">Tools</h2>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5 pointer-coarse:gap-3">
           <Button variant="ghost" size="sm" className={TOOL} icon={<CompassIcon />} onClick={() => openRailTool("minors")}>
             Find a minor
           </Button>
@@ -111,7 +111,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
             aria-label="Filter requirements"
             className="w-full rounded-full border border-border bg-surface px-3 py-1.5 outline-none placeholder:text-text-tertiary focus:border-accent"
           />
-          <label className="flex items-center gap-2 text-micro text-text-secondary max-lg:min-h-6">
+          <label className="flex items-center gap-2 text-micro text-text-secondary hit-area pointer-coarse:min-h-11">
             <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} className="accent-accent" />
             Hide completed requirements
           </label>
@@ -144,7 +144,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
                   aria-disabled={filtering || undefined}
                   title={filtering ? "Clear the filter to collapse this program" : undefined}
                   aria-controls={bodyId}
-                  className="-ml-1 flex min-h-6 w-full cursor-pointer items-baseline gap-1.5 rounded-row px-1 text-left font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+                  className="hit-area -ml-1 flex min-h-6 w-full cursor-pointer items-baseline gap-1.5 rounded-row px-1 text-left font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   <span aria-hidden className={cn("inline-block shrink-0 text-micro text-text-tertiary transition-transform", !collapsed && "rotate-90")}>
                     ▶
@@ -166,7 +166,7 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
                 href={result.program.samplePlanUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="-mt-1 self-start text-micro text-accent underline"
+                className="hit-area -mt-1 self-start text-micro text-accent underline"
                 title="The department's suggested semester-by-semester plan on UMN's sample plan site. Opens in a new tab."
               >
                 Sample four-year plan (UMN) ↗
@@ -175,10 +175,22 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
             {(!entry || entry.status === "loading") && <RequirementRowsSkeleton programId={id} />}
             {entry?.status === "error" && (
               <p className="text-danger">
-                {entry.message}{" "}
-                <button type="button" onClick={() => void loadProgram(id, true)} className="underline">
-                  Retry
-                </button>
+                {entry.http === 404 ? (
+                  // A 404 repeats on retry, and the bare "Program not found" didn't say which program (UI audit #267 R4).
+                  <>
+                    {programName(id) === id ? `Program ${id}` : programName(id)} isn&apos;t in this catalog year, so its requirements can&apos;t be shown. Remove it with the × above, or pick another program.
+                  </>
+                ) : (
+                  <>{entry.message}</>
+                )}
+                {canRetryProgram(entry) && (
+                  <>
+                    {" "}
+                    <button type="button" onClick={() => void loadProgram(id, true)} className="underline hit-area">
+                      Retry
+                    </button>
+                  </>
+                )}
               </p>
             )}
             {compared && <ApasProgramSummary audit={compared.audit} comparison={compared.comparison} />}

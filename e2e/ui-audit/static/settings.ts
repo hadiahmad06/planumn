@@ -96,6 +96,11 @@ export const INVENTORY: Setting[] = [
     expected: [{ where: "View popover", why: "No \"collapse all programs\" anywhere; with two majors and a minor a student collapses each one by hand on every plan (the setting is shared across plans, which the UI never says)." }],
   },
   {
+    id: "openTools", name: "Open / collapse a rail tool (Double-dip finder, Liberal Education coverage, Prerequisite chain, Minor finder)", storage: "display-settings store (`openTools`)", persists: true,
+    places: [{ where: "Requirements rail: each tool's heading toggle, and the Tools strip buttons (which open one)", file: "src/features/libed/LibEdCoverage.tsx", text: "Liberal Education (Twin Cities)", how: "heading button" }],
+    expected: [{ where: "View popover", why: "Tools start collapsed and the choice is remembered per browser (shared across plans), which the UI never says; no \"collapse all tools\"." }],
+  },
+  {
     id: "hideDone", name: "Hide completed requirements", storage: "component state (`useState`) in RequirementsRail", persists: false,
     places: [{ where: "Requirements rail: checkbox under the filter", file: "src/features/requirements/RequirementsRail.tsx", text: "Hide completed requirements", how: "checkbox, only with programs" }],
     expected: [{ where: "View popover / Settings", why: "It is a view preference like Hide past years, but lives only in the rail, and resets to off on every page load or plan switch." }],
@@ -164,7 +169,7 @@ export function storeFields(root: string): Array<{ field: string; setters: strin
   return data.map((field) => {
     const cap = field[0].toUpperCase() + field.slice(1);
     const stem = cap.replace(/s$/, "");
-    const own = field === "collapsedYears" ? /^(toggleYear|setCollapsedYears)$/ : field === "collapsedPrograms" ? /^toggleProgram$/ : null;
+    const own = field === "collapsedYears" ? /^(toggleYear|setCollapsedYears)$/ : field === "collapsedPrograms" ? /^toggleProgram$/ : field === "openTools" ? /^setToolOpen$/ : null;
     return { field, setters: fns.filter((f) => (own ? own.test(f) : f === "set" + cap || f === "set" + stem)) };
   });
 }

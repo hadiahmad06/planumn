@@ -195,3 +195,28 @@ body {
   outline-offset: 2px;
   border-radius: 2px;
 }
+
+/*
+ * Hadi's Claude, 2026-12-14 (UI audit #267 / #271 Q2). `hit-area`: a transparent pseudo-element that grows a small control's
+ * click target to 24x24 CSS px (WCAG 2.2 AA 2.5.8), or 44x44 under `@media (pointer: coarse)`, without moving or resizing
+ * anything drawn. Local and minimal: if a shared target-size utility lands, swap this one definition for it. Needs a parent
+ * that doesn't clip (no overflow-hidden/truncate on the element itself), and uses ::after (::before stays free).
+ */
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 24px);
+    height: max(100%, 24px);
+    transform: translate(-50%, -50%);
+  }
+  @media (pointer: coarse) {
+    &::after {
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+    }
+  }
+}

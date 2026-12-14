@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
+import { useDisplaySettings } from "@/features/plan-editor/displaySettings";
 
 /**
  * The rail's "Tools" strip (Hadi's Claude): buttons near the top that scroll to, expand and focus a finder
@@ -11,6 +12,26 @@ const EVENT = "planumn:rail-tool";
 
 export function openRailTool(tool: RailTool) {
   window.dispatchEvent(new CustomEvent<RailTool>(EVENT, { detail: tool }));
+}
+
+/** Every collapsible tool section in the rail: the three the Tools strip opens, plus Lib Ed coverage. */
+export type RailToolId = RailTool | "lib-ed";
+
+/**
+ * Open/closed state of a rail tool, remembered per browser in the display settings (like a program's collapsed list).
+ * Tools start collapsed: open, three of them filled 60-95 % of a screen each (UI audit #271 Q1, Hadi's Claude, 2026-12-14).
+ */
+export function useToolOpen(tool: RailToolId): [boolean, Dispatch<SetStateAction<boolean>>] {
+  const open = useDisplaySettings((s) => s.openTools.includes(tool));
+  const setToolOpen = useDisplaySettings((s) => s.setToolOpen);
+  const set = useCallback<Dispatch<SetStateAction<boolean>>>(
+    (next) => {
+      const current = useDisplaySettings.getState().openTools.includes(tool);
+      setToolOpen(tool, typeof next === "function" ? next(current) : next);
+    },
+    [tool, setToolOpen],
+  );
+  return [open, set];
 }
 
 /** Call in a section: returns a ref for its heading toggle; the section expands and the toggle gets focus on request. */

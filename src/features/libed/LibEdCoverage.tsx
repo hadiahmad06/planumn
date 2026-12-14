@@ -1,11 +1,11 @@
 "use client";
 
 import { plural } from "@/domain/plural";
-import { useState } from "react";
 import { courseCode } from "@/domain/course";
 import { libEdCoverage, libEdEntryText, type LibEdCoverage as Coverage, type LibEdGroup } from "@/domain/libed";
 import { plannedCourseIds, type Plan } from "@/domain/plan";
 import { cn } from "@/components/ui/cn";
+import { useToolOpen } from "@/features/requirements/railTools";
 import { useCourseCache } from "@/features/catalog/courseCache";
 import { useLibEd } from "./useLibEd";
 
@@ -49,14 +49,14 @@ function Row({ item, plan }: { item: Coverage; plan: Plan }) {
  * minimums and the upper-division WI rule depend on the admit term and are APAS's call.
  */
 export function LibEdCoverage({ plan }: { plan: Plan }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useToolOpen("lib-ed");
   const { codes, error, retry } = useLibEd(plannedCourseIds(plan));
   const result = libEdCoverage(plan, codes);
   const covered = result.coverage.filter((c) => c.courses.length > 0).length;
 
   return (
     <section className="flex flex-col gap-2 border-t border-border pt-4" aria-label="Liberal Education coverage">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left hit-area max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Liberal Education (Twin Cities)</h3>
         <span className="shrink-0 text-micro text-text-secondary">
           {covered}/{result.coverage.length} in plan{result.pending > 0 && !error ? "…" : ""}
@@ -76,7 +76,7 @@ export function LibEdCoverage({ plan }: { plan: Plan }) {
           {error && (
             <p className="text-micro text-danger">
               {error}{" "}
-              <button type="button" onClick={retry} className="underline">
+              <button type="button" onClick={retry} className="underline hit-area">
                 Retry
               </button>
             </p>

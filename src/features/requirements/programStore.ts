@@ -6,7 +6,13 @@ import type { CourseSummary } from "@/domain/course";
 import type { Program, Rule } from "@/domain/requirements";
 import { useCourseCache } from "@/features/catalog/courseCache";
 
-type Entry = { status: "loading" } | { status: "ready"; program: Program } | { status: "error"; message: string };
+type Entry = { status: "loading" } | { status: "ready"; program: Program } | { status: "error"; message: string; /** HTTP status when the server answered; absent when it could not be reached. */ http?: number };
+
+/** Retry can only help when the server may answer differently: no answer at all, a 5xx, a timeout or rate limit. A 404 or 400 will repeat. */
+export function canRetryProgram(entry: { http?: number }): boolean {
+  const s = entry.http;
+  return s == null || s >= 500 || s === 408 || s === 429;
+}
 
 interface ProgramStore {
   entries: Record<string, Entry>;
@@ -24,7 +30,7 @@ export async function loadProgram(id: string, force = false) {
     const body = await res.json().catch(() => ({ error: "Couldn't load this program. Try again." }));
     if (!res.ok) console.warn(`GET /api/programs/${id} failed: ${res.status}`);
     if (res.ok) useCourseCache.getState().putSummaries(listedSummaries(body as Program));
-    const entry: Entry = res.ok ? { status: "ready", program: body as Program } : { status: "error", message: body.error ?? "Couldn't load this program. Try again." };
+    const entry: Entry = res.ok ? { status: "ready", program: body as Program } : { status: "error", message: body.error ?? "Couldn't load this program. Try again.", http: res.status };
     useProgramStore.setState((s) => ({ entries: { ...s.entries, [id]: entry } }));
   } catch {
     useProgramStore.setState((s) => ({ entries: { ...s.entries, [id]: { status: "error", message: "Couldn't reach planu.mn. Check your connection." } } }));

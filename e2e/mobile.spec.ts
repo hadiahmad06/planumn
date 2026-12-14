@@ -1,4 +1,5 @@
 import { card, COURSES, expect, freshTerms, label, openSeeded, PROGRAM, seededPlan, semester, test, throwTestError } from "./fixtures";
+import { hitSize } from "./hitArea";
 import { heavy1, openHeavy } from "./ui-audit/fixtures";
 
 /** A3 smoke test, mobile viewport (Hadi's Claude, 2026-11-22). Runs in the "mobile" project (Pixel 7). */
@@ -230,4 +231,25 @@ test.describe("phone 375x667, long plan scrolled to the bottom", () => {
     await expect(popup).toHaveCount(0);
     await expect(chip).toBeFocused();
   });
+});
+
+test("mobile: small rail controls take a 44px tap and the tools start collapsed (#267 R1, R3; #271 Q1, Q2)", async ({ stubbed: page }) => {
+  await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
+  await page.getByRole("button", { name: /^Requirements/ }).click();
+  const toggles = ["Double-dip finder", "Liberal Education coverage", "Prerequisite chain", "Minor finder"].map((name) =>
+    page.getByRole("region", { name }).getByRole("button", { name: new RegExp(`^${name === "Liberal Education coverage" ? "Liberal Education" : name}`) }),
+  );
+  for (const t of toggles) await expect(t).toHaveAttribute("aria-expanded", "false");
+  const controls = [
+    page.getByRole("checkbox", { name: "Hide completed requirements" }),
+    page.getByRole("button", { name: `Remove ${PROGRAM.name}` }),
+    page.getByRole("button", { name: new RegExp(`^${PROGRAM.name}`) }),
+    page.getByRole("group", { name: "Planning tools" }).getByRole("button", { name: "Find a minor" }),
+    ...toggles,
+  ];
+  for (const c of controls) {
+    const { w, h, coarse } = await hitSize(c);
+    expect(coarse, "the mobile project is a touch device").toBe(true);
+    expect(Math.min(w, h), `${await c.evaluate((e) => e.getAttribute("aria-label") ?? (e.textContent?.slice(0, 30) || e.outerHTML.slice(0, 60)))}: ${w}x${h}`).toBeGreaterThanOrEqual(44);
+  }
 });

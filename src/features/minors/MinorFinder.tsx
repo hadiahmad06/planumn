@@ -6,7 +6,7 @@ import { plannedCourseIds, type Plan } from "@/domain/plan";
 import { Button } from "@/components/ui/Button";
 import { SearchIcon } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
-import { useRailTool } from "@/features/requirements/railTools";
+import { useRailTool, useToolOpen } from "@/features/requirements/railTools";
 import { planActions } from "@/features/plan-editor/store";
 
 interface MinorResult {
@@ -32,7 +32,7 @@ const SHOWN = 5;
  */
 export function MinorFinder({ plan }: { plan: Plan }) {
   const [state, setState] = useState<State>({ phase: "idle" });
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useToolOpen("minors");
   const toggleRef = useRailTool("minors", setOpen);
   const [showAll, setShowAll] = useState(false);
   const ids = plannedCourseIds(plan);
@@ -60,7 +60,7 @@ export function MinorFinder({ plan }: { plan: Plan }) {
 
   return (
     <section className="flex scroll-mt-2 flex-col gap-2 border-t border-border pt-4" aria-label="Minor finder">
-      <button ref={toggleRef} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
+      <button ref={toggleRef} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left hit-area max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Minor finder</h3>
         {state.phase === "done" && !stale && <span className="shrink-0 text-micro text-text-secondary">{state.minors.length} with overlap</span>}
         <span aria-hidden className={cn("text-micro text-text-tertiary transition-transform", open && "rotate-90")}>▶</span>
@@ -84,7 +84,7 @@ export function MinorFinder({ plan }: { plan: Plan }) {
           ) : state.phase === "error" ? (
             <p className="text-micro text-danger">
               {state.message}{" "}
-              <button type="button" onClick={() => void find()} className="underline">
+              <button type="button" onClick={() => void find()} className="underline hit-area">
                 Retry
               </button>
             </p>
@@ -109,7 +109,7 @@ export function MinorFinder({ plan }: { plan: Plan }) {
               ))}
               {state.minors.length > SHOWN && (
                 <li>
-                  <button type="button" onClick={() => setShowAll(!showAll)} className="text-micro text-accent underline">
+                  <button type="button" onClick={() => setShowAll(!showAll)} className="text-micro text-accent underline hit-area">
                     {showAll ? "Show fewer" : `Show all ${state.minors.length}`}
                   </button>
                 </li>

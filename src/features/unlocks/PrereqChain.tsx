@@ -1,12 +1,11 @@
 "use client";
 
 import { plural } from "@/domain/plural";
-import { useState } from "react";
 import { courseCode, type CourseId } from "@/domain/course";
 import { planTermLabel, type Plan } from "@/domain/plan";
 import { firstPlannedTerms, prerequisiteGraph, type UnlockCourse } from "@/domain/unlocks";
 import { cn } from "@/components/ui/cn";
-import { useRailTool } from "@/features/requirements/railTools";
+import { useRailTool, useToolOpen } from "@/features/requirements/railTools";
 import { useCourseCache } from "@/features/catalog/courseCache";
 
 /**
@@ -15,7 +14,7 @@ import { useCourseCache } from "@/features/catalog/courseCache";
  * only one of several planned options ("A or B") is never called required, and isn't on the chain.
  */
 export function PrereqChain({ plan }: { plan: Plan }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useToolOpen("prereq-chain");
   const toggleRef = useRailTool("prereq-chain", setOpen);
   const courses = useCourseCache((s) => s.courses);
   const details: Record<CourseId, UnlockCourse> = {};
@@ -28,7 +27,7 @@ export function PrereqChain({ plan }: { plan: Plan }) {
 
   return (
     <section className="flex scroll-mt-2 flex-col gap-2 border-t border-border pt-4" aria-label="Prerequisite chain">
-      <button ref={toggleRef} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left max-lg:min-h-6 max-lg:items-center">
+      <button ref={toggleRef} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-baseline gap-2 text-left hit-area max-lg:min-h-6 max-lg:items-center">
         <h3 className="min-w-0 flex-1 font-semibold">Prerequisite chain</h3>
         {criticalPath.length > 0 && <span className="shrink-0 text-micro text-text-secondary">{plural(criticalPath.length, "course")} long</span>}
         <span aria-hidden className={cn("text-micro text-text-tertiary transition-transform", open && "rotate-90")}>▶</span>

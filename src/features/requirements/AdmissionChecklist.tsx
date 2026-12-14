@@ -70,7 +70,7 @@ export function AdmissionChecklist({ plan, result }: { plan: Plan; result: Progr
             grades, your GPA or application deadlines. Your college decides admission.
           </p>
           {notes && (
-            <button type="button" onClick={() => setShowText(!showText)} aria-expanded={showText} className="self-start text-micro text-accent underline max-lg:min-h-6">
+            <button type="button" onClick={() => setShowText(!showText)} aria-expanded={showText} className="self-start text-micro text-accent underline hit-area">
               {showText ? "Hide" : "Show"} what the catalog says
             </button>
           )}
@@ -79,7 +79,7 @@ export function AdmissionChecklist({ plan, result }: { plan: Plan; result: Progr
             <ul className="flex flex-wrap gap-x-3 gap-y-1 text-micro">
               {links.map((l) => (
                 <li key={l.url}>
-                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-accent underline hit-area">
                     {l.label}
                   </a>
                 </li>

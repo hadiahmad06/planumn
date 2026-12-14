@@ -1,4 +1,4 @@
-import { InfoTip, TIP_HIT } from "@/components/ui/InfoTip";
+import { InfoTip } from "@/components/ui/InfoTip";
 import { plural } from "@/domain/plural";
 import { AlertIcon } from "@/components/ui/icons";
 import { catalogTextCheck, describeCatalogTextCheck, type CatalogTextCheck } from "@/domain/catalogTextCounting";
@@ -75,7 +75,7 @@ export function CatalogTextLabel({ mode, what, shownTitle }: { mode: CatalogText
   if (!mode.counted)
     return (
       <p className="text-text-tertiary">
-        <InfoTip content={shownTitle} className={`text-left ${TIP_HIT}`}>
+        <InfoTip content={shownTitle} className={"text-left hit-area"}>
           {catalogTextBoxLabel(false)}
         </InfoTip>
       </p>
@@ -84,7 +84,7 @@ export function CatalogTextLabel({ mode, what, shownTitle }: { mode: CatalogText
     <>
       <p className="text-text-tertiary">
         <InfoTip
-          className={`text-left ${TIP_HIT}`}
+          className={"text-left hit-area"}
           content={
           `planu.mn read ${what} from the catalog's wording. For this program it counts these readings in your progress, tentatively: ${TEMPORARY}.` +
           (mode.check ? ` ${describeCatalogTextCheck(mode.check)}.` : " This program hasn't been checked against an APAS audit.") +
@@ -105,7 +105,7 @@ export function CatalogTextLabel({ mode, what, shownTitle }: { mode: CatalogText
 export function CatalogTextBadge({ n, label, title }: { n: number; label: string; title: string }) {
   if (n <= 0) return null;
   return (
-    <InfoTip label={label} content={title} className={`inline-flex shrink-0 items-center gap-0.5 px-0.5 text-micro font-medium text-warning ${TIP_HIT}`}>
+    <InfoTip label={label} content={title} className={`inline-flex shrink-0 items-center gap-0.5 px-0.5 text-micro font-medium text-warning hit-area`}>
       <AlertIcon size={12} />
       {n}
     </InfoTip>
