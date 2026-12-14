@@ -46,3 +46,4 @@ apas-report-*.html
 /dist/
 .vinext/
 .wrangler/
+e2e/ui-audit/out/
