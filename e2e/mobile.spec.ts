@@ -334,6 +334,7 @@ test("mobile: stacked remove-program buttons never steal each other's taps (#272
   await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(4);
   const failures = await railOverlaps(page);
   expect(failures).toEqual([]);
+});
 
 /**
  * Hit area of a card control: its ::after box, and that points inside it land on the control.
