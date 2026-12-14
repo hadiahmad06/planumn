@@ -128,6 +128,15 @@ test.describe("prior credit grid at 375", () => {
   });
 });
 
+test("the prior card's menu has no Register item, only placeholder and remove", async ({ stubbed: page }) => {
+  await openSeeded(page, priorPlan());
+  await prior(page).getByRole("button", { name: `${PRIOR} options` }).click();
+  await expect(page.getByRole("menuitem", { name: "Add placeholder…" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: `Remove ${PRIOR}` })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Register/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem")).toHaveCount(2);
+});
+
 test("no prior semester: the add entry is still offered", async ({ stubbed: page }) => {
   await openSeeded(page, seededPlan({}));
   await page.getByRole("button", { name: "Add AP, IB or transfer credit" }).click();

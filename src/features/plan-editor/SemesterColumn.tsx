@@ -120,7 +120,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
             </button>
           }
         >
-          <MenuItem onSelect={() => setRegistering(true)}>Register for this semester…</MenuItem>
+          {!prior && <MenuItem onSelect={() => setRegistering(true)}>Register for this semester…</MenuItem>}
           <MenuItem onSelect={() => setAddingSlot(true)}>Add placeholder…</MenuItem>
           {!prior && SEMESTER_KINDS.filter((k) => k.kind !== semester.kind).map((k) => (
             <MenuItem key={k.kind} onSelect={() => planActions.setSemesterKind(semester.index, k.kind)}>
