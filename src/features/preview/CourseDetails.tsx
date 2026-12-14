@@ -5,6 +5,7 @@ import type { CourseDetails as Details } from "@/domain/course";
 import { courseCode, formatCredits } from "@/domain/course";
 import { limitedHistoryLabel, offeringHistory, offeringNote, seenSeasons } from "@/domain/health";
 import { TWIN_CITIES_LIBED } from "@/domain/libed";
+import { planTermLabel } from "@/domain/plan";
 import { termLabel } from "@/domain/terms";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
 import { cn } from "@/components/ui/cn";
@@ -124,7 +125,7 @@ function PlanStatus({ course }: { course: Details }) {
   const locked = terms.every((s) => s.courses.find((c) => c.id === course.id)?.lock === "locked");
   return (
     <div className="flex flex-wrap items-center gap-2 text-micro">
-      <span className="text-text-secondary">In your plan: {terms.map((s) => termLabel(s.index)).join(", ")}</span>
+      <span className="text-text-secondary">In your plan: {terms.map((s) => planTermLabel(plan, s.index)).join(", ")}</span>
       <Button
         variant={locked ? "primary" : "secondary"}
         size="sm"

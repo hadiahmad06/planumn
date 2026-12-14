@@ -16,10 +16,9 @@ import {
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useEffect, useState } from "react";
 import { courseCode, type CourseId } from "@/domain/course";
-import { termLabel, type TermCode } from "@/domain/terms";
+import type { TermCode } from "@/domain/terms";
 import { findSemester } from "@/domain/planOps";
-import type { Plan } from "@/domain/plan";
-import { plannedCourseIds } from "@/domain/plan";
+import { planTermLabel, plannedCourseIds, type Plan } from "@/domain/plan";
 import { useCourseCache, useCourseInfo, useCourses } from "@/features/catalog/courseCache";
 import { PreviewLayer } from "@/features/preview/PreviewLayer";
 import { MobileRailSection } from "@/features/requirements/MobileRailSection";
@@ -58,7 +57,7 @@ function DragPreview({ id }: { id: CourseId }) {
  */
 const termOf = (d: unknown): string | null => {
   const t = (d as { term?: TermCode } | undefined)?.term;
-  return t ? termLabel(t) : null;
+  return t ? planTermLabel(usePlanStore.getState().plan, t) : null;
 };
 const nameOf = (d: unknown): string => {
   const id = (d as { courseId?: CourseId } | undefined)?.courseId;

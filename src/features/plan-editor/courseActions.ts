@@ -1,11 +1,11 @@
 "use client";
 
 import { courseCode, type CourseDetails, type CourseId, type CourseSummary } from "@/domain/course";
-import type { Plan, PlannedCourse } from "@/domain/plan";
-import { academicYear, seasonOf, termLabel, toTermCode, type Season, type TermCode } from "@/domain/terms";
+import { planTermLabel, type Plan, type PlannedCourse } from "@/domain/plan";
+import { academicYear, seasonOf, toTermCode, type Season, type TermCode } from "@/domain/terms";
 import { usePreviewStore } from "@/features/preview/store";
 import { moveFullLabel, moveLabel, moveTargets, moveTo } from "./moveCourse";
-import { planActions } from "./store";
+import { planActions, usePlanStore } from "./store";
 
 export interface CourseAction {
   label: string;
@@ -45,7 +45,7 @@ export function courseActions(
     // Hidden seasons are skipped: moving there would make the course vanish from view (review of #22).
     const fixed = [...SEASONS.filter((s) => s !== season && !hiddenSeasons.includes(s)).map((s) => termFor(s)), termFor(season, year - 1), termFor(season, year + 1)]
       .filter((t) => !snaps.some((m) => m.term === t))
-      .map((t) => ({ label: `Move to ${termLabel(t)}`, run: () => planActions.moveCourseToTerm(term, id, t) }));
+      .map((t) => ({ label: `Move to ${planTermLabel(usePlanStore.getState().plan, t)}`, run: () => planActions.moveCourseToTerm(term, id, t) }));
     [...snaps.map(({ label, ariaLabel, run }) => ({ label, ariaLabel, run })), ...fixed].forEach((a, i) => actions.push({ ...a, separated: i === 0 }));
   }
   actions.push({
@@ -73,7 +73,7 @@ export function courseActions(
 export function addCourseActions(courseId: CourseId, plan: Plan | null, hiddenSeasons: Season[]): CourseAction[] {
   const terms = (plan?.semesters ?? []).filter((s) => !hiddenSeasons.includes(seasonOf(s.index))).map((s) => s.index);
   return [
-    ...terms.map((t) => ({ label: `Add to ${termLabel(t)}`, run: () => planActions.addCourse(t, courseId) })),
+    ...terms.map((t) => ({ label: `Add to ${planTermLabel(plan, t)}`, run: () => planActions.addCourse(t, courseId) })),
     { label: "Details", run: () => usePreviewStore.getState().openPreview(courseId), separated: terms.length > 0 },
   ];
 }

@@ -15,7 +15,7 @@ import { useSearchRequest } from "./searchRequest";
 import { parseNaturalQuery } from "@/domain/naturalQuery";
 import { hasFilters, type SearchFilters } from "@/domain/searchFilters";
 import { useRequirementOptions } from "@/features/requirements/requirementOptions";
-import { termLabel } from "@/domain/terms";
+import { planTermLabel } from "@/domain/plan";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { addCourseActions } from "@/features/plan-editor/courseActions";
 import { useDisplaySettings } from "@/features/plan-editor/displaySettings";
@@ -192,6 +192,7 @@ export function SearchBox() {
   const { results, settled, error } = useCourseSearch(natural ? natural.text : query, effective);
   const openPreview = usePreviewStore((s) => s.openPreview);
   const selectedTerm = useEditorUi((s) => s.selectedTerm);
+  const plan = usePlanStore((s) => s.plan);
   const mobile = useIsMobile();
 
   useDndMonitor({
@@ -349,7 +350,7 @@ export function SearchBox() {
               {mobile
                 ? "Tap a course, then a semester to add it"
                 : selectedTerm
-                  ? `Enter or + adds to ${termLabel(selectedTerm)} · drag into any semester`
+                  ? `Enter or + adds to ${planTermLabel(plan, selectedTerm)} · drag into any semester`
                   : "Drag a course into a semester, or + to add it · click for details"}
             </p>
           )}

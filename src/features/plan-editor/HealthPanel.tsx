@@ -2,7 +2,7 @@
 
 import * as Popover from "@radix-ui/react-popover";
 import { GRADUATION_CREDITS } from "@/domain/health";
-import type { Plan } from "@/domain/plan";
+import { planTermLabel, type Plan } from "@/domain/plan";
 import { termLabel } from "@/domain/terms";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
 import { cn } from "@/components/ui/cn";
@@ -48,7 +48,7 @@ export function HealthPanel({ plan }: { plan: Plan }) {
                   <AlertIcon size={14} className={cn("mt-0.5 shrink-0", i.severity === "warning" ? "text-warning" : "text-text-tertiary")} />
                   {i.courseId != null ? (
                     <button type="button" onClick={() => openPreview(i.courseId!)} className="text-left hover:text-accent">
-                      {i.term && <span className="text-micro text-text-tertiary">{termLabel(i.term)} · </span>}
+                      {i.term && <span className="text-micro text-text-tertiary">{planTermLabel(plan, i.term)} · </span>}
                       {i.message}
                     </button>
                   ) : (

@@ -2,7 +2,8 @@
 
 import type { CourseId } from "@/domain/course";
 import { snapMove, type SnapTarget } from "@/domain/moveSnap";
-import { termLabel, type Season, type TermCode } from "@/domain/terms";
+import { planTermLabel } from "@/domain/plan";
+import type { Season, TermCode } from "@/domain/terms";
 import { useCourseCache } from "@/features/catalog/courseCache";
 import { planActions, usePlanStore } from "./store";
 
@@ -36,19 +37,19 @@ export function moveTargets(term: TermCode, id: CourseId, hiddenSeasons: readonl
 export function moveLabel(direction: "earlier" | "later", target: SnapTarget | null): string {
   if (!target) return direction === "earlier" ? "No earlier offered term in your plan" : "No later offered term in your plan";
   const note = target.offeringKnown ? "" : target.limitedShort ? ` · ${target.limitedShort}` : target.limitedNote ? ` · ${target.limitedNote}, a guess` : " (offering pattern unknown)";
-  return `Move ${direction} to ${termLabel(target.term)}${note}`;
+  return `Move ${direction} to ${planTermLabel(usePlanStore.getState().plan, target.term)}${note}`;
 }
 
 /** For `aria-label`: the same move with the full limited-history note. */
 export function moveFullLabel(direction: "earlier" | "later", target: SnapTarget | null): string {
   if (!target?.limitedNote) return moveLabel(direction, target);
-  return `Move ${direction} to ${termLabel(target.term)} (${target.limitedNote}, a guess)`;
+  return `Move ${direction} to ${planTermLabel(usePlanStore.getState().plan, target.term)} (${target.limitedNote}, a guess)`;
 }
 
 /** Move, announce, and keep keyboard focus on the moved card in its new semester. */
 export function moveTo(from: TermCode, id: CourseId, target: SnapTarget, code: string) {
   planActions.moveCourseToTerm(from, id, target.term);
-  announce(`${code} moved to ${termLabel(target.term)}`);
+  announce(`${code} moved to ${planTermLabel(usePlanStore.getState().plan, target.term)}`);
   requestAnimationFrame(() =>
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-course-card="${target.term}:${id}"]`)?.focus()),
   );

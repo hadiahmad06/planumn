@@ -4,8 +4,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { CopyIcon, FolderIcon, PlusIcon, UndoIcon, UserIcon } from "@/components/ui/icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { plannedCourseIds, semesterKindLabel, type Plan } from "@/domain/plan";
-import { termLabel } from "@/domain/terms";
+import { plannedCourseIds, semesterKindLabel, semesterTitle, type Plan } from "@/domain/plan";
 import { CATALOG_DATA_THROUGH } from "@/domain/dataSources";
 import { courseCode, formatCredits } from "@/domain/course";
 import { useAuth } from "@/features/auth/useAuth";
@@ -193,9 +192,10 @@ export function SharedPlan() {
                   className="min-w-0 rounded-card border border-border bg-surface p-4"
                 >
                   <h2 className="mb-3 font-semibold">
-                    {termLabel(semester.index)}
-                    {/* B19 (Ishaan's Claude): special-semester label carried in the link. */}
+                    {semesterTitle(semester)}
+                    {/* B19 (Ishaan's Claude): special-semester label carried in the link. Prior credit is already named by its kind. */}
                     {semester.kind &&
+                      semester.kind !== "prior" &&
                       ` · ${semesterKindLabel(semester.kind) ?? ""}`}
                   </h2>
                   {semester.courses.length || semester.placeholders?.length ? (

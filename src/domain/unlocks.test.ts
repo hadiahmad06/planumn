@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createEmptyPlan, type Plan } from "./plan";
+import { createEmptyPlan, planTermLabel, type Plan } from "./plan";
 import { addCourse, addPriorCredit } from "./planOps";
-import { firstPlannedTerms, plannedWhen, prerequisiteGraph, type UnlockCourse } from "./unlocks";
+import { firstPlannedTerms, prerequisiteGraph, type UnlockCourse } from "./unlocks";
 
 // Written by Ishaan's Claude (B22). "Or" regressions by Hadi's Claude.
 const c = (id: number, code: string, prereqText: string | null): UnlockCourse => ({ id, code, dept: code.split(" ")[0], prereqText });
@@ -134,11 +134,11 @@ describe("firstPlannedTerms", () => {
   });
 });
 
-describe("plannedWhen (L15)", () => {
+describe("prior credit in the prereq chain (L15)", () => {
   it("calls the prior-credit bucket prior credit, not its placeholder term", () => {
     const p = addCourse(addPriorCredit(plan()), "1269", 2);
     const prior = p.semesters.find((s) => s.kind === "prior")!.index;
-    expect(plannedWhen(p, prior)).toBe("prior credit");
-    expect(plannedWhen(p, "1269")).toBe("Fall 2026");
+    expect(planTermLabel(p, prior)).toBe("prior credit");
+    expect(planTermLabel(p, "1269")).toBe("Fall 2026");
   });
 });

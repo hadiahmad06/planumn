@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { CourseId } from "@/domain/course";
-import { termLabel } from "@/domain/terms";
+import { planTermLabel } from "@/domain/plan";
 import { cn } from "@/components/ui/cn";
 import { CheckIcon, PlusIcon } from "@/components/ui/icons";
 import { ActionMenu } from "@/components/ui/Menu";
@@ -57,7 +57,7 @@ export function AddToSemesterButton({ courseId, code, className }: { courseId: C
       </>
     );
 
-  const label = termLabel(target);
+  const label = planTermLabel(plan, target);
   return (
     <>
       <button
