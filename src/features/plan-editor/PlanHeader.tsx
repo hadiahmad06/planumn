@@ -71,16 +71,30 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const inBrowser = isLocalPlanId(plan.id);
   const signedIn = useAuthStore((s) => Boolean(s.user));
-  const { header, stuck } = useStuckHeader();
+  const { header, stuck, expandedH } = useStuckHeader();
+  const pendingFocus = useRef<HTMLElement | null>(null);
   const statusRef = useRef<HTMLDivElement>(null);
   const { met, total } = useAudit(plan);
   // Phones: the chip row scrolls away, so the More menu brings the requirements count and View back into reach.
+  // The row is scrolled to sit below the header's tallest height (+8), so it is clear whether the header ends
+  // up condensed or expanded (scrollIntoView aimed at the condensed height, then the header grew over the row).
+  // Focus is applied when the menu has finished closing (Menu's onCloseAutoFocus), not here, or Radix's
+  // return-focus-to-trigger would win the race.
   const showStatus = (focusView: boolean) => {
     const row = statusRef.current;
-    if (!row) return;
-    row.scrollIntoView({ block: "start" });
+    const scroller = row?.closest("main");
+    if (!row || !scroller) return;
     const view = [...row.querySelectorAll("button")].find((b) => b.textContent?.trim() === "View");
-    (focusView ? view : row.querySelector("button"))?.focus({ preventScroll: true });
+    pendingFocus.current = (focusView ? view : row.querySelector("button")) ?? null;
+    const rowTop = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    scroller.scrollTo({ top: Math.max(0, rowTop - expandedH.current - 8) });
+  };
+  const focusPending = (e: Event) => {
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    if (!target) return;
+    e.preventDefault();
+    target.focus({ preventScroll: true });
   };
 
   const statusRow = (
@@ -109,7 +123,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
         data-plan-header
         data-stuck={stuck || undefined}
         className={cn(
-          "sticky -top-4 z-20 -mx-4 -mt-4 flex flex-col gap-3 bg-canvas px-4 md:-top-6 md:-mx-6 md:-mt-6 md:px-6",
+          "sticky -top-4 z-20 [overflow-anchor:none] -mx-4 -mt-4 flex flex-col gap-3 bg-canvas px-4 md:-top-6 md:-mx-6 md:-mt-6 md:px-6",
           stuck ? "border-b border-border py-2 shadow-sm" : "pt-4 md:pt-6",
         )}
       >
@@ -145,6 +159,7 @@ export function PlanHeader({ plan, banner }: { plan: Plan; banner?: ReactNode })
             {mobile ? (
               <>
                 <Menu
+                  onCloseAutoFocus={focusPending}
                   trigger={
                     <button ref={moreTrigger} type="button" aria-label="More plan actions" className={buttonClasses({ variant: "secondary", size: "sm", className: "px-3" })}>
                       <DotsIcon />
@@ -202,43 +217,65 @@ const EXPAND_BELOW = 8;
 
 /**
  * Whether the header is condensed ("stuck"), driven by the scroll position of its scroll area (`main`).
- * Condensing changes the header's height, which would slide the schedule under it; a layout effect
- * adds the height change to scrollTop in the same frame so the content stays where it was. The two thresholds
- * are consistent with that shift (the header loses about 70px, so 140 - 70 stays above 8 and 8 + 70 stays below 140; CONDENSE_ABOVE must stay larger than that height change or scrollTop would clamp at 0 and the content would jump), so it cannot oscillate.
- * Also publishes the header's height as `--sticky-h` on the scroll area for its scroll-padding-top, so focus
- * and scrollIntoView never leave a target under the header.
+ *
+ * Hadi's Claude, 2026-12-14: condensing shrinks the header, which would slide the schedule up by the height
+ * difference. Instead of compensating by writing scrollTop (which cancels iOS momentum, programmatic
+ * `scrollTo`/`scrollTop = scrollHeight` and smooth scrolls, and could clamp at 0), the condensed header gets a
+ * bottom margin equal to the lost height, so the layout never changes and scrollTop is never written. The
+ * only write is restoring scrollTop if the momentary un-margined layout clamped it (content barely taller
+ * than the viewport). Consequences: the content moves exactly the scroll delta, the header never moves, and
+ * the thresholds need no relation to the header's height change.
+ *
+ * Also publishes the header's current height as `--sticky-h` on the scroll area for scroll-padding-top, so focus
+ * and scrollIntoView never leave a target under the header, and returns `expandedHeight` (the tallest the
+ * header gets) so programmatic reveals can aim below it whichever state the header ends in.
  */
 function useStuckHeader() {
   const header = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
-  const lastHeight = useRef(0);
+  const stuckRef = useRef(false);
+  const expandedH = useRef(0);
+  const savedY = useRef(0);
   useEffect(() => {
     const scroller = header.current?.closest("main");
     if (!scroller) return;
     const onScroll = () => {
       const y = scroller.scrollTop;
-      // flushSync: commit (and compensate scrollTop) before this frame paints, so the swap is never seen.
-      flushSync(() => setStuck((was) => (was ? y >= EXPAND_BELOW : y > CONDENSE_ABOVE)));
+      const next = stuckRef.current ? y >= EXPAND_BELOW : y > CONDENSE_ABOVE;
+      if (next === stuckRef.current) return;
+      savedY.current = y;
+      // Scroll anchoring would "correct" scrollTop for the momentary layout change below; off for just this swap.
+      scroller.style.overflowAnchor = "none";
+      // flushSync: commit before this frame paints, so the swap is never seen.
+      flushSync(() => setStuck(next));
     };
     onScroll();
     scroller.addEventListener("scroll", onScroll, { passive: true });
     return () => scroller.removeEventListener("scroll", onScroll);
   }, []);
   useLayoutEffect(() => {
+    stuckRef.current = stuck;
     const el = header.current;
     const scroller = el?.closest("main");
     if (!el || !scroller) return;
+    el.style.marginBottom = "";
     const now = el.offsetHeight;
-    if (lastHeight.current) scroller.scrollTop += now - lastHeight.current;
-    lastHeight.current = now;
+    if (!stuck) expandedH.current = now;
+    else if (expandedH.current > now) el.style.marginBottom = `${expandedH.current - now}px`;
+    scroller.style.setProperty("--sticky-h", `${now}px`);
+    // Only when the momentary un-margined layout clamped it; never in the ordinary case.
+    if (scroller.scrollTop < savedY.current - 0.5) scroller.scrollTop = savedY.current;
+    scroller.style.overflowAnchor = "";
   }, [stuck]);
   useEffect(() => {
     const el = header.current;
     const scroller = el?.closest("main");
     if (!el || !scroller) return;
     const publish = () => {
-      scroller.style.setProperty("--sticky-h", `${el.offsetHeight + 8}px`);
-      lastHeight.current = el.offsetHeight;
+      const h = el.offsetHeight;
+      if (!stuckRef.current) expandedH.current = h;
+      else el.style.marginBottom = expandedH.current > h ? `${expandedH.current - h}px` : "";
+      scroller.style.setProperty("--sticky-h", `${h}px`);
     };
     publish();
     const ro = new ResizeObserver(publish);
@@ -248,5 +285,5 @@ function useStuckHeader() {
       scroller.style.removeProperty("--sticky-h");
     };
   }, []);
-  return { header, stuck };
+  return { header, stuck, expandedH };
 }

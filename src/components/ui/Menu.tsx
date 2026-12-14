@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { cn } from "./cn";
 
 /** Dropdown menu: <Menu trigger={<button/>}><MenuItem onSelect={...}>Label</MenuItem></Menu> */
-export function Menu({ trigger, children, align = "end" }: { trigger: ReactNode; children: ReactNode; align?: "start" | "end" }) {
+export function Menu({ trigger, children, align = "end", onCloseAutoFocus }: { trigger: ReactNode; children: ReactNode; align?: "start" | "end"; onCloseAutoFocus?: (e: Event) => void }) {
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
@@ -13,6 +13,7 @@ export function Menu({ trigger, children, align = "end" }: { trigger: ReactNode;
         <DropdownMenu.Content
           align={align}
           sideOffset={4}
+          onCloseAutoFocus={onCloseAutoFocus}
           className="z-50 min-w-44 max-w-[calc(100vw-2rem)] rounded-card border border-border bg-surface p-1 shadow-overlay"
         >
           {children}

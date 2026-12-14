@@ -1,3 +1,4 @@
+import { termRange } from "../src/domain/terms";
 import { COURSES, expect, freshTerms, openSeeded, PROGRAM, PROGRAM_FIXTURE, seededPlan, semester, test } from "./fixtures";
 
 /**
@@ -148,4 +149,70 @@ test("phone: the requirements count and View stay reachable from More once the c
   await page.getByRole("menuitem", { name: "View options" }).click();
   await expect(status.getByRole("button", { name: "View" })).toBeInViewport();
   await expect(status.getByRole("button", { name: "View" })).toBeFocused();
+});
+
+/** A 5-year plan with ~40 courses (the same three course ids repeated), so the schedule is far taller than the viewport. */
+function longPlan() {
+  const plan = seededPlan({});
+  const extra = termRange(plan.semesters[0].index, 5).map((index) => ({ index, courses: [] as { id: number; lock: "unlocked" }[] }));
+  const ids = [COURSES.csci1933.id, COURSES.csci2011.id, COURSES.csci2041.id];
+  let n = 0;
+  for (const s of extra) for (let i = 0; i < 4 && n < 40; i++, n++) s.courses.push({ id: ids[n % 3], lock: "unlocked" });
+  plan.semesters = extra;
+  return plan;
+}
+
+for (const item of [/requirements met/, "View options"] as const) {
+  test(`phone: More -> ${item} from the bottom of a long plan leaves the target clear of the header (375x812)`, async ({ stubbed: page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openSeeded(page, longPlan());
+    const main = page.locator("main");
+    const header = page.locator("[data-plan-header]");
+    await main.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    expect(await main.evaluate((el) => el.scrollTop)).toBeGreaterThan(1500);
+    // A programmatic scroll to the very bottom must land there: nothing cancels it.
+    expect(await main.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+    const status = page.getByRole("group", { name: "Plan status" });
+    await expect(status).not.toBeInViewport();
+    await page.getByRole("button", { name: "More plan actions" }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+    await expect(status.getByRole("button", { name: "View" })).toBeInViewport();
+    // Let any header state change settle, then measure.
+    await page.waitForTimeout(300);
+    const bottom = (await header.boundingBox())!;
+    const below = bottom.y + bottom.height;
+    const controls = item === "View options" ? [status.getByRole("button", { name: "View" })] : [status.getByRole("button").first(), status.getByRole("button", { name: "View" })];
+    for (const c of controls) {
+      const box = (await c.boundingBox())!;
+      expect(box.y, "control top is below the header's bottom edge").toBeGreaterThanOrEqual(below - 1);
+      await expect(c).toBeInViewport({ ratio: 1 });
+    }
+    await expect(item === "View options" ? status.getByRole("button", { name: "View" }) : status.getByRole("button").first()).toBeFocused();
+  });
+}
+
+test("programmatic and smooth scrolls reach their targets (375x812)", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openSeeded(page, longPlan());
+  const main = page.locator("main");
+  await main.evaluate((el) => el.scrollTo({ top: 600, behavior: "smooth" }));
+  await expect.poll(() => main.evaluate((el) => Math.round(el.scrollTop))).toBe(600);
+  await main.evaluate((el) => el.scrollTo(0, 0));
+  await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test("a collapsed program reports itself expanded while a rail filter is showing it, and the toggle is inert then", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openSeeded(page, seededPlan({ [fall]: [COURSES.csci1933.id] }));
+  const rail = page.getByRole("complementary");
+  const toggle = rail.getByRole("button", { name: PROGRAM_FIXTURE.name, exact: true });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await rail.getByRole("textbox", { name: "Filter requirements" }).fill("CSCI");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toHaveAttribute("aria-disabled", "true");
+  await toggle.click({ force: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await rail.getByRole("textbox", { name: "Filter requirements" }).fill("");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
 });

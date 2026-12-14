@@ -130,7 +130,8 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
         // programs count their catalog-text readings, tentatively.
         const mode = result && catalogTextMode(result);
         // A filter always shows matches: a collapsed program opens while the query is non-empty (without changing the saved choice).
-        const collapsed = collapsedPrograms.includes(id) && query.trim().length === 0;
+        const filtering = query.trim().length > 0;
+        const collapsed = collapsedPrograms.includes(id) && !filtering;
         const bodyId = `program-${id}-requirements`;
         return (
           <section key={id} className="flex flex-col gap-2">
@@ -138,8 +139,10 @@ export function RequirementsRail({ plan }: { plan: Plan }) {
               <h3 className="min-w-0 flex-1 font-semibold">
                 <button
                   type="button"
-                  onClick={() => toggleProgram(id)}
+                  onClick={() => !filtering && toggleProgram(id)}
                   aria-expanded={!collapsed}
+                  aria-disabled={filtering || undefined}
+                  title={filtering ? "Clear the filter to collapse this program" : undefined}
                   aria-controls={bodyId}
                   className="-ml-1 flex min-h-6 w-full cursor-pointer items-baseline gap-1.5 rounded-row px-1 text-left font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
                 >
