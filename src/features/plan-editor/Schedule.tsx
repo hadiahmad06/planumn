@@ -130,7 +130,7 @@ function SeasonGrid({ plan, years, seasons, issues }: { plan: Plan; years: YearG
         ))}
         {seasons.map((season) => (
           <div key={season} className="contents">
-            <span className="pt-2 text-micro font-semibold tracking-wide text-text-secondary uppercase">{season}</span>
+            <span className="pt-2 text-body font-semibold tracking-wide text-text-primary uppercase">{season}</span>
             {years.map((g) => {
               const semester = g.semesters.find((s) => seasonOf(s.index) === season);
               return semester ? (

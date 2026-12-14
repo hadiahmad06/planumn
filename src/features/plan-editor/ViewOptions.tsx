@@ -2,6 +2,7 @@
 
 import * as Popover from "@radix-ui/react-popover";
 import { SettingsIcon } from "@/components/ui/icons";
+import { ThemeSegmentedControl } from "@/features/theme/ThemeSegmentedControl";
 import { DisplaySettingsForm } from "./DisplaySettingsForm";
 
 export function ViewOptions() {
@@ -12,7 +13,10 @@ export function ViewOptions() {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={6} className="z-50 w-72 rounded-card border border-border bg-surface p-4 shadow-overlay">
-          <DisplaySettingsForm />
+          <div className="flex flex-col gap-4">
+            <DisplaySettingsForm />
+            <ThemeSegmentedControl />
+          </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
