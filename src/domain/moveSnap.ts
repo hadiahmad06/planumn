@@ -1,4 +1,5 @@
 import type { CourseId } from "./course";
+import { plural } from "./plural";
 import { limitedHistoryLabel, offeringHistory } from "./health";
 import type { Plan } from "./plan";
 import { compareTerms, nextTerm, previousTerm, seasonOf, type Season, type TermCode } from "./terms";
@@ -58,7 +59,7 @@ export function snapMove(
         term: t,
         offeringKnown: false,
         limitedNote: `${limitedHistoryLabel(offering)}: seen in ${seen}`,
-        limitedShort: `seen ${seen} (${n} term${n === 1 ? "" : "s"}, a guess)`,
+        limitedShort: `seen ${seen} (${plural(n, "term")}, a guess)`,
       };
     }
     return { term: t, offeringKnown: seasons !== null };

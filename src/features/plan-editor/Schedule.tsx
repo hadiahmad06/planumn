@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useState } from "react";
 import { formatCredits } from "@/domain/course";
 import { groupByYear, missingTermsInYear, type YearGroup } from "@/domain/planOps";
@@ -66,7 +67,7 @@ function YearMenu({ group, plan, seasons }: { group: YearGroup; plan: Plan; seas
         open={confirming}
         onOpenChange={setConfirming}
         title={`Remove ${label}?`}
-        description={`All ${group.semesters.length} semesters and their ${courseCount} course${courseCount === 1 ? "" : "s"} will be removed from the plan.`}
+        description={`All ${group.semesters.length} semesters and their ${plural(courseCount, "course")} will be removed from the plan.`}
         confirmLabel="Remove year"
         onConfirm={() => planActions.removeYear(group.startYear)}
       />
@@ -99,7 +100,7 @@ function YearRow({ group, plan, seasons, issues, columns }: { group: YearGroup; 
           {label}
         </button>
         <span className="text-micro text-text-tertiary">
-          {ids.length} {ids.length === 1 ? "course" : "courses"} · {formatCredits(credits)} cr
+          {plural(ids.length, "course", "courses")} · {formatCredits(credits)} cr
         </span>
         <YearMenu group={group} plan={plan} seasons={seasons} />
       </div>

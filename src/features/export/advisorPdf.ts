@@ -143,7 +143,7 @@ export async function createAdvisorPdf(
           const course = courses[entry.id];
           return course
             ? `${courseCode(course)} (${formatCredits(course.credits)} cr)`
-            : "Unknown course";
+            : `Unknown course (ID ${entry.id})`;
         }),
         ...(priorSemester.placeholders ?? []).map(
           (slot) => `${slot.label} (${slot.credits} cr)`,
@@ -328,7 +328,7 @@ export async function createAdvisorPdf(
           const entry = item.entry;
           const course = courses[entry.id];
           text(
-            `${course ? courseCode(course) : "Unknown course"}${entry.lock === "locked" ? " *" : ""}`,
+            `${course ? courseCode(course) : `Unknown course (ID ${entry.id})`}${entry.lock === "locked" ? " *" : ""}`,
             x,
             y,
             8.5,

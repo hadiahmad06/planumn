@@ -286,7 +286,7 @@ function ruleStatus(r: RuleResult): string | null {
     const { minCourses, minCredits } = r.rule;
     if (minCourses === 0 && minCredits === 0) return "optional";
     const parts = [];
-    if (minCourses > 0) parts.push(`${Math.min(r.coursesCount ?? 0, minCourses)}/${minCourses} ${minCourses === 1 ? "course" : "courses"}`);
+    if (minCourses > 0) parts.push(`${Math.min(r.coursesCount ?? 0, minCourses)}/${plural(minCourses, "course", "courses")}`);
     if (minCredits > 0) parts.push(`${r.credits ?? 0}/${minCredits} cr`);
     return parts.join(" · ");
   }
@@ -294,7 +294,7 @@ function ruleStatus(r: RuleResult): string | null {
   if (r.rule.kind === "numberOf") {
     const count = r.rule.count ?? 1;
     const total = r.rule.totalCourses;
-    return `${Math.min(r.areas ?? 0, count)}/${count} ${count === 1 ? "area" : "areas"}` + (total ? ` · ${Math.min(r.coursesCount ?? 0, total)}/${total} ${total === 1 ? "course" : "courses"}` : "");
+    return `${Math.min(r.areas ?? 0, count)}/${plural(count, "area", "areas")}` + (total ? ` · ${Math.min(r.coursesCount ?? 0, total)}/${plural(total, "course", "courses")}` : "");
   }
   if (r.rule.kind === "allOf") return r.units ? `${r.filled}/${r.units}` : null;
   return null;
@@ -413,7 +413,7 @@ export function RequirementItem({
       )}
       {!apas?.requirement && inside.length > 0 && !open && (
         <p className="-mt-1 px-3 pb-2 text-micro text-text-tertiary">
-          APAS compared {inside.length} part{inside.length === 1 ? "" : "s"} inside
+          APAS compared {plural(inside.length, "part")} inside
           {insideDisagree > 0 && <span className="font-medium text-warning"> · {insideDisagree} disagree{insideDisagree === 1 ? "s" : ""}</span>}
         </p>
       )}

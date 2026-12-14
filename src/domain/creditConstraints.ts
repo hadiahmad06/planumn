@@ -1,3 +1,4 @@
+import { plural } from "./plural";
 import type { CourseId } from "./course";
 
 /**
@@ -354,7 +355,7 @@ export function constraintProgress(
 
 /** "At least 23 credits", "18–24 credits from Core Department Electives", "At most 12 credits from Directed Study", "11 credits with a CSCI designator". */
 export function describeConstraint(c: CreditConstraint): string {
-  const cr = (n: number) => `${n} credit${n === 1 ? "" : "s"}`;
+  const cr = (n: number) => `${plural(n, "credit")}`;
   const amount = c.maxCredits && c.maxCredits > c.credits ? `${c.credits}–${cr(c.maxCredits)}` : `At least ${cr(c.credits)}`;
   switch (c.kind) {
     case "total":

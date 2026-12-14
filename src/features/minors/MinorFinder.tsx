@@ -47,6 +47,7 @@ export function MinorFinder({ plan }: { plan: Plan }) {
       if (plan.programs.length) params.set("exclude", plan.programs.join(","));
       const res = await fetch(`/api/minors?${params}`);
       const body = await res.json().catch(() => ({ error: "Couldn't search minors. Try again." }));
+      if (!res.ok) console.warn(`GET /api/minors failed: ${res.status}`);
       if (!res.ok) throw new Error(body.error ?? "Couldn't search minors. Try again.", { cause: res.status });
       setState({ phase: "done", key, checked: body.checked, minors: body.minors });
     } catch (e) {

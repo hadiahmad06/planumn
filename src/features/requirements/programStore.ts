@@ -22,6 +22,7 @@ export async function loadProgram(id: string, force = false) {
     const res = await fetch(`/api/programs/${encodeURIComponent(id)}`);
     // Platform error pages (e.g. a gateway timeout) aren't JSON; keep the route's own message when it is.
     const body = await res.json().catch(() => ({ error: "Couldn't load this program. Try again." }));
+    if (!res.ok) console.warn(`GET /api/programs/${id} failed: ${res.status}`);
     if (res.ok) useCourseCache.getState().putSummaries(listedSummaries(body as Program));
     const entry: Entry = res.ok ? { status: "ready", program: body as Program } : { status: "error", message: body.error ?? "Couldn't load this program. Try again." };
     useProgramStore.setState((s) => ({ entries: { ...s.entries, [id]: entry } }));

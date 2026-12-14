@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/domain/plural";
 import { useDndContext, useDroppable } from "@dnd-kit/core";
 import { rectSortingStrategy, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -192,7 +193,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
         open={confirming}
         onOpenChange={setConfirming}
         title={`Remove ${label}?`}
-        description={`Its ${semester.courses.length} course${semester.courses.length === 1 ? "" : "s"}${slots.length ? ` and ${slots.length} placeholder${slots.length === 1 ? "" : "s"}` : ""} will be removed from the plan.`}
+        description={`Its ${plural(semester.courses.length, "course")}${slots.length ? ` and ${plural(slots.length, "placeholder")}` : ""} will be removed from the plan.`}
         confirmLabel="Remove"
         onConfirm={() => planActions.removeSemester(semester.index)}
       />
