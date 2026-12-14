@@ -17,7 +17,7 @@ import {
 import type { ApasReport, ReportBatch } from "./protocol";
 import { useApasImport } from "./useApasImport";
 import { ParsedAudit } from "./ParsedAudit";
-import { sameProgramText, viewKey } from "./heldView";
+import { importNotice, viewKey } from "./heldView";
 import { parseApasHtml } from "./parseReport";
 
 const kb = (s: string) =>
@@ -171,12 +171,10 @@ export function ApasImport() {
               </p>
             </StatusRow>
             <CaptureSummary html={state.report.html} />
-            {!moreComing && state.sameProgram.length > 0 && (
-              <ul className="space-y-1 text-sm text-text-secondary">
-                {state.sameProgram.map((n) => (
-                  <li key={n.title}>{sameProgramText(n)}</li>
-                ))}
-              </ul>
+            {!moreComing && importNotice(state) && (
+              <p role="status" className="rounded-card bg-warning-soft px-3 py-2 text-sm text-text-primary">
+                {importNotice(state)}
+              </p>
             )}
             {moreComing && (
               <p className="text-sm text-text-secondary">

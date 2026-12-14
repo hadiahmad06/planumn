@@ -49,7 +49,57 @@ export function sameProgramNotes(
   return [...byKey.values()].filter((n) => n.count > 1);
 }
 
-/** "2 reports were for University Honors Program; the newest is kept." */
-export function sameProgramText(note: SameProgramNote): string {
-  return `${note.count} reports were for ${note.title}; the newest is kept.`;
+/** A held report kept because an older report for its program arrived. */
+export interface KeptNewerNote {
+  title: string;
+  preparedOn: string;
+}
+
+const list = (items: string[]) =>
+  items.length < 3
+    ? items.join(" and ")
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+
+/** What the latest import did to reports already held or sent twice (Hadi's Claude). */
+export interface ImportNoticeInput {
+  /** Programs that several reports of this import were for. */
+  sameProgram: readonly SameProgramNote[];
+  /** Titles of reports held before this import that it replaced with newer ones. */
+  replaced: readonly string[];
+  /** Held reports kept because the incoming one for that program was older. */
+  keptNewer: readonly KeptNewerNote[];
+}
+
+/** One short notice (up to three sentences, usually one or two) for the latest import, or null when nothing was replaced or kept. */
+export function importNotice({
+  sameProgram,
+  replaced,
+  keptNewer,
+}: ImportNoticeInput): string | null {
+  const sentences: string[] = [];
+  if (replaced.length)
+    sentences.push(
+      `Replaced ${replaced.length === 1 ? "1 report" : `${replaced.length} reports`} you'd already added (${replaced.join(", ")}) with the newer ${replaced.length === 1 ? "one" : "ones"}.`,
+    );
+  if (sameProgram.length) {
+    const counts = sameProgram.map((n, i) =>
+      i === 0
+        ? `${n.count} reports were for ${n.title}`
+        : `${n.count} for ${n.title}`,
+    );
+    sentences.push(
+      `${list(counts)}. Kept the newest${sameProgram.length > 1 ? " of each" : ""}.`,
+    );
+  }
+  if (keptNewer.length === 1) {
+    const n = keptNewer[0];
+    sentences.push(
+      `Kept your newer ${n.title} report${n.preparedOn ? ` (${n.preparedOn})` : ""}; the one you just sent is older.`,
+    );
+  } else if (keptNewer.length > 1) {
+    sentences.push(
+      `Kept your newer ${list(keptNewer.map((n) => n.title))} reports; the ones you just sent are older.`,
+    );
+  }
+  return sentences.length ? sentences.join(" ") : null;
 }

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { ApasAudit } from "@/domain/apas";
-import { apasProgramId } from "@/domain/apasPlan";
+import { apasPreparedTime, apasProgramId } from "@/domain/apasPlan";
 import { useAuthStore } from "@/features/auth/useAuth";
 import { PROGRAM_OPTIONS } from "@/features/requirements/programOptions";
 
@@ -57,15 +57,37 @@ export function importedAuditKey(
   };
 }
 
-/** Hold a parsed audit, replacing any audit already held for the same program. */
-export function addImportedAudit(audit: ApasAudit, html?: string) {
+/** What adding an audit did to one already held for the same program (both null: nothing was held, or the same audit again). */
+export interface AddResult {
+  /** The held report this one replaced. */
+  replaced: ImportedAudit | null;
+  /** The held report that was kept because it is newer than this one. */
+  keptNewer: ImportedAudit | null;
+}
+
+/**
+ * Hold a parsed audit, replacing any audit already held for the same program, in place. Unless the held one has a
+ * strictly newer "Prepared On" than this one (both readable): then the held one stays and it is returned, so the
+ * page can say so. Equal or unreadable dates: the incoming report replaces.
+ */
+export function addImportedAudit(audit: ApasAudit, html?: string): AddResult {
   const next = importedAuditKey(audit, PROGRAM_IDS, html);
+  const result: AddResult = { replaced: null, keptNewer: null };
   useImportedAudit.setState(({ audits }) => {
     const at = audits.findIndex((a) => a.key === next.key);
     if (at < 0) return { audits: [...audits, next] };
-    if (audits[at].audit === audit) return { audits };
+    const held = audits[at];
+    if (held.audit === audit) return { audits };
+    const heldTime = apasPreparedTime(held.audit.preparedOn);
+    const newTime = apasPreparedTime(audit.preparedOn);
+    if (heldTime !== null && newTime !== null && heldTime > newTime) {
+      result.keptNewer = held;
+      return { audits };
+    }
+    result.replaced = held;
     return { audits: audits.map((a, i) => (i === at ? next : a)) };
   });
+  return result;
 }
 
 /** Forget every held audit (Discard, another account). A failed or non-audit import keeps them. */

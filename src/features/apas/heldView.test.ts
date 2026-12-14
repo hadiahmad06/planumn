@@ -4,7 +4,7 @@ import {
   defaultViewKey,
   isDegreeProgramCode,
   sameProgramNotes,
-  sameProgramText,
+  importNotice,
   viewKey,
 } from "./heldView";
 import { importedAuditKey } from "./importedAudit";
@@ -61,9 +61,76 @@ describe("sameProgramNotes", () => {
     expect(sameProgramNotes([cs, honors])).toEqual([]);
     expect(sameProgramNotes([honors, honorsAgain, honors])[0].count).toBe(3);
   });
-  it("words it plainly", () => {
+});
+
+describe("importNotice", () => {
+  const none = { sameProgram: [], replaced: [], keptNewer: [] };
+  const honors = { title: "University Honors Program", count: 2 };
+  it("is null when nothing was replaced or kept", () => {
+    expect(importNotice(none)).toBeNull();
+  });
+  it("describes a rerun that replaced held reports", () => {
     expect(
-      sameProgramText({ title: "University Honors Program", count: 2 }),
-    ).toBe("2 reports were for University Honors Program; the newest is kept.");
+      importNotice({
+        ...none,
+        replaced: [
+          "Computer Science",
+          "Electrical Engineering",
+          "University Honors Program",
+        ],
+      }),
+    ).toBe(
+      "Replaced 3 reports you'd already added (Computer Science, Electrical Engineering, University Honors Program) with the newer ones.",
+    );
+    expect(importNotice({ ...none, replaced: ["Computer Science"] })).toBe(
+      "Replaced 1 report you'd already added (Computer Science) with the newer one.",
+    );
+  });
+  it("describes repeats within one batch", () => {
+    expect(importNotice({ ...none, sameProgram: [honors] })).toBe(
+      "2 reports were for University Honors Program. Kept the newest.",
+    );
+    expect(
+      importNotice({
+        ...none,
+        sameProgram: [honors, { title: "Computer Science", count: 3 }],
+      }),
+    ).toBe(
+      "2 reports were for University Honors Program and 3 for Computer Science. Kept the newest of each.",
+    );
+  });
+  it("describes an older incoming report", () => {
+    expect(
+      importNotice({
+        ...none,
+        keptNewer: [
+          { title: "Computer Science", preparedOn: "12/13/2026 06:00 PM" },
+        ],
+      }),
+    ).toBe(
+      "Kept your newer Computer Science report (12/13/2026 06:00 PM); the one you just sent is older.",
+    );
+    expect(
+      importNotice({
+        ...none,
+        keptNewer: [
+          { title: "A", preparedOn: "" },
+          { title: "B", preparedOn: "" },
+        ],
+      }),
+    ).toBe(
+      "Kept your newer A and B reports; the ones you just sent are older.",
+    );
+  });
+  it("combines what applies, in one paragraph", () => {
+    expect(
+      importNotice({
+        sameProgram: [honors],
+        replaced: ["Computer Science", "University Honors Program"],
+        keptNewer: [],
+      }),
+    ).toBe(
+      "Replaced 2 reports you'd already added (Computer Science, University Honors Program) with the newer ones. 2 reports were for University Honors Program. Kept the newest.",
+    );
   });
 });
