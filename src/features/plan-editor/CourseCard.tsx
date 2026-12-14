@@ -11,6 +11,7 @@ import { InfoTip } from "@/components/ui/InfoTip";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ActionMenu } from "@/components/ui/Menu";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { lockPhase, lockWording } from "@/domain/lockWording";
 import { courseActions } from "./courseActions";
 import { AlertIcon, CloseIcon, InfoIcon, LockIcon } from "@/components/ui/icons";
 import type { HealthIssue } from "@/domain/health";
@@ -166,7 +167,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
   const actions = courseActions(term, planned, course, hiddenSeasons, compact ? "prior" : undefined);
   // Label-in-name (WCAG 2.5.3): starts with the visible text, in visible order (code, Elective, credits, title).
   const label = course
-    ? `${courseCode(course)}${elective ? ", Elective" : ""}, ${formatCredits(course.credits)} cr, ${course.title}${issues && issues.length > 0 ? `. Warning: ${issues.map((i) => i.message).join("; ")}` : ""}`
+    ? `${courseCode(course)}${elective ? ", Elective" : ""}, ${formatCredits(course.credits)} cr, ${course.title}${issues && issues.length > 0 ? `. Warning: ${issues.map((i) => i.message).join("; ")}` : ""}${locked ? `, ${lockWording(lockPhase(term, new Date(), compact ? "prior" : undefined)).locked.toLowerCase()}` : ""}`
     : "Course";
   const code = course ? courseCode(course) : "Course";
   // Re-render when the plan or this course's details change, so the arrows' targets stay current.
@@ -205,6 +206,8 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
         <button
           type="button"
           {...attributes}
+          // dnd-kit marks a locked card aria-disabled (it can't be dragged), but it is operable: preview, menu, Unlock.
+          aria-disabled={undefined}
           {...listeners}
           onClick={(e) => {
             // The click a keyboard drag-start (Shift+Space) leaves behind on key-up is not an open request.

@@ -15,8 +15,8 @@ const selectedName = (term: string) => `${label(term)}, selected: + and Enter ad
 test("clicking empty space in a semester box selects it; cards, the options menu and buttons do not", async ({ stubbed: page }) => {
   const now = currentTerm(new Date());
   const empty = nextTerm(now);
-  const plan = seededPlan({ [now]: [course.id] });
-  plan.semesters = [plan.semesters.find((s) => s.index === now) ?? { index: now, courses: [{ id: course.id, lock: "unlocked" }] }, { index: empty, courses: [] }];
+  const plan = seededPlan({});
+  plan.semesters = [{ index: now, courses: [{ id: course.id, lock: "unlocked" }] }, { index: empty, courses: [] }];
   await openSeeded(page, plan);
   const box = semester(page, now);
   const picked = (term: string) => page.getByRole("button", { name: selectedName(term) });
@@ -111,6 +111,53 @@ test("lock wording follows the semester: taken in the past, in progress now, reg
   await semester(page, future).getByRole("button", { name: `Register for ${label(future)}` }).click();
   await expect(page.getByRole("dialog", { name: `Register for ${label(future)}` }).getByText("Marked as registered")).toBeVisible();
   await page.keyboard.press("Escape");
+  await settle();
+
+  // A locked card is operable (not aria-disabled) and says so to screen readers, with the term's wording.
+  const locked = card(page, future, other);
+  await expect(locked).not.toHaveAttribute("aria-disabled", "true");
+  await expect(locked).toHaveAccessibleName(/, locked \(registered\)$/);
+  // Keyboard first (the context-menu key): Unlock, then the menu offers the term's lock wording.
+  const openMenu = async () => {
+    await page.mouse.move(0, 0);
+    await locked.focus();
+    await page.keyboard.press("Shift+F10");
+  };
+  await openMenu();
+  await page.getByRole("menuitem", { name: "Unlock" }).click();
+  await expect(locked).not.toHaveAccessibleName(/locked/);
+  await openMenu();
+  await expect(page.getByRole("menuitem", { name: "Lock as registered" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Lock again from the keyboard: the card reads as locked, and the menu offers Unlock.
+  await openMenu();
+  await page.getByRole("menuitem", { name: "Lock as registered" }).click();
+  await expect(locked).toHaveAccessibleName(/, locked \(registered\)$/);
+  await openMenu();
+  await expect(page.getByRole("menuitem", { name: "Unlock" })).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+test("selecting text inside a semester box does not select the semester", async ({ stubbed: page }) => {
+  const now = currentTerm(new Date());
+  const plan = seededPlan({});
+  plan.semesters = [{ index: now, courses: [] }];
+  await openSeeded(page, plan);
+  const box = semester(page, now);
+  // Drag across the empty-state text, as a student selecting it would; the mouseup ends in a click.
+  const r = await box.getByText("Drop courses here").evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el.firstChild ?? el);
+    const b = range.getBoundingClientRect();
+    return { x: b.x, y: b.y + b.height / 2, w: b.width };
+  });
+  await page.mouse.move(r.x - 1, r.y);
+  await page.mouse.down();
+  await page.mouse.move(r.x + r.w + 1, r.y, { steps: 8 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBeTruthy();
+  await expect(page.getByRole("button", { name: selectedName(now) })).toHaveCount(0);
 });
 
 test("dragging a card within a semester does not select it", async ({ stubbed: page }) => {
@@ -127,4 +174,20 @@ test("dragging a card within a semester does not select it", async ({ stubbed: p
   await page.mouse.up();
   await page.waitForTimeout(400);
   await expect(page.getByRole("button", { name: selectedName(now) })).toHaveCount(0);
+});
+
+test("a locked card can be unlocked from the right-click menu, and offers the term's lock wording again", async ({ stubbed: page }) => {
+  const future = nextTerm(currentTerm(new Date()));
+  const plan = seededPlan({});
+  plan.semesters = [{ index: future, courses: [{ id: other.id, lock: "locked" }] }];
+  await openSeeded(page, plan);
+  const locked = card(page, future, other);
+  // dnd-kit's aria-disabled is overridden: a locked card is operable (preview, menu), so it must not read as unavailable.
+  await expect(locked).not.toHaveAttribute("aria-disabled", "true");
+  await expect(locked).toHaveAccessibleName(/, locked \(registered\)$/);
+  await locked.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Unlock" }).click();
+  await expect(locked).not.toHaveAccessibleName(/locked/);
+  await locked.click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Lock as registered" })).toBeVisible();
 });

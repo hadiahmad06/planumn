@@ -83,13 +83,16 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
   // Click anywhere in the box selects it, except on controls and cards (which keep their own click) and right
   // after a drag (the click a drag leaves behind). Select only: the title button still toggles.
   const dragEndedAt = useRef(0);
+  const activeId = active?.id;
   useEffect(() => {
-    if (active) return () => void (dragEndedAt.current = performance.now());
-  }, [active]);
+    if (activeId !== undefined) return () => void (dragEndedAt.current = performance.now());
+  }, [activeId]);
   const onBoxClick = (e: MouseEvent<HTMLElement>) => {
     // React events bubble through portals: dialogs and menus rendered inside this box must not select it.
     if (!(e.target instanceof Element) || !e.currentTarget.contains(e.target)) return;
     if (e.target.closest(SELECT_IGNORE)) return;
+    // Dragging to select text ends in a click too; a non-empty selection means "reading", not "select".
+    if (window.getSelection()?.toString()) return;
     if (active || performance.now() - dragEndedAt.current < 250) return;
     if (!selected) selectTerm(semester.index);
   };
