@@ -358,6 +358,39 @@ describe("useApasImport hand-off", () => {
       });
     });
 
+    it("an older repeat later in the same run isn't reported as a report you'd already added", async () => {
+      const prep = (code: string, on: string) => {
+        const r = rep(code);
+        return {
+          ...r,
+          html: r.html.replace(
+            /Prepared On[\s\S]{0,200}?\d{1,2}\/\d{1,2}\/\d{4}[^<]*/i,
+            (m) => m.replace(/\d{1,2}\/\d{1,2}\/\d{4}[^<]*$/, on),
+          ),
+        };
+      };
+      clearImportedAudits();
+      const n = await startImport();
+      fromExt({
+        type: P.REPORT,
+        nonce: n,
+        report: prep("1050307000", "12/14/2026 09:00 AM"),
+        batch: { index: 1, total: 2 },
+      });
+      fromExt({
+        type: P.REPORT,
+        nonce: n,
+        report: prep("1050307000", "12/13/2026 09:00 AM"),
+        batch: { index: 2, total: 2 },
+      });
+      await tick();
+      expect(keys()).toHaveLength(1);
+      expect(hook.state).toMatchObject({
+        sameProgram: [{ count: 2 }],
+        keptNewer: [],
+      });
+    });
+
     it("ignores a repeated, skipped or differently sized report in the middle of a batch (no ack)", async () => {
       const nonce = await startImport();
       fromExt({

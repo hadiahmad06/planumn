@@ -105,7 +105,8 @@ export function useApasImport() {
           heldBefore.current = new Set(useImportedAudit.getState().audits.map((a) => a.key));
         }
         const added = parsed ? addImportedAudit(parsed, msg.report.html) : null;
-        if (added?.keptNewer)
+        // Only a report held before this import was "yours already"; within one run, the repeat is covered by sameProgram.
+        if (added?.keptNewer && heldBefore.current.has(added.keptNewer.key))
           keptNewer.current.push({ title: added.keptNewer.audit.program.title, preparedOn: added.keptNewer.audit.preparedOn ?? "" });
         const swapped = added?.replaced;
         if (swapped && heldBefore.current.has(swapped.key) && !replaced.current.some((r) => r.key === swapped.key))

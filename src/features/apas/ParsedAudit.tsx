@@ -208,7 +208,7 @@ export function ParsedAudit({
 
         <div className="space-y-2">
           <h3 className="font-semibold">Courses ({audit.courses.length})</h3>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-text-secondary">
                 <tr>

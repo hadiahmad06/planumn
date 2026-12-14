@@ -35,6 +35,12 @@ export function ApasImport() {
   const [hidden, setHidden] = useState<ApasReport | null>(null); // by report object, so a re-sent identical report shows again
   // Which held report "What planu.mn read" shows; null = the default (first degree program, else the last received).
   const [chosen, setChosen] = useState<string | null>(null);
+  // A new import starts on the default view again; a pick from an earlier import doesn't carry over.
+  const [lastImport, setLastImport] = useState(state.phase);
+  if (lastImport !== state.phase) {
+    setLastImport(state.phase);
+    if (state.phase === "waiting") setChosen(null);
+  }
   const moreComing =
     state.phase === "received" &&
     state.batch !== null &&
