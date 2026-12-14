@@ -11,7 +11,8 @@ import type {
 import { apasGradeShown, apasInProgressCredits } from "@/domain/apas";
 import { compareTerms, termLabel } from "@/domain/terms";
 import { cn } from "@/components/ui/cn";
-import { addImportedAudit } from "./importedAudit";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { addImportedAudit, type ImportedAudit } from "./importedAudit";
 import { parseApasHtml } from "./parseReport";
 
 const KIND_LABEL: Record<ApasCourseKind, string> = {
@@ -112,15 +113,30 @@ function Requirement({ r }: { r: ApasRequirement }) {
  * What planu.mn read from the APAS report (B1 step 2), so the student can check it against APAS before
  * anything turns into a plan. Written by Hadi's Claude. Parsed in this tab; nothing is uploaded.
  */
-export function ParsedAudit({ html }: { html: string }) {
-  const audit = useMemo(() => parseApasHtml(html), [html]);
+export function ParsedAudit({
+  html,
+  held = [],
+  viewKey = null,
+  onView,
+}: {
+  /** The report just received: parsed and held. */
+  html: string;
+  /** Every report held, one per program; with more than one, the student picks which to read. */
+  held?: readonly ImportedAudit[];
+  /** The held report to show (default: the one just received). */
+  viewKey?: string | null;
+  onView?: (key: string) => void;
+}) {
+  const received = useMemo(() => parseApasHtml(html), [html]);
+  const shown = held.find((h) => h.key === viewKey)?.audit;
+  const audit = shown ?? received;
   // C4 / B1 multi-audit: hold the parsed audit in this tab's memory (replacing any audit for the same
   // program) so the plan step can merge it and the rail can show "APAS says". A page that isn't an audit
   // leaves the reports already held alone (L17).
   useEffect(() => {
-    if (audit) addImportedAudit(audit);
-  }, [audit]);
-  if (!audit) {
+    if (received) addImportedAudit(received, html);
+  }, [received, html]);
+  if (!received) {
     return (
       <section className="my-8 rounded-card border border-border-strong bg-surface p-6">
         <p>
@@ -131,6 +147,7 @@ export function ParsedAudit({ html }: { html: string }) {
       </section>
     );
   }
+  if (!audit) return null;
   const byTerm = Object.entries(
     Object.groupBy(
       [...audit.courses].sort(
@@ -157,6 +174,18 @@ export function ParsedAudit({ html }: { html: string }) {
             requirement estimates.
           </p>
         </div>
+        {held.length > 1 && onView && (
+          <SegmentedControl
+            label="Report to view"
+            value={viewKey ?? held[0].key}
+            options={held.map((h) => ({
+              value: h.key,
+              label: h.audit.program.title,
+            }))}
+            onChange={onView}
+            className="max-w-full flex-wrap"
+          />
+        )}
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-text-secondary">Program</dt>
           <dd>
@@ -179,7 +208,7 @@ export function ParsedAudit({ html }: { html: string }) {
 
         <div className="space-y-2">
           <h3 className="font-semibold">Courses ({audit.courses.length})</h3>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-text-secondary">
                 <tr>

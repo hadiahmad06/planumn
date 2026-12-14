@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addImportedAudit, clearImportedAudits } from "./importedAudit";
+import { addImportedAudit, clearImportedAudits, useImportedAudit } from "./importedAudit";
+import { sameProgramNotes, type KeptNewerNote, type SameProgramNote } from "./heldView";
 import { parseApasHtml } from "./parseReport";
+import type { ApasAudit } from "@/domain/apas";
 import { APAS_PROTOCOL, newNonce, pageMessage, readExtensionMessage, type ApasReport, type ReportBatch } from "./protocol";
 
 export type ApasImportState =
@@ -11,7 +13,7 @@ export type ApasImportState =
   | { phase: "ready"; version: string }
   | { phase: "waiting" }
   /** `batch` is set when the extension is sending every audit of one run: more are on the way while batch.index < batch.total. */
-  | { phase: "received"; report: ApasReport; batch: ReportBatch | null }
+  | { phase: "received"; report: ApasReport; batch: ReportBatch | null; sameProgram: SameProgramNote[]; keptNewer: KeptNewerNote[]; replaced: string[] }
   | { phase: "error"; message: string };
 
 /** How long to wait for the extension's bridge to answer before showing "install the extension". */
@@ -42,6 +44,13 @@ export function useApasImport() {
   const opened = useRef(false);
   // The batch position of the last report received in this import (null: none yet, or the import is not a batch).
   const batch = useRef<ReportBatch | null>(null);
+  // The audits parsed from the batch in progress, so the page can say when several were for one program.
+  const batchAudits = useRef<ApasAudit[]>([]);
+  // Held reports kept because an older report for the same program arrived (this import only).
+  const keptNewer = useRef<KeptNewerNote[]>([]);
+  // Titles of reports held before this import that it replaced, and the keys held before it.
+  const replaced = useRef<{ key: string; title: string }[]>([]);
+  const heldBefore = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     // A failed import keeps the reports already held (L17): they were read from earlier, good reports.
@@ -89,8 +98,21 @@ export function useApasImport() {
         batch.current = more ? b : null;
         // Hold it now: with several reports in a row, the page may render only the last one.
         const parsed = parseApasHtml(msg.report.html);
-        if (parsed) addImportedAudit(parsed);
-        setState({ phase: "received", report: msg.report, batch: b });
+        if (!prev) {
+          batchAudits.current = [];
+          keptNewer.current = [];
+          replaced.current = [];
+          heldBefore.current = new Set(useImportedAudit.getState().audits.map((a) => a.key));
+        }
+        const added = parsed ? addImportedAudit(parsed, msg.report.html) : null;
+        // Only a report held before this import was "yours already"; within one run, the repeat is covered by sameProgram.
+        if (added?.keptNewer && heldBefore.current.has(added.keptNewer.key))
+          keptNewer.current.push({ title: added.keptNewer.audit.program.title, preparedOn: added.keptNewer.audit.preparedOn ?? "" });
+        const swapped = added?.replaced;
+        if (swapped && heldBefore.current.has(swapped.key) && !replaced.current.some((r) => r.key === swapped.key))
+          replaced.current.push({ key: swapped.key, title: swapped.audit.program.title });
+        if (parsed) batchAudits.current.push(parsed);
+        setState({ phase: "received", report: msg.report, batch: b, sameProgram: b ? sameProgramNotes(batchAudits.current) : [], keptNewer: [...keptNewer.current], replaced: replaced.current.map((r) => r.title) });
       }
     };
     // #195: the extension can lose its pending import (browser restart, extension reload) without telling
@@ -116,6 +138,9 @@ export function useApasImport() {
     nonce.current = newNonce();
     opened.current = false;
     batch.current = null;
+    batchAudits.current = [];
+    keptNewer.current = [];
+    replaced.current = [];
     // B1 multi-audit: starting keeps the reports already held (listed on the page), so a second program's
     // report can join them; a report for a program already held replaces it once it arrives. If this
     // import fails, the held reports stay.
