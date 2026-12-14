@@ -140,10 +140,12 @@ const OVERLAP_PROBE = `(roots, skip) => {
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       const own = (p) => { const h = document.elementFromPoint(p[0], p[1]); return !!h && el.contains(h); };
       const name = describe(el);
-      // A 5 x 3 grid over the visible box (2px inside its edges): every point must hit the control or a descendant.
+      // A 5 x 3 grid over the visible box (2px inside its edges, corners left out): every point must hit the control or a descendant.
       const xs = [r.left + 2, r.left + r.width * 0.25, cx, r.left + r.width * 0.75, r.right - 2];
       const ys = [r.top + 2, cy, r.bottom - 2];
+      // Rounded corners are not part of the box: the top and bottom rows skip the two outer columns.
       for (const y of ys) for (const x of xs) {
+        if (y !== cy && (x === xs[0] || x === xs[4])) continue;
         if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
         if (!own([x, y])) problems.push(name + ": its box at " + Math.round(x - r.left) + "," + Math.round(y - r.top) + " is covered by " + describe(document.elementFromPoint(x, y)));
       }
@@ -158,7 +160,7 @@ const OVERLAP_PROBE = `(roots, skip) => {
 }`;
 
 export async function hitOverlaps(page: Page): Promise<{ checked: number; problems: string[] }> {
-  const roots = ["header.sticky.top-0", "[data-plan-header]", '[role=group][aria-label="Plan status"]', '[data-testid="browser-plan-banner"]', '[data-testid="browser-plan-toast"]', "main section[aria-label] > header", "main section[aria-label]"];
+  const roots = ["header.sticky.top-0", "[data-plan-header]", '[role=group][aria-label="Plan status"]', '[data-testid="browser-plan-banner"]', '[data-testid="browser-plan-toast"]', "main"];
   return page.evaluate(
     ([src, selectors, skip]) => {
       const found = selectors.flatMap((s) => [...document.querySelectorAll(s)]);

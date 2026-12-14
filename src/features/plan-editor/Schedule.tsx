@@ -182,7 +182,8 @@ export function Schedule({ plan }: { plan: Plan }) {
         <SemesterColumn semester={prior} issues={issues} />
       ) : null}
       {/* Schedule toolbar: things you add around the grid (were small grey text links). */}
-      <div className="-mt-3 -ml-3.5 flex flex-wrap gap-1">
+      {/* pointer-coarse:gap-y-3: the buttons' 44px hit areas need 12px between wrapped rows, or they overlap. */}
+      <div className="-mt-3 -ml-3.5 flex flex-wrap gap-1 pointer-coarse:gap-y-3">
         {!prior && (
           <Button variant="ghost" size="sm" icon={<PlusIcon />} className="text-accent!" onClick={planActions.addPriorCredit}>
             Add AP, IB or transfer credit
