@@ -78,7 +78,7 @@ export function UserMenu({
       )}
       <Dropdown.Root>
         <Dropdown.Trigger
-          className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface text-sm font-medium text-text-secondary transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none disabled:opacity-50"
+          className="hit-area inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface text-sm font-medium text-text-secondary transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none disabled:opacity-50"
           disabled={loading}
           aria-label={loading ? "Checking account" : user ? "Open account menu" : "Sign in or open account menu"}
           title={user?.email || "Account"}

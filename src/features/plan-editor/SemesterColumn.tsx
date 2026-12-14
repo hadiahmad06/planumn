@@ -36,7 +36,7 @@ function AddPlaceholderLink({ onClick, outlined }: { onClick: () => void; outlin
     <button
       type="button"
       onClick={onClick}
-      className={cn("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 whitespace-nowrap text-micro font-medium text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:bg-accent-soft focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none", outlined && "min-h-8 border border-dashed border-border-strong px-3")}
+      className={cn("hit-area inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 whitespace-nowrap text-micro font-medium text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:bg-accent-soft focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none", outlined && "min-h-8 border border-dashed border-border-strong px-3")}
     >
       <PlusIcon size={12} />
       Add placeholder
@@ -125,7 +125,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
           aria-label={selected ? `${label}, selected: + and Enter add courses here` : `Select ${label}: + and Enter add courses here`}
           title={selected ? "Deselect" : "Select: + and Enter add courses here"}
           className={cn(
-            "rounded-row text-micro font-semibold tracking-wide whitespace-nowrap uppercase hover:text-accent",
+            "hit-area rounded-row text-micro font-semibold tracking-wide whitespace-nowrap uppercase hover:text-accent",
             selected ? "text-accent" : "text-text-secondary",
           )}
         >
@@ -138,7 +138,7 @@ export function SemesterColumn({ semester, issues }: { semester: Semester; issue
       menu={
         <Menu
           trigger={
-            <button type="button" aria-label={`${label} options`} className="-my-1 -mr-1 flex size-8 min-w-8 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-accent">
+            <button type="button" aria-label={`${label} options`} className="hit-area -my-1 -mr-1 flex size-8 min-w-8 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-accent">
               <DotsIcon />
             </button>
           }

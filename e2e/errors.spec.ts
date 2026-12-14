@@ -152,11 +152,10 @@ test("an unknown URL shows the 404 page with a link home", async ({ stubbed: pag
   const response = await page.goto("/no-such-page");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  // N nit on #115: the home link is the primary (accent) action and comes first; "Try again" is secondary.
+  // UI audit #270 D2 / #271 Q12: retrying a missing URL cannot work, so the 404 has no "Try again" (the error boundaries keep it).
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   const home = page.getByRole("link", { name: "Go to the home page" });
   await expect(home).toHaveClass(/bg-accent/);
-  await expect(page.getByRole("button", { name: "Try again" })).not.toHaveClass(/bg-accent/);
   await home.click();
   await expect(page).toHaveURL(/\/$/);
 });

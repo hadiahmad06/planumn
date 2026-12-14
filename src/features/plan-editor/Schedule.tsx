@@ -49,7 +49,7 @@ function YearMenu({ group, plan, seasons }: { group: YearGroup; plan: Plan; seas
       <Menu
         align="start"
         trigger={
-          <button type="button" aria-label={`${label} options`} className="flex h-6 w-6 items-center justify-center rounded-row text-text-tertiary hover:bg-surface hover:text-text-primary">
+          <button type="button" aria-label={`${label} options`} className="hit-area flex h-6 w-6 items-center justify-center rounded-row text-text-tertiary hover:bg-surface hover:text-text-primary">
             <DotsIcon />
           </button>
         }
@@ -92,7 +92,7 @@ function YearRow({ group, plan, seasons, issues, columns }: { group: YearGroup; 
           aria-expanded={!collapsed}
           aria-label={`${collapsed ? "Expand" : "Collapse"} ${label}`}
           title={`${collapsed ? "Expand" : "Collapse"} ${label}`}
-          className="group/year flex items-center gap-1.5 rounded-row font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+          className="hit-area group/year flex items-center gap-1.5 rounded-row font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
         >
           <span aria-hidden className="flex size-6 items-center justify-center rounded-full border border-border-strong bg-surface text-text-secondary group-hover/year:border-accent group-hover/year:text-accent">
             <ChevronDownIcon size={14} className={cn("transition-transform motion-reduce:transition-none", collapsed && "-rotate-90")} />
@@ -207,7 +207,7 @@ export function Schedule({ plan }: { plan: Plan }) {
         <div className="flex items-center gap-2 rounded-card border border-dashed border-border-strong/70 px-3 py-2 text-micro text-text-secondary">
           <span>{earlierYearsText(hiddenCount)}</span>
           <span aria-hidden>·</span>
-          <button type="button" onClick={() => setHidePast(false)} className="rounded-row font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+          <button type="button" onClick={() => setHidePast(false)} className="hit-area rounded-row font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent">
             Show
           </button>
         </div>

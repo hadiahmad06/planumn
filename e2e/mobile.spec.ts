@@ -1,5 +1,6 @@
 import { card, COURSES, expect, freshTerms, label, openSeeded, PROGRAM, seededPlan, semester, test, throwTestError } from "./fixtures";
 import { heavy1, openHeavy } from "./ui-audit/fixtures";
+import { isCoarse, openEditorWithSlot, smallText, sweepEditor, undersized } from "./targetSizes";
 
 /** A3 smoke test, mobile viewport (Hadi's Claude, 2026-11-22). Runs in the "mobile" project (Pixel 7). */
 
@@ -230,4 +231,28 @@ test.describe("phone 375x667, long plan scrolled to the bottom", () => {
     await expect(popup).toHaveCount(0);
     await expect(chip).toBeFocused();
   });
+});
+
+// UI audit #266 (semester header), #268, #269, #270; policy #271 Q2: 44x44 on touch, through hit areas, not bigger chrome.
+for (const width of [375, 412]) {
+  test(`mobile: top bar, plan header, search box and semester header controls have a 44 px hit area at ${width} px (touch)`, async ({ stubbed: page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await openEditorWithSlot(page);
+    expect(await isCoarse(page)).toBe(true);
+    expect(await sweepEditor(page, 44)).toEqual([]);
+  });
+}
+
+test("mobile: a dialog's Close button has a 44 px hit area, and no structural text is under 12 px", async ({ stubbed: page }) => {
+  await openEditorWithSlot(page);
+  await semester(page, spring).getByRole("button", { name: "Add placeholder" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  expect(await undersized(dialog.getByRole("button", { name: "Close dialog" }), 44)).toEqual([]);
+  await page.keyboard.press("Escape");
+  const bad: string[] = [];
+  for (const root of [page.locator("header.sticky.top-0"), page.locator("[data-plan-header]"), page.locator("main section[aria-label] > header")]) {
+    for (const el of await root.all()) bad.push(...(await smallText(el, 12)));
+  }
+  expect(bad).toEqual([]);
 });
