@@ -1,4 +1,5 @@
 import { card, COURSES, expect, freshTerms, openSeeded, seededPlan, semester, test } from "./fixtures";
+import { withKeyboardDiagnostics } from "./keyboardDiagnostics";
 
 /** Drop-target highlight over a populated semester (#187). Hadi's Claude, 2026-12-08. */
 
@@ -34,12 +35,14 @@ test("hovering a sibling card in the course's own semester is a reorder, not a h
 
 test("a keyboard drag highlights the semester it lands on, even over a card", async ({ stubbed: page }) => {
   await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id], [spring]: [COURSES.csci1933.id, COURSES.csci2011.id] }));
-  await card(page, fall, COURSES.csci2041).focus();
-  await page.keyboard.press("Shift+Space");
-  // Wait until dnd-kit has started the drag and computed the first target, or ArrowRight can land before the sensor is live (#249).
-  await expect(page.locator("#planumn-announcer")).toContainText(`${COURSES.csci2041.code} is over`);
-  await page.keyboard.press("ArrowRight");
-  await expect(semester(page, spring)).toHaveClass(highlighted);
-  await page.keyboard.press("Escape");
-  await expect(semester(page, spring)).not.toHaveClass(highlighted);
+  await withKeyboardDiagnostics(page, async () => {
+    await card(page, fall, COURSES.csci2041).focus();
+    await page.keyboard.press("Shift+Space");
+    // Wait until dnd-kit has started the drag and computed the first target, or ArrowRight can land before the sensor is live (#249).
+    await expect(page.locator("#planumn-announcer")).toContainText(`${COURSES.csci2041.code} is over`);
+    await page.keyboard.press("ArrowRight");
+    await expect(semester(page, spring)).toHaveClass(highlighted);
+    await page.keyboard.press("Escape");
+    await expect(semester(page, spring)).not.toHaveClass(highlighted);
+  });
 });

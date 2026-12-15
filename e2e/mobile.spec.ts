@@ -38,11 +38,53 @@ test("mobile: the error page fits the screen and keeps its actions", async ({ st
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+/**
+ * #279 diagnostics (Hadi's Claude, 2026-12-15). The workload tip's second tap has failed to close it a few times under heavy
+ * machine load and never solo; it could not be reproduced (80 runs x 10 workers + 8 CPU hogs, and 225 taps under 1x/6x/20x CDP CPU
+ * throttling), so the cause is unknown. `watchTip` logs what the page saw (pointer, touch, click, focus events and every change of the
+ * tip's open state, with timestamps), and `tipDiagnostics` returns it with the open state and activeElement, so the next failure explains itself.
+ * The assertions are unchanged: nothing here retries, skips or loosens them.
+ */
+async function watchTip(page: import("@playwright/test").Page, tip: import("@playwright/test").Locator) {
+  await tip.evaluate((el) => {
+    const log: string[] = [];
+    (window as unknown as { __tipLog: string[] }).__tipLog = log;
+    const t0 = performance.now();
+    const note = (what: string) => log.push(`${Math.round(performance.now() - t0)}ms ${what}`);
+    const name = (n: EventTarget | null) => (n instanceof Element ? `${n.tagName.toLowerCase()}${n.hasAttribute("data-info-tip") ? "[tip]" : ""}${n.closest("[role=status]") ? "[popup]" : ""}` : String(n));
+    for (const type of ["touchstart", "touchend", "pointerdown", "pointerup", "pointercancel", "click", "focusin", "focusout"])
+      document.addEventListener(type, (e) => note(`${type} ${(e as PointerEvent).pointerType ?? ""} -> ${name(e.target)}${e.defaultPrevented ? " (prevented)" : ""}`), true);
+    new MutationObserver((ms) => {
+      for (const m of ms) if (m.type === "attributes") note(`aria-expanded=${(m.target as Element).getAttribute("aria-expanded")}`);
+      note(`popups in DOM: ${document.querySelectorAll("[role=status][data-radix-popper-content-wrapper], [data-radix-popper-content-wrapper] [role=status]").length}`);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-expanded"] });
+    note(`start expanded=${el.getAttribute("aria-expanded")}`);
+  });
+}
+
+async function tipDiagnostics(page: import("@playwright/test").Page) {
+  const d = await page
+    .evaluate((sel) => {
+      const el = document.querySelector<HTMLElement>(sel);
+      const a = document.activeElement;
+      return {
+        expanded: el?.getAttribute("aria-expanded") ?? "(tip not in DOM)",
+        tips: document.querySelectorAll("[data-info-tip]").length,
+        popups: document.querySelectorAll("[role=status]").length,
+        activeElement: a ? `${a.tagName.toLowerCase()} ${a.getAttribute("aria-label") ?? a.textContent?.slice(0, 30) ?? ""}` : "none",
+        events: (window as unknown as { __tipLog?: string[] }).__tipLog ?? [],
+      };
+    }, "[data-info-tip]")
+    .catch((e) => ({ error: String(e) }));
+  return JSON.stringify(d, null, 1);
+}
+
 test("mobile: a semester's workload tip opens on tap and closes on a second tap (touch, no hover)", async ({ stubbed: page }) => {
   // L16 (Hadi's Claude, 2026-12-07): info/warning tooltips used to be hover-only `title=`s.
   await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
   const tip = semester(page, fall).locator("[data-info-tip]").first();
   await expect(tip).toBeVisible();
+  await watchTip(page, tip);
   await expect(tip).toHaveAttribute("aria-expanded", "false");
   await tip.tap();
   await expect(tip).toHaveAttribute("aria-expanded", "true");
@@ -50,7 +92,13 @@ test("mobile: a semester's workload tip opens on tap and closes on a second tap 
   await expect(popup).toBeVisible();
   await expect(popup).toBeInViewport();
   await tip.tap();
-  await expect(popup).toHaveCount(0);
+  try {
+    await expect(popup).toHaveCount(0);
+  } catch (error) {
+    const diagnostics = await tipDiagnostics(page);
+    await test.info().attach("workload-tip-diagnostics", { body: diagnostics, contentType: "application/json" });
+    throw new Error(`#279: the workload tip did not close on the second tap. What the page saw:\n${diagnostics}\n\n${error instanceof Error ? error.message : error}`, { cause: error });
+  }
   // Tapping elsewhere also dismisses it.
   await tip.tap();
   await expect(popup).toBeVisible();

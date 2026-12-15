@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { withKeyboardDiagnostics } from "./keyboardDiagnostics";
 import { card, COURSES, expect, freshTerms, label, openSeeded, seededPlan, test } from "./fixtures";
 
 /**
@@ -176,17 +177,19 @@ test("the preview header can be dragged twice in a row", async ({ stubbed: page 
 test("a keyboard drop keeps focus on the moved card, and Alt+Arrow announces the move", async ({ stubbed: page }) => {
   const [t1] = freshTerms();
   await openSeeded(page, seededPlan({ [t1]: [course.id] }));
-  const opener = card(page, t1, course);
-  await opener.focus();
-  await page.keyboard.press("Shift+Space");
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("Space");
-  const moved = page.locator(`[data-course-card$=":${course.id}"]`);
-  await expect(moved).toBeFocused();
-  await page.waitForTimeout(500);
-  await expect(moved).toBeFocused();
-  await expect(page.locator("#planumn-announcer")).toContainText(`${course.code} dropped in`);
-  await page.keyboard.press("Alt+ArrowRight");
-  await expect(page.locator("#planumn-announcer")).toContainText(new RegExp(`${course.code} moved to `));
-  await expect(page.locator("[id^='DndLiveRegion']")).not.toContainText("dropped");
+  await withKeyboardDiagnostics(page, async () => {
+    const opener = card(page, t1, course);
+    await opener.focus();
+    await page.keyboard.press("Shift+Space");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Space");
+    const moved = page.locator(`[data-course-card$=":${course.id}"]`);
+    await expect(moved).toBeFocused();
+    await page.waitForTimeout(500);
+    await expect(moved).toBeFocused();
+    await expect(page.locator("#planumn-announcer")).toContainText(`${course.code} dropped in`);
+    await page.keyboard.press("Alt+ArrowRight");
+    await expect(page.locator("#planumn-announcer")).toContainText(new RegExp(`${course.code} moved to `));
+    await expect(page.locator("[id^='DndLiveRegion']")).not.toContainText("dropped");
+  });
 });
