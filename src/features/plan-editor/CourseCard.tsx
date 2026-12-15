@@ -213,6 +213,11 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
           // dnd-kit marks a locked card aria-disabled (it can't be dragged), but it is operable: preview, menu, Unlock.
           aria-disabled={undefined}
           {...listeners}
+          // A touch press-and-hold picks the card up (#277), so it must not also start Radix's 700ms long-press menu.
+          // Locked cards can't be dragged and keep it. The right-click menu is unaffected.
+          onPointerDown={(e) => {
+            if (!locked && e.pointerType !== "mouse") e.stopPropagation();
+          }}
           onClick={(e) => {
             // The click a keyboard drag-start (Shift+Space) leaves behind on key-up is not an open request.
             if (e.detail === 0 && e.shiftKey) return;
@@ -233,7 +238,8 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
           data-course-card={`${term}:${planned.id}`}
           aria-keyshortcuts={locked ? undefined : "Alt+ArrowLeft Alt+ArrowRight Shift+Space"}
           aria-label={label}
-          className={cn("block w-full rounded-card focus-visible:outline-2 focus-visible:outline-accent", locked ? "cursor-pointer" : "cursor-grab")}
+          // No text selection or iOS callout on a long press (it picks the card up on touch, #277); touch-action stays `auto` so a swipe scrolls.
+          className={cn("block w-full rounded-card select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-accent", locked ? "cursor-pointer" : "cursor-grab")}
         >
           {face}
         </button>
