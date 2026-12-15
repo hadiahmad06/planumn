@@ -785,32 +785,35 @@ for (const width of [768, 1024]) {
 }
 
 /**
- * The arrows add no height (Hadi's Claude, 2026-12-15): every semester box on the heavy plan is exactly as tall as on v2/main 2db79f3, and
- * unlocked cards keep their fixed heights (44px for up to 3 credits, 56px for 4). Expected values were measured on v2/main; the first two
- * entries are the plan header's own boxes. Four layouts: 768 and 1024, years and seasons.
+ * The arrows add no height (Hadi's Claude, 2026-12-15): the same heavy plan is rendered twice in this run, once as seeded (unlocked cards show
+ * arrows and get the touch text classes) and once with every course locked (no arrows, no classes: the layout before the arrows existed, since
+ * locked and unlocked cards have the same fixed heights), and every semester box and every card must be exactly as tall in both. The reference is
+ * measured on the same machine and fonts, not hardcoded, so CI's font metrics cannot move it. Heights are compared as rendered (fractional):
+ * exact equality. Four layouts: 768 and 1024, years and seasons.
  */
-const BASELINE_SECTIONS = {
-  "1024 years": [60, 309, 373, 373, 373, 373, 373, 373, 443, 443, 443, 490, 490, 490, 484, 484, 484],
-  "768 years": [83, 444, 404, 404, 404, 404, 404, 404, 474, 474, 474, 521, 521, 521, 533, 533, 533],
-  "768 seasons": [83, 444, 484, 484, 484, 484, 484, 490, 490, 490, 490, 490, 207, 207, 207, 207, 207],
-  "1024 seasons": [60, 309, 484, 484, 484, 484, 484, 490, 490, 490, 490, 490, 207, 207, 207, 207, 207],
-} as const;
-
 for (const width of [768, 1024]) {
   for (const layout of ["years", "seasons"] as const) {
     test.describe(`arrow heights touch ${width} ${layout}`, () => {
       test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true });
-      test(`semester boxes and cards are as tall as before the arrows moved (${width}, ${layout})`, async ({ stubbed: page }) => {
+      test(`semester boxes and cards are as tall as with no arrows (${width}, ${layout})`, async ({ stubbed: page }) => {
         const fx = await heavy1();
-        await openHeavy(page, { ...fx, display: { ...fx.display, layout } });
-        await expect(page.locator("li[data-no-select] > button:first-child").first()).toBeVisible();
-        await page.waitForTimeout(800);
-        const r = await page.evaluate(() => ({
-          sections: [...document.querySelectorAll("main section[aria-label]")].map((s) => Math.round(s.getBoundingClientRect().height)),
-          cards: [...new Set([...document.querySelectorAll("li[data-no-select]")].filter((li) => li.querySelector(":scope > span.absolute")).map((li) => Math.round(li.getBoundingClientRect().height)))].sort(),
-        }));
-        expect(r.cards, "heights of cards that show arrows").toEqual([44, 56]);
-        expect(r.sections).toEqual(BASELINE_SECTIONS[`${width} ${layout}` as keyof typeof BASELINE_SECTIONS]);
+        const measure = async (plan: typeof fx.plan, id: string) => {
+          await openHeavy(page, { ...fx, plan, display: { ...fx.display, layout } }, id);
+          await expect(page.locator("li[data-no-select] > button:first-child").first()).toBeVisible();
+          await page.waitForTimeout(800);
+          return page.evaluate(() => ({
+            sections: [...document.querySelectorAll("main section[aria-label]")].map((s) => s.getBoundingClientRect().height),
+            cards: [...document.querySelectorAll("li[data-no-select]")].map((li) => ({ h: li.getBoundingClientRect().height, arrows: Boolean(li.querySelector(":scope > span.absolute")) })),
+          }));
+        };
+        const unlock = (lock: "locked" | "unlocked") => ({ ...fx.plan, semesters: fx.plan.semesters.map((s) => ({ ...s, courses: s.courses.map((c) => ({ ...c, lock: lock === "locked" ? ("locked" as const) : s.kind === "prior" ? ("unlocked" as const) : c.lock })) })) });
+        const withArrows = await measure(unlock("unlocked"), "local-e2e-heavy-arrows");
+        const noArrows = await measure(unlock("locked"), "local-e2e-heavy-locked");
+        expect(withArrows.cards.filter((c) => c.arrows).length, "cards that show arrows").toBeGreaterThan(5);
+        expect(noArrows.cards.filter((c) => c.arrows).length, "locked plan shows no arrows").toBe(0);
+        expect(withArrows.sections.length).toBeGreaterThan(5);
+        expect(withArrows.sections).toEqual(noArrows.sections);
+        expect(withArrows.cards.map((c) => c.h)).toEqual(noArrows.cards.map((c) => c.h));
       });
     });
   }
