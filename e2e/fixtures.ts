@@ -209,6 +209,27 @@ export async function openSeeded(page: Page, plan: Plan, id = SEEDED_ID) {
   await expect(page.getByRole("combobox", { name: "Search courses" })).toBeVisible();
 }
 
+/**
+ * Wait until a finished drag no longer swallows clicks. dnd-kit keeps a capture-phase `click` blocker on the
+ * document for 50 ms after a drop (`detach()` in @dnd-kit/core) so the click a drag leaves behind doesn't
+ * activate whatever is under the pointer. A real click inside that window is eaten, which a fast test (or a
+ * main thread that is starved of its timer) can hit. Probe with a synthetic click on a detached-from-the-app
+ * element instead of sleeping: it reaches a bubble listener on the document only once the blocker is gone.
+ */
+export async function dragSettled(page: Page) {
+  await page.waitForFunction(() => {
+    const probe = document.createElement("span");
+    document.body.append(probe);
+    let heard = false;
+    const listen = () => (heard = true);
+    document.addEventListener("click", listen);
+    probe.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    document.removeEventListener("click", listen);
+    probe.remove();
+    return heard;
+  });
+}
+
 /** The browser plan open at the current /plan/local/<uuid> URL, as stored. */
 export function storedPlan(page: Page) {
   return page.evaluate(() => {

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { planKey } from "../src/features/plans/localRepository";
-import { card, COURSES, expect, freshTerms, label, openSeeded, PROGRAM, SEEDED_ID, seededPlan, semester, test } from "./fixtures";
+import { card, COURSES, dragSettled, expect, freshTerms, label, openSeeded, PROGRAM, SEEDED_ID, seededPlan, semester, test } from "./fixtures";
 
 /**
  * A3 smoke tests, desktop (Hadi's Claude, 2026-11-22): the main signed-out flows of issue #101.
@@ -46,6 +46,8 @@ test("search a course, then add it by drag and drop and with + on the selected s
   await expect(semester(page, fall)).toHaveClass(/border-accent/);
   await page.mouse.up();
   await expect(card(page, fall, COURSES.csci2041)).toBeVisible();
+  // dnd-kit swallows clicks for 50 ms after a drop; the next step clicks, so wait that out (#31 flake).
+  await dragSettled(page);
 
   // "+": select Spring, search, press + on the result.
   await page.getByRole("button", { name: `Select ${label(spring)}: + and Enter add courses here` }).click();
@@ -150,6 +152,10 @@ test("share link opens a read-only /share# view", async ({ stubbed: page }) => {
   await expect(link).toHaveValue(/\/share#v1\./);
   const url = await link.inputValue();
   await page.keyboard.press("Escape");
+  // The dialog gives focus back to its opener on a timer after it unmounts. Wait for that, or the late
+  // focus() lands on "Share snapshot" right after the title takes focus and the typed title is lost (#255).
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Share snapshot" })).toBeFocused();
 
   // Edit after sharing, so the browser autosave differs from the snapshot.
   await page.getByRole("textbox", { name: "Plan title" }).fill("Local edits");
