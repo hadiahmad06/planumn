@@ -18,7 +18,7 @@ import type { HealthIssue } from "@/domain/health";
 import { useCourseCache, useCourseInfo } from "@/features/catalog/courseCache";
 import { useIsElective } from "@/features/requirements/useElective";
 import { usePreviewStore } from "@/features/preview/store";
-import { ARROWS_BELOW, CourseCardView, COMPACT, ELECTIVE_CHIP, NARROW, cardHeight, type CourseCardViewProps } from "./CourseCardView";
+import { arrowsBelowClass, CourseCardView, COMPACT, ELECTIVE_CHIP, NARROW, cardHeight, type CourseCardViewProps } from "./CourseCardView";
 import { plannedId, type DragData } from "./dnd";
 import { useDisplaySettings, type ColorKey } from "./displaySettings";
 import { hoverCourse, planActions, usePlanStore } from "./store";
@@ -130,7 +130,7 @@ function CourseCardTips({ course, lock, issues, elective, compact, arrowsBelow }
   const hit = "relative before:absolute before:-inset-2 before:content-['']"; // >= 24px target around a 12px icon
   return (
     <div className="pointer-events-none absolute inset-0 flex pl-1">
-      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", narrow.reserve(elective), narrow.tightY(elective), arrowsBelow && ARROWS_BELOW)}>
+      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", narrow.reserve(elective), narrow.tightY(elective), arrowsBelow && arrowsBelowClass(compact))}>
         <div className="flex items-center gap-1.5">
           <span className="invisible shrink-0 font-semibold whitespace-nowrap" aria-hidden>
             {course ? courseCode(course) : "…"}

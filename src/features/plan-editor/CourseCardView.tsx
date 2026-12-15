@@ -49,6 +49,15 @@ export interface CourseCardViewProps {
 export const ARROWS_BELOW = "pointer-coarse:justify-start pointer-coarse:pt-0.5 pointer-coarse:@max-[149px]:pt-0.5 pointer-coarse:[&_*]:leading-4!";
 
 /**
+ * The same for compact (prior-credit, 52px) cards, which have 4px less room above the pill: no top padding and 14px lines, so the two rows
+ * end at ~29px of the card and the pill (top at ~31px) clears them with 2px to spare. Hadi's Claude, 2026-12-15.
+ */
+export const ARROWS_BELOW_COMPACT = "pointer-coarse:justify-start pointer-coarse:pt-0 pointer-coarse:[&_*]:leading-3.5!";
+
+/** The touch classes for a card that shows arrows. */
+export const arrowsBelowClass = (compact?: boolean) => (compact ? ARROWS_BELOW_COMPACT : ARROWS_BELOW);
+
+/**
  * Narrow cards (the 3-column grid on tablets): the credits can't share the code's row, so they move to the
  * second row, and the editor's info button is hidden. Container queries on the card's <li> (CourseCard) and
  * no-ops where there is no container (the home preview). Literal class names so Tailwind finds them.
@@ -86,7 +95,7 @@ export function CourseCardView({ course, lock, dragging, issues, elective, color
       style={wrapTitle ? { minHeight: height } : { height }}
     >
       <span className="w-1 shrink-0" style={{ background: stripeColor(course, colorKey) }} />
-      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", narrow.tightY(elective), reserveEnd ? narrow.reserve(elective) : "pr-2.5", arrowsBelow && ARROWS_BELOW)}>
+      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", narrow.tightY(elective), reserveEnd ? narrow.reserve(elective) : "pr-2.5", arrowsBelow && arrowsBelowClass(compact))}>
         <div className="flex items-center gap-1.5">
           <span className="shrink-0 font-semibold whitespace-nowrap">{course ? courseCode(course) : "…"}</span>
           {/* Real spaces between the text pieces (flex layout ignores them visually): assistive tech and axe join the visible text without them ("EE 21154 crTitle"), so a label that starts with the visible text could never match (WCAG 2.5.3). */}

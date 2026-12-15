@@ -723,7 +723,7 @@ for (const [width, height] of [[1024, 768], [375, 812]]) {
  */
 async function arrowTextOverlaps(page: import("@playwright/test").Page) {
   return page.evaluate(() => {
-    const out = { cards: 0, withArrows: 0, hits: [] as string[] };
+    const out = { cards: 0, compact: 0, withArrows: 0, hits: [] as string[] };
     const vh = innerHeight;
     for (const li of document.querySelectorAll<HTMLElement>("li[data-no-select]")) {
       const face = li.querySelector<HTMLElement>(":scope > button");
@@ -732,6 +732,7 @@ async function arrowTextOverlaps(page: import("@playwright/test").Page) {
       const fb = li.getBoundingClientRect();
       if (fb.top < 60 || fb.bottom > vh - 2) continue;
       out.cards++;
+      if (Math.round(fb.height) === 52) out.compact++;
       out.withArrows++;
       for (const arrow of pill.querySelectorAll<HTMLElement>("button")) {
         const a = arrow.getBoundingClientRect();
@@ -761,18 +762,22 @@ for (const width of [768, 1024]) {
       test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true });
       test(`the ‹ › arrows never cover a card's text at ${width} (${layout} layout, heavy plan)`, async ({ stubbed: page }) => {
         const fx = await heavy1();
-        await openHeavy(page, { ...fx, display: { ...fx.display, layout } });
+        // Unlock the prior-credit courses: they are 52px compact cards, which the heavy plan only has locked (no arrows).
+        const plan = { ...fx.plan, semesters: fx.plan.semesters.map((s) => (s.kind === "prior" ? { ...s, courses: s.courses.map((c) => ({ ...c, lock: "unlocked" as const })) } : s)) };
+        await openHeavy(page, { ...fx, plan, display: { ...fx.display, layout } });
         await expect(page.locator("li[data-no-select] > button:first-child").first()).toBeVisible();
         expect(await isCoarse(page)).toBe(true);
-        const seen = { cards: 0, hits: [] as string[] };
+        const seen = { cards: 0, compact: 0, hits: [] as string[] };
         for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
           await page.locator("main").evaluate((el, f) => el.scrollTo(0, (el.scrollHeight - el.clientHeight) * f), frac);
           await page.waitForTimeout(300);
           const r = await arrowTextOverlaps(page);
           seen.cards += r.cards;
+          seen.compact += r.compact;
           seen.hits.push(...r.hits);
         }
         expect(seen.cards, "cards with arrows were swept").toBeGreaterThan(5);
+        expect(seen.compact, "unlocked compact (prior-credit) cards with arrows were swept").toBeGreaterThan(0);
         expect([...new Set(seen.hits)].slice(0, 8), `${seen.hits.length} arrow/text overlaps`).toEqual([]);
       });
     });
