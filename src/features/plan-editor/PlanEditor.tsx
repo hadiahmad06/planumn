@@ -4,7 +4,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   pointerWithin,
   rectIntersection,
   useSensor,
@@ -107,7 +108,10 @@ export function PlanEditor({ initialPlan }: { initialPlan: Plan }) {
   useCourses(plan ? plannedCourseIds(plan) : []);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    // Mouse starts a drag after 5px. Touch needs a press-and-hold (250ms, finger within 5px), so a quick swipe still
+    // scrolls the page and a long press picks the card up (#277). No PointerSensor: on touch it would claim a swipe.
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
