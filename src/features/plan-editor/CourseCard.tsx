@@ -106,13 +106,16 @@ function CourseInfoButton({ code, elective, dragging, compact, onOpen }: { code:
       }}
       aria-label={`Course details for ${code}`}
       title="Course details"
-      className={cn(TOUCH_HIT_END, "absolute top-1/2 right-1.5 z-10 size-6 -translate-y-1/2 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none", (compact ? COMPACT : NARROW).infoShown(elective))}
+      className={cn(TOUCH_HIT_END, "absolute top-1/2 pointer-coarse:top-[calc(50%+4px)] right-1.5 z-10 size-6 -translate-y-1/2 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none", (compact ? COMPACT : NARROW).infoShown(elective))}
     >
       <InfoIcon size={16} />
     </button>
   );
 }
 
+// Touch geometry (Hadi's Claude, 2026-12-15): on a 44px card the info button's circle and the Remove x's circle overlapped, and the info
+// button's 44px zone sat over the x, so those taps opened the preview. On touch the info button sits 4px lower and the x 6px further out
+// (z-20: it wins over the info zone's corner), which leaves 24px between their centres: neither visible box is covered by the other's hit area.
 const ELECTIVE_TEXT = "Elective: counts toward none of your programs' requirements";
 
 /**
@@ -288,7 +291,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
             type="button"
             onClick={() => planActions.removeCourse(term, planned.id)}
             aria-label="Remove course"
-            className="absolute -top-2 -right-2 pointer-coarse:-top-1.5 hidden h-6 w-6 items-center justify-center rounded-full border border-border bg-surface text-text-secondary shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex hover:text-danger"
+            className="absolute z-20 -top-2 -right-2 pointer-coarse:-top-1.5 pointer-coarse:-right-3.5 hidden h-6 w-6 items-center justify-center rounded-full border border-border bg-surface text-text-secondary shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex hover:text-danger"
           >
             <CloseIcon size={12} />
           </button>

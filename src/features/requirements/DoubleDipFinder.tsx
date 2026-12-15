@@ -24,7 +24,7 @@ function TargetChip({ target, showProgram }: { target: DipTarget; showProgram: b
     <span
       title={text}
       className={cn(
-        "max-w-full truncate rounded-full px-2 py-px text-[10px] leading-4",
+        "max-w-full truncate rounded-full px-2 py-px text-micro leading-4",
         target.kind === "libed" ? "bg-sunken text-text-secondary" : "bg-accent-soft text-accent",
       )}
     >

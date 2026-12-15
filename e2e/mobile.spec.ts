@@ -487,6 +487,7 @@ for (const width of [375, 768, 1024]) {
  *    (the info button's 44px zone over the face edge; the Remove x's 24px box over the card above). A control drawn
  *    over its own card's face is fine, and so are the arrows' zones (kept inside their own card by touchHit.ts) and the warning / Elective tips' 8px-grown zones around their chip.
  * Fails on v2/main f19e083 at 375 (info zone over the face: hundreds of points) and 768 (info zone, and Remove x over the card above).
+ * Also runs at 1024x768 touch (the Remove x's hit area reached the top of the info button's zone, which won those taps).
  */
 async function cardOverlaps(page: import("@playwright/test").Page) {
   const out = { cards: 0, points: 0, problems: [] as string[] };
@@ -553,9 +554,10 @@ async function cardOverlaps(page: import("@playwright/test").Page) {
   return out;
 }
 
-for (const width of [375, 768]) {
+// 1024x768 is touch too (a tablet/iPad landscape): not the <768 mobile layout, but a coarse pointer, so the touch hit zones apply.
+for (const [width, height] of [[375, 900], [768, 900], [1024, 768]]) {
   test.describe(`card controls touch ${width}`, () => {
-    test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true });
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
     for (const theme of ["light", "dark"]) test(`no card control's box is covered by a neighbour's hit area at ${width} (heavy plan, ${theme})`, async ({ stubbed: page }) => {
       await page.addInitScript((t) => { try { localStorage.setItem("planumn:theme:v1", t); } catch {} }, theme);
       await openHeavy(page, await heavy1());
@@ -643,5 +645,32 @@ for (const [width, height, top, condensed, banner] of [[375, 812, 147.5, 91.5, 5
     if (banner !== null) expect((await bannerBox.boundingBox())!.height).toBeLessThanOrEqual(banner + 4);
     await page.locator("main").evaluate((el) => el.scrollTo({ top: 700 }));
     await expect.poll(heightOf).toBeLessThanOrEqual(condensed + 4);
+  });
+}
+
+// UI audit leftovers (Hadi's Claude, 2026-12-15): a double-dip target chip is 12px (`text-micro`), not 10px, and fits its row at every width.
+for (const [width, height] of [[375, 812], [768, 1024], [1280, 800]]) {
+  test(`double-dip target chips are 12px and do not overflow at ${width}`, async ({ stubbed: page }) => {
+    await page.setViewportSize({ width, height });
+    await openHeavy(page, await heavy1());
+    const toggle = page.getByRole("button", { name: /^Requirements/ });
+    if (width < 768) await toggle.click();
+    const finder = page.getByRole("region", { name: "Double-dip finder" });
+    await finder.getByRole("button", { name: /^Double-dip finder/ }).click();
+    const chips = finder.locator("ul > li > div > span");
+    await expect(chips.first()).toBeVisible();
+    await expect
+      .poll(() =>
+        chips.evaluateAll((els) => {
+          const box = els[0]?.closest("ul")?.getBoundingClientRect();
+          return {
+            n: els.length,
+            small: els.map((e) => parseFloat(getComputedStyle(e).fontSize)).filter((f) => f < 12),
+            over: els.filter((e) => e.getBoundingClientRect().right > (box?.right ?? 0) + 0.5).length,
+            page: document.documentElement.scrollWidth > innerWidth,
+          };
+        }),
+      )
+      .toMatchObject({ small: [], over: 0, page: false });
   });
 }
