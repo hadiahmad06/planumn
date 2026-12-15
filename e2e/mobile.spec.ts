@@ -487,6 +487,7 @@ for (const width of [375, 768, 1024]) {
  *    (the info button's 44px zone over the face edge; the Remove x's 24px box over the card above). A control drawn
  *    over its own card's face is fine, and so are the arrows' zones (kept inside their own card by touchHit.ts) and the warning / Elective tips' 8px-grown zones around their chip.
  * Fails on v2/main f19e083 at 375 (info zone over the face: hundreds of points) and 768 (info zone, and Remove x over the card above).
+ * Also runs at 1024x768 touch (the Remove x's hit area reached the top of the info button's zone, which won those taps).
  */
 async function cardOverlaps(page: import("@playwright/test").Page) {
   const out = { cards: 0, points: 0, problems: [] as string[] };
@@ -553,9 +554,10 @@ async function cardOverlaps(page: import("@playwright/test").Page) {
   return out;
 }
 
-for (const width of [375, 768]) {
+// 1024x768 is touch too (a tablet/iPad landscape): not the <768 mobile layout, but a coarse pointer, so the touch hit zones apply.
+for (const [width, height] of [[375, 900], [768, 900], [1024, 768]]) {
   test.describe(`card controls touch ${width}`, () => {
-    test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true });
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
     for (const theme of ["light", "dark"]) test(`no card control's box is covered by a neighbour's hit area at ${width} (heavy plan, ${theme})`, async ({ stubbed: page }) => {
       await page.addInitScript((t) => { try { localStorage.setItem("planumn:theme:v1", t); } catch {} }, theme);
       await openHeavy(page, await heavy1());
@@ -643,5 +645,73 @@ for (const [width, height, top, condensed, banner] of [[375, 812, 147.5, 91.5, 5
     if (banner !== null) expect((await bannerBox.boundingBox())!.height).toBeLessThanOrEqual(banner + 4);
     await page.locator("main").evaluate((el) => el.scrollTo({ top: 700 }));
     await expect.poll(heightOf).toBeLessThanOrEqual(condensed + 4);
+  });
+}
+
+// UI audit leftovers (Hadi's Claude, 2026-12-15): a double-dip target chip is 12px (`text-micro`), not 10px, and fits its row at every width.
+for (const [width, height] of [[375, 812], [768, 1024], [1280, 800]]) {
+  test(`double-dip target chips are 12px and do not overflow at ${width}`, async ({ stubbed: page }) => {
+    await page.setViewportSize({ width, height });
+    await openHeavy(page, await heavy1());
+    const toggle = page.getByRole("button", { name: /^Requirements/ });
+    if (width < 768) await toggle.click();
+    const finder = page.getByRole("region", { name: "Double-dip finder" });
+    await finder.getByRole("button", { name: /^Double-dip finder/ }).click();
+    const chips = finder.locator("ul > li > div > span");
+    await expect(chips.first()).toBeVisible();
+    await expect
+      .poll(() =>
+        chips.evaluateAll((els) => {
+          const box = els[0]?.closest("ul")?.getBoundingClientRect();
+          return {
+            n: els.length,
+            small: els.map((e) => parseFloat(getComputedStyle(e).fontSize)).filter((f) => f < 12),
+            over: els.filter((e) => e.getBoundingClientRect().right > (box?.right ?? 0) + 0.5).length,
+            page: document.documentElement.scrollWidth > innerWidth,
+          };
+        }),
+      )
+      .toMatchObject({ small: [], over: 0, page: false });
+  });
+}
+
+// Review of #284: the Remove x must beat the info button's zone (z-10) but stay under the sticky plan header (z-20), so a card scrolled under the pinned header is not painted over it.
+for (const [width, height] of [[1024, 768], [375, 812]]) {
+  test.describe(`remove x under the pinned header ${width}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    test(`the pinned header, not a card's Remove x, is on top where they overlap at ${width}`, async ({ stubbed: page }) => {
+      await openHeavy(page, await heavy1());
+      await expect(page.locator("li[data-no-select] > button:first-child").first()).toBeVisible();
+      expect(await isCoarse(page)).toBe(true);
+      const r = await page.evaluate(async () => {
+        const main = document.querySelector("main")!;
+        const header = document.querySelector("[data-plan-header]")!;
+        // The x shows on hover or focus-within (and always under hover:none); focus each card so it is drawn wherever the emulation says hover.
+        const lis = [...document.querySelectorAll<HTMLElement>("li[data-no-select]")].filter((li) => li.querySelector('button[aria-label="Remove course"]')).slice(0, 6);
+        let checked = 0;
+        const bad: string[] = [];
+        for (const li of lis) {
+          li.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+          const b = li.querySelector<HTMLElement>('button[aria-label="Remove course"]');
+          if (!b || getComputedStyle(b).display === "none") continue;
+          // Scroll so the x's centre sits 6px above the header's bottom edge, i.e. under the header (twice: the header may resize).
+          for (let i = 0; i < 2; i++) {
+            const c = b.getBoundingClientRect();
+            main.scrollTo(0, main.scrollTop + (c.top + c.height / 2) - (header.getBoundingClientRect().bottom - 6));
+            await new Promise((res) => setTimeout(res, 150));
+          }
+          const c2 = b.getBoundingClientRect();
+          const x = c2.left + c2.width / 2, y = c2.top + c2.height / 2;
+          if (y >= header.getBoundingClientRect().bottom - 1 || y <= 0) continue;
+          checked++;
+          const top = document.elementFromPoint(x, y);
+          if (!top || !header.contains(top)) bad.push(`${top?.tagName} ${top?.getAttribute("aria-label") ?? ""}`);
+        }
+        return { checked, bad };
+      });
+      // Phones (< 768) have no Remove x on cards (their actions are in a menu), so there is nothing to scroll under the header there; the check still guards a future x.
+      if (width >= 768) expect(r.checked, "x buttons scrolled under the header").toBeGreaterThan(0);
+      expect(r.bad).toEqual([]);
+    });
   });
 }

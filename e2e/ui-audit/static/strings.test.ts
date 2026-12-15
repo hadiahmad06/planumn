@@ -45,5 +45,6 @@ describe("string scan canary", () => {
     expect(files.length).toBeGreaterThan(150);
     expect(rows.length).toBeGreaterThan(800);
     expect(new Set(rows.map((r) => r.file.split("/")[0])).size).toBeGreaterThanOrEqual(2);
-  });
+    // Hadi's Claude, 2026-12-15: reads and parses the whole source tree (~2.6s alone), which timed out at vitest's 5s default under heavy machine load; 30s is headroom, not a change to what it checks.
+  }, 30_000);
 });

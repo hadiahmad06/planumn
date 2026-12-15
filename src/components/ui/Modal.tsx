@@ -1,6 +1,7 @@
 "use client";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRef, type ReactNode, type RefObject } from "react";
+import { focusReturnTarget, restoreFocus } from "./returnFocus";
 /** Written by Michael's Codex. Shared focus-trapped modal. */
 export function Modal({
   open,
@@ -28,23 +29,16 @@ export function Modal({
         <Dialog.Overlay className="fixed inset-0 z-[200] bg-text-primary/30" />
         <Dialog.Content
           onOpenAutoFocus={(e) => {
-            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            opener.current = focusReturnTarget(document.activeElement);
             if (initialFocus?.current) {
               e.preventDefault();
               initialFocus.current.focus();
             }
           }}
-          onCloseAutoFocus={(e) => {
-            const el = opener.current;
-            if (el?.isConnected && el !== document.body) {
-              e.preventDefault();
-              // Radix calls this on a timer after the dialog unmounts. If the student (or a fast script) has
-              // already focused something else by then, leave it there: yanking focus back would drop their
-              // keystrokes (the share-link e2e flake, #255). Focus is on <body> when nothing took it.
-              const active = document.activeElement;
-              if (!active || active === document.body) el.focus();
-            }
-          }}
+          // Radix calls this on a timer after the dialog unmounts. If the student (or a fast script) has already
+          // focused something else by then, leave it there: yanking focus back would drop their keystrokes (the
+          // share-link e2e flake, #255). Focus is on <body> when nothing took it.
+          onCloseAutoFocus={(e) => restoreFocus(opener.current, e)}
           className="fixed left-1/2 top-1/2 z-[201] max-h-[90dvh] w-[min(460px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-modal border border-border bg-surface p-6 shadow-overlay">
           <div className="flex items-start justify-between gap-4">
             <Dialog.Title className="text-xl font-semibold">
