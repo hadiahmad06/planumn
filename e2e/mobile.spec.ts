@@ -389,7 +389,8 @@ test.describe("touch tablet (1024 wide, not phone layout)", () => {
     const r = await page.evaluate(() => {
       const card = document.querySelector("[data-course-card]") as HTMLElement;
       const li = card.closest("li")!;
-      const b = card.getBoundingClientRect();
+      // The card as drawn is the li's width (on touch the face button's own box stops 48px short of it, under the info button's zone).
+      const b = li.getBoundingClientRect();
       const who = (x: number, y: number) => {
         const e = document.elementFromPoint(x, y);
         return e === card || card.contains(e) ? "card" : e?.closest("button")?.getAttribute("aria-label") ?? e?.tagName ?? "nothing";
@@ -476,6 +477,115 @@ for (const width of [375, 768, 1024]) {
     });
   });
 }
+
+/**
+ * UI audit leftovers (Hadi's Claude, 2026-12-15): inside and between course cards, no control's visible box is covered by
+ * a neighbour's hit area. Every card's controls (face, info button, Remove x, the arrows) are swept on a 3px grid over
+ * their drawn box (round ones over the inscribed ellipse). A point is a problem when a different control takes it and
+ *  - the victim is the info button, Remove x or an arrow: any other control on top is one (their boxes must not overlap), or
+ *  - the victim is a card face: the thief is a control of ANOTHER card, or its hit area reaches past its own drawn box
+ *    (the info button's 44px zone over the face edge; the Remove x's 24px box over the card above). A control drawn
+ *    over its own card's face is fine, and so are the arrows' zones (kept inside their own card by touchHit.ts) and the warning / Elective tips' 8px-grown zones around their chip.
+ * Fails on v2/main f19e083 at 375 (info zone over the face: hundreds of points) and 768 (info zone, and Remove x over the card above).
+ */
+async function cardOverlaps(page: import("@playwright/test").Page) {
+  const out = { cards: 0, points: 0, problems: [] as string[] };
+  for (const frac of [0, 0.5, 1]) {
+    await page.locator("main").evaluate((el, f) => el.scrollTo(0, (el.scrollHeight - el.clientHeight) * f), frac);
+    await page.waitForTimeout(250);
+    const r = await page.evaluate(() => {
+      const res = { cards: 0, points: 0, problems: [] as string[] };
+      const interactive = "a[href],button,summary,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=menuitem],[role=tab]";
+      const header = document.querySelector("[data-plan-header]")?.getBoundingClientRect();
+      const kind = (b: Element) => {
+        const l = b.getAttribute("aria-label") ?? "";
+        return l.startsWith("Course details") ? "info" : l === "Remove course" ? "remove" : / (Move |No earlier|No later)|: /.test(l) && b.closest("span.absolute") ? "arrow" : "face";
+      };
+      const name = (b: Element) => kind(b) + " " + (b.getAttribute("aria-label") ?? "").slice(0, 24);
+      for (const li of document.querySelectorAll<HTMLElement>("li[data-no-select]")) {
+        const lb = li.getBoundingClientRect();
+        if (lb.top < (header?.bottom ?? 0) + 30 || lb.bottom > innerHeight - 30) continue;
+        res.cards++;
+        // Geometry too, for what the grid misses (a rounded corner): a Remove x's 24px box must not reach into another card.
+        const rm = li.querySelector<HTMLElement>('button[aria-label="Remove course"]');
+        const rb = rm && getComputedStyle(rm).display !== "none" ? rm.getBoundingClientRect() : null;
+        if (rb)
+          for (const other of document.querySelectorAll<HTMLElement>("li[data-no-select]")) {
+            if (other === li) continue;
+            const ob = other.getBoundingClientRect();
+            const ix = Math.min(rb.right, ob.right) - Math.max(rb.left, ob.left), iy = Math.min(rb.bottom, ob.bottom) - Math.max(rb.top, ob.top);
+            if (ix > 0.5 && iy > 0.5) {
+              res.points++;
+              const msg = "remove " + (li.querySelector("button")?.getAttribute("aria-label") ?? "").slice(0, 16) + " overlaps the card above by " + Math.round(iy * 10) / 10 + "px";
+              if (!res.problems.includes(msg)) res.problems.push(msg);
+            }
+          }
+        for (const c of li.querySelectorAll<HTMLElement>("button")) {
+          const cs = getComputedStyle(c);
+          if (cs.display === "none" || cs.visibility !== "visible" || (c as HTMLButtonElement).disabled) continue;
+          const r = c.getBoundingClientRect();
+          if (r.width < 2 || r.height < 2) continue;
+          const k = kind(c);
+          for (let y = r.top + 1; y < r.bottom - 1; y += 3)
+            for (let x = r.left + 1; x < r.right - 1; x += 3) {
+              const nx = (x - r.left) / r.width * 2 - 1, ny = (y - r.top) / r.height * 2 - 1;
+              if (k !== "face" && nx * nx + ny * ny > 1) continue; // outside the round control
+              if (k === "face" && (Math.min(x - r.left, r.right - x) < 6 && Math.min(y - r.top, r.bottom - y) < 6)) continue; // rounded corner
+              const top = document.elementFromPoint(x, y);
+              const other = top?.closest(interactive);
+              if (!other || other === c || c.contains(other) || other.contains(c)) continue;
+              res.points++;
+              const ob = other.getBoundingClientRect();
+              const inOwnBox = x >= ob.left && x <= ob.right && y >= ob.top && y <= ob.bottom;
+              const ok = k === "face" && (kind(other) === "arrow" || !!other.closest("[data-info-tip]") || (other.closest("li") === li && inOwnBox));
+              if (ok) continue;
+              const msg = name(c) + " is covered by " + name(other) + (inOwnBox ? " (drawn box)" : " (hit area)") + (other.closest("li") !== li ? " of another card" : "");
+              if (!res.problems.includes(msg)) res.problems.push(msg);
+            }
+        }
+      }
+      return res;
+    });
+    out.cards += r.cards;
+    out.points += r.points;
+    for (const m of r.problems) if (!out.problems.includes(m)) out.problems.push(m);
+  }
+  return out;
+}
+
+for (const width of [375, 768]) {
+  test.describe(`card controls touch ${width}`, () => {
+    test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true });
+    for (const theme of ["light", "dark"]) test(`no card control's box is covered by a neighbour's hit area at ${width} (heavy plan, ${theme})`, async ({ stubbed: page }) => {
+      await page.addInitScript((t) => { try { localStorage.setItem("planumn:theme:v1", t); } catch {} }, theme);
+      await openHeavy(page, await heavy1());
+      expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+      await expect(page.locator("li[data-no-select] > button:first-child").first()).toBeVisible();
+      expect(await isCoarse(page)).toBe(true);
+      const r = await cardOverlaps(page);
+      expect(r.cards, "cards were swept").toBeGreaterThan(10);
+      expect(r.problems, `${r.points} overlapping points`).toEqual([]);
+    });
+  });
+}
+
+// UI audit leftovers (Hadi's Claude, 2026-12-15): a double-dip result row is a 44px-tall tap (`hit-row`). Fails on v2/main f19e083 (24px).
+test("mobile: double-dip result rows in the rail are at least 44px tall (heavy plan, 375 px touch)", async ({ stubbed: page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openHeavy(page, await heavy1());
+  await page.getByRole("button", { name: /^Requirements/ }).click();
+  const finder = page.getByRole("region", { name: "Double-dip finder" });
+  await finder.getByRole("button", { name: /^Double-dip finder/ }).click();
+  const rows = finder.locator("ul > li").locator("> button");
+  await expect(rows.first()).toBeVisible();
+  expect(await isCoarse(page)).toBe(true);
+  // `hit-row` is a real 44px box on touch, so the drawn height is the tap height. One read: the list re-renders while Lib Ed loads, so poll until every row passes.
+  await expect
+    .poll(() => rows.evaluateAll((els) => ({ n: els.length, short: els.map((e) => e.getBoundingClientRect().height).filter((h) => h < 43.5) })))
+    .toMatchObject({ short: [] });
+  expect(await rows.count(), "result rows").toBeGreaterThan(0);
+}
+);
 
 // UI audit #266 (semester header), #268, #269, #270; policy #271 Q2: 44x44 on touch, through hit areas, not bigger chrome.
 for (const width of [375, 412]) {
