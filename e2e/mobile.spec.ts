@@ -674,3 +674,44 @@ for (const [width, height] of [[375, 812], [768, 1024], [1280, 800]]) {
       .toMatchObject({ small: [], over: 0, page: false });
   });
 }
+
+// Review of #284: the Remove x must beat the info button's zone (z-10) but stay under the sticky plan header (z-20), so a card scrolled under the pinned header is not painted over it.
+for (const [width, height] of [[1024, 768], [375, 812]]) {
+  test.describe(`remove x under the pinned header ${width}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    test(`the pinned header, not a card's Remove x, is on top where they overlap at ${width}`, async ({ stubbed: page }) => {
+      await openHeavy(page, await heavy1());
+      await expect(page.locator("li[data-no-select] > button:first-child").first()).toBeVisible();
+      expect(await isCoarse(page)).toBe(true);
+      const r = await page.evaluate(async () => {
+        const main = document.querySelector("main")!;
+        const header = document.querySelector("[data-plan-header]")!;
+        // The x shows on hover or focus-within (and always under hover:none); focus each card so it is drawn wherever the emulation says hover.
+        const lis = [...document.querySelectorAll<HTMLElement>("li[data-no-select]")].filter((li) => li.querySelector('button[aria-label="Remove course"]')).slice(0, 6);
+        let checked = 0;
+        const bad: string[] = [];
+        for (const li of lis) {
+          li.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+          const b = li.querySelector<HTMLElement>('button[aria-label="Remove course"]');
+          if (!b || getComputedStyle(b).display === "none") continue;
+          // Scroll so the x's centre sits 6px above the header's bottom edge, i.e. under the header (twice: the header may resize).
+          for (let i = 0; i < 2; i++) {
+            const c = b.getBoundingClientRect();
+            main.scrollTo(0, main.scrollTop + (c.top + c.height / 2) - (header.getBoundingClientRect().bottom - 6));
+            await new Promise((res) => setTimeout(res, 150));
+          }
+          const c2 = b.getBoundingClientRect();
+          const x = c2.left + c2.width / 2, y = c2.top + c2.height / 2;
+          if (y >= header.getBoundingClientRect().bottom - 1 || y <= 0) continue;
+          checked++;
+          const top = document.elementFromPoint(x, y);
+          if (!top || !header.contains(top)) bad.push(`${top?.tagName} ${top?.getAttribute("aria-label") ?? ""}`);
+        }
+        return { checked, bad };
+      });
+      // Phones (< 768) have no Remove x on cards (their actions are in a menu), so there is nothing to scroll under the header there; the check still guards a future x.
+      if (width >= 768) expect(r.checked, "x buttons scrolled under the header").toBeGreaterThan(0);
+      expect(r.bad).toEqual([]);
+    });
+  });
+}
