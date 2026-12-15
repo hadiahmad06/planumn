@@ -1,6 +1,7 @@
 import { card, COURSES, expect, freshTerms, label, openSeeded, PROGRAM, seededPlan, semester, test, throwTestError } from "./fixtures";
 import { hitSize } from "./hitArea";
 import { heavy1, MATH_MINOR, openHeavy, seedDisplaySettings, stubHeavy } from "./ui-audit/fixtures";
+import { hitOverlaps, isCoarse, openEditorWithSlot, smallText, sweepEditor, undersized } from "./targetSizes";
 
 /** A3 smoke test, mobile viewport (Hadi's Claude, 2026-11-22). Runs in the "mobile" project (Pixel 7). */
 
@@ -473,5 +474,64 @@ for (const width of [375, 768, 1024]) {
       if (width >= 768) expect(r.withArrows, "cards with arrows (unlocked terms) were swept").toBeGreaterThan(5);
       expect(r.sample, `${r.stolen} of ${r.total} face points land on another card's control`).toEqual([]);
     });
+  });
+}
+
+// UI audit #266 (semester header), #268, #269, #270; policy #271 Q2: 44x44 on touch, through hit areas, not bigger chrome.
+for (const width of [375, 412]) {
+  test(`mobile: top bar, plan header, search box and semester header controls have a 44 px hit area at ${width} px (touch)`, async ({ stubbed: page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await openEditorWithSlot(page);
+    expect(await isCoarse(page)).toBe(true);
+    expect(await sweepEditor(page, 44)).toEqual([]);
+  });
+}
+
+test("mobile: a dialog's Close button has a 44 px hit area, and no structural text is under 12 px", async ({ stubbed: page }) => {
+  await openEditorWithSlot(page);
+  await semester(page, spring).getByRole("button", { name: "Add placeholder" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  expect(await undersized(dialog.getByRole("button", { name: "Close dialog" }), 44)).toEqual([]);
+  await page.keyboard.press("Escape");
+  const bad: string[] = [];
+  for (const root of [page.locator("header.sticky.top-0"), page.locator("[data-plan-header]"), page.locator("main section[aria-label] > header")]) {
+    for (const el of await root.all()) bad.push(...(await smallText(el, 12)));
+  }
+  expect(bad).toEqual([]);
+});
+
+// PR #273/#275 review: the grown hit areas must not cover a neighbour's visible box (the bug class that blocked the rail PR), at phone and tablet widths.
+for (const [width, height] of [[375, 812], [768, 1024]]) {
+  test(`mobile: no hit area covers a neighbouring control (heavy plan, ${width} px, touch)`, async ({ stubbed: page }) => {
+    await page.setViewportSize({ width, height });
+    await openHeavy(page, await heavy1());
+    await expect(page.getByTestId("browser-plan-banner")).toBeVisible();
+    expect(await isCoarse(page)).toBe(true);
+    // The requirements rail too: a collapsible section above the schedule on a phone, a side column from 768 px.
+    const rail = page.getByRole("button", { name: /^Requirements/ });
+    if (await rail.count()) await rail.click();
+    await expect(page.getByRole("button", { name: /Electrical Engineering B\.E\.E\./ }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /read from catalog text/ }).first(), "the rail's catalog-text badges are in view of the sweep").toBeVisible();
+    const { checked, problems } = await hitOverlaps(page);
+    expect(checked, "controls with .hit-area that were checked").toBeGreaterThan(15);
+    expect(problems).toEqual([]);
+  });
+}
+
+// PR #275 review: the 44px tap areas must not make the header (or the banner) taller; the header is already tall.
+// Maxima are the heights on v2/main c6234c2 (heavy plan 1, banner showing) plus 4px.
+for (const [width, height, top, condensed, banner] of [[375, 812, 147.5, 91.5, 55.5], [768, 1024, 385, 257, 81.5]] as const) {
+  test(`mobile: header and banner heights at ${width} px touch stay within 4px of v2/main`, async ({ stubbed: page }) => {
+    await page.setViewportSize({ width, height });
+    await openHeavy(page, await heavy1());
+    const bannerBox = page.getByTestId("browser-plan-banner");
+    await expect(bannerBox).toBeVisible();
+    const header = page.locator("[data-plan-header]");
+    const heightOf = async () => (await header.evaluate((el) => el.getBoundingClientRect().height));
+    expect(await heightOf()).toBeLessThanOrEqual(top + 4);
+    if (banner !== null) expect((await bannerBox.boundingBox())!.height).toBeLessThanOrEqual(banner + 4);
+    await page.locator("main").evaluate((el) => el.scrollTo({ top: 700 }));
+    await expect.poll(heightOf).toBeLessThanOrEqual(condensed + 4);
   });
 }

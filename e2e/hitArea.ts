@@ -6,7 +6,8 @@ import type { Locator } from "@playwright/test";
  * checkbox counts for the checkbox. Same method as the UI audit's detector E. Returns the shorter side and the coarse flag.
  */
 export async function hitSize(target: Locator): Promise<{ w: number; h: number; coarse: boolean }> {
-  await target.scrollIntoViewIfNeeded();
+  // Centre it: at the edge of the viewport the probe would be clipped by the viewport, not by a neighbour.
+  await target.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
   return target.evaluate((el) => {
     const r = el.getBoundingClientRect();
     const label = el.closest("label") ?? (el as HTMLInputElement).labels?.[0] ?? null;

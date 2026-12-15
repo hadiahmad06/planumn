@@ -41,17 +41,17 @@ export default function Page() {
             >
               <h2 className="text-xl font-semibold">{person.name}</h2>
               <div className="mt-4 flex flex-col items-start gap-3 text-accent">
-                <a className="underline" href={`mailto:${person.email}`}>
+                <a className="hit-area underline" href={`mailto:${person.email}`}>
                   {person.email}
                 </a>
                 <a
-                  className="underline"
+                  className="hit-area underline"
                   href={`https://github.com/${person.github}`}
                 >
                   GitHub
                 </a>
                 <a
-                  className="underline"
+                  className="hit-area underline"
                   href={`https://www.linkedin.com/in/${person.linkedin}`}
                 >
                   LinkedIn

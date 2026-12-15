@@ -48,7 +48,7 @@ export function Modal({
             </Dialog.Title>
             <Dialog.Close
               aria-label="Close dialog"
-              className="rounded-row px-2 text-xl focus-visible:outline-2 focus-visible:outline-accent"
+              className="hit-area inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-row text-xl leading-none hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent"
             >
               ×
             </Dialog.Close>

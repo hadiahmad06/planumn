@@ -23,10 +23,15 @@ import { focusPlanHeading } from "./startLocalPlan";
  */
 
 const signInHref = () => `/auth?next=${encodeURIComponent(window.location.pathname)}`;
+/*
+ * Touch (UI audit #275 review): on a phone the links row sits under a text row, so the controls grow a 44px tap area up and down (right
+ * only for Close, which has Don't show this again beside it). From `sm` the banner wraps into rows 26px apart and a taller tap area would
+ * cover its neighbours, so there the controls keep 24px, and the banner keeps its height.
+ */
 const linkClass =
-  "inline-block min-h-6 rounded-sm px-1 leading-6 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current";
+  "max-sm:hit-area inline-block min-h-6 rounded-sm px-1 leading-6 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current";
 const iconButton =
-  "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current";
+  "relative inline-flex size-6 shrink-0 cursor-pointer max-sm:pointer-coarse:after:absolute max-sm:pointer-coarse:after:-inset-y-2.5 max-sm:pointer-coarse:after:left-0 max-sm:pointer-coarse:after:-right-5 max-sm:pointer-coarse:after:content-['']  items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current";
 
 /** Bottom-corner toast, shown the first time a new browser plan opens; it leaves by itself after about 6 seconds. */
 export function BrowserPlanToast({ planId }: { planId: string | null | undefined }) {
@@ -170,7 +175,7 @@ export function BrowserPlanBanner({ plan }: { plan: Plan }) {
     <section
       aria-label="Plan backup"
       data-testid="browser-plan-banner"
-      className="cue-banner flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-row px-3 py-1 text-[13px]"
+      className="cue-banner flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-row px-3 py-1 text-body"
     >
       <p>This plan is only saved in your browser.</p>
       <span className="flex flex-wrap items-center gap-x-1">
