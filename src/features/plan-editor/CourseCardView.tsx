@@ -17,7 +17,8 @@ export function cardHeight(course: CourseSummary | undefined) {
   return Math.max(44, (course?.credits.max ?? 3) * 12 + 8);
 }
 
-export const ELECTIVE_CHIP = "rounded-full border border-border px-1.5 text-[10px] leading-4 text-text-tertiary";
+/** Side padding is text-indent plus a trailing inline spacer, not px-*, so a squeezed chip can shrink to its border and give its room to the credits. */
+export const ELECTIVE_CHIP = "rounded-full border border-border indent-1.5 text-[10px] leading-4 text-text-tertiary after:inline-block after:w-1.5 after:content-['']";
 
 const issuesTone = (issues: HealthIssue[]) => (issues.some((i) => i.severity === "warning") ? "text-warning" : "text-text-tertiary");
 
