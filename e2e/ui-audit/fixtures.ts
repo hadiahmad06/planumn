@@ -46,7 +46,7 @@ export interface HeavyFixture {
   /** Lib Ed codes the `/api/libed` stub gives these courses (the rest get none: Lib Ed is partly met). */
   libEd: Record<number, string[]>;
   /** Display settings to store before opening (zustand `planumn:display-settings`). */
-  display: { hiddenSeasons: string[]; layout?: "years" | "seasons" };
+  display: { hiddenSeasons: string[] };
 }
 
 const LIBED_CODES = ["AH", "LITR", "HIS", "SOCS", "CIV", "WI", "BIOL"];

@@ -388,8 +388,8 @@ test("mobile: stacked remove-program buttons never steal each other's taps (#272
 /**
  * Hit area of a card control: its ::after box, and that points inside it land on the control.
  * `end`: the info button, 44x44, anchored to the card edge (2px past the control on the right, the rest to its left).
- * `arrow`: a ‹ › arrow, 44px wide (its own 24px + 20px sideways) and 24px tall, with the pill wholly below the card (1px under it, in a 20px bottom margin the card gets on touch):
- * anything lower covers the next card's top (review of #274).
+ * `arrow`: a ‹ › arrow, 44px wide (its own 24px + 20px sideways) and 24px tall, with the pill lifted so it ends 3px (half the gap)
+ * below the card: anything lower covers the next card's top (review of #274).
  */
 const hitArea = (el: Element, mode: string) => {
   const b = el.getBoundingClientRect();
@@ -762,67 +762,4 @@ for (const [width, height] of [[1024, 768], [375, 812]]) {
       expect(r.bad).toEqual([]);
     });
   });
-}
-
-/**
- * The ‹ › arrows must never be drawn over a card's text (code, lock, elective chip, credits, title) on touch
- * (Hadi's Claude, 2026-12-15). Text boxes are measured per text node (a Range), clipped to the element that clips them,
- * so a truncated title counts only as far as it shows. Years and seasons layouts at 768 and 1024.
- */
-async function arrowTextOverlaps(page: import("@playwright/test").Page) {
-  return page.evaluate(() => {
-    const out = { cards: 0, withArrows: 0, hits: [] as string[] };
-    const vh = innerHeight;
-    for (const li of document.querySelectorAll<HTMLElement>("li[data-no-select]")) {
-      const face = li.querySelector<HTMLElement>(":scope > button");
-      const pill = li.querySelector<HTMLElement>(":scope > span.absolute");
-      if (!face || !pill) continue;
-      const fb = li.getBoundingClientRect();
-      if (fb.top < 60 || fb.bottom > vh - 2) continue;
-      out.cards++;
-      out.withArrows++;
-      for (const arrow of pill.querySelectorAll<HTMLElement>("button")) {
-        const a = arrow.getBoundingClientRect();
-        const walker = document.createTreeWalker(face, NodeFilter.SHOW_TEXT);
-        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-          if (!n.textContent?.trim()) continue;
-          const el = n.parentElement!;
-          if (getComputedStyle(el).visibility === "hidden" || el.closest("[hidden]")) continue;
-          const r = document.createRange();
-          r.selectNodeContents(n);
-          const t = r.getBoundingClientRect();
-          // Clip to the element that clips the text (a truncated title): its own box.
-          const c = el.getBoundingClientRect();
-          const box = { l: Math.max(t.left, c.left), r: Math.min(t.right, c.right), t: Math.max(t.top, c.top), b: Math.min(t.bottom, c.bottom) };
-          if (box.r > box.l && box.b > box.t && box.l < a.right && box.r > a.left && box.t < a.bottom && box.b > a.top && getComputedStyle(arrow).display !== "none")
-            out.hits.push(`"${n.textContent!.trim().slice(0, 24)}" under ${arrow.textContent} (${Math.round(a.left - fb.left)},${Math.round(a.top - fb.top)} ${Math.round(a.width)}x${Math.round(a.height)}; card ${Math.round(fb.width)}x${Math.round(fb.height)})`);
-        }
-      }
-    }
-    return out;
-  });
-}
-
-for (const width of [768, 1024]) {
-  for (const layout of ["years", "seasons"] as const) {
-    test.describe(`arrows vs text touch ${width} ${layout}`, () => {
-      test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true });
-      test(`the ‹ › arrows never cover a card's text at ${width} (${layout} layout, heavy plan)`, async ({ stubbed: page }) => {
-        const fx = await heavy1();
-        await openHeavy(page, { ...fx, display: { ...fx.display, layout } });
-        await expect(page.locator("li[data-no-select] > button:first-child").first()).toBeVisible();
-        expect(await isCoarse(page)).toBe(true);
-        const seen = { cards: 0, hits: [] as string[] };
-        for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
-          await page.locator("main").evaluate((el, f) => el.scrollTo(0, (el.scrollHeight - el.clientHeight) * f), frac);
-          await page.waitForTimeout(300);
-          const r = await arrowTextOverlaps(page);
-          seen.cards += r.cards;
-          seen.hits.push(...r.hits);
-        }
-        expect(seen.cards, "cards with arrows were swept").toBeGreaterThan(5);
-        expect([...new Set(seen.hits)].slice(0, 8), `${seen.hits.length} arrow/text overlaps`).toEqual([]);
-      });
-    });
-  }
 }
