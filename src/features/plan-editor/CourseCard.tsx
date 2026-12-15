@@ -222,7 +222,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
         ref={setNodeRef}
         style={{ transform: CSS.Translate.toString(transform), transition }}
         data-no-select=""
-        className={cn("group @container relative list-none", isDragging && "opacity-40")}
+        className={cn("group @container relative list-none", !locked && "pointer-coarse:mb-5", isDragging && "opacity-40")}
         onMouseEnter={() => hoverCourse(planned.id)}
         onMouseLeave={() => hoverCourse(null)}
       >
@@ -266,7 +266,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
         {course && <CourseInfoButton code={code} elective={elective} dragging={isDragging} compact={compact} onOpen={() => openPreview(planned.id)} />}
         {!locked && (
           // ‹ › snap to the previous / next term the course is offered in (Hadi, 2026-10-27).
-          <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex [@media(pointer:coarse)]:-bottom-[3px] [@media(pointer:coarse)]:overflow-visible">
+          <span className="absolute -bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 overflow-hidden rounded-full border border-border bg-surface shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex [@media(pointer:coarse)]:-bottom-[25px] [@media(pointer:coarse)]:overflow-visible">
             {(["earlier", "later"] as const).map((dir) => {
               const target = targets[dir];
               return (

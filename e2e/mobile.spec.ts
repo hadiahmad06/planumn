@@ -38,11 +38,53 @@ test("mobile: the error page fits the screen and keeps its actions", async ({ st
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+/**
+ * #279 diagnostics (Hadi's Claude, 2026-12-15). The workload tip's second tap has failed to close it a few times under heavy
+ * machine load and never solo; it could not be reproduced (80 runs x 10 workers + 8 CPU hogs, and 225 taps under 1x/6x/20x CDP CPU
+ * throttling), so the cause is unknown. `watchTip` logs what the page saw (pointer, touch, click, focus events and every change of the
+ * tip's open state, with timestamps), and `tipDiagnostics` returns it with the open state and activeElement, so the next failure explains itself.
+ * The assertions are unchanged: nothing here retries, skips or loosens them.
+ */
+async function watchTip(page: import("@playwright/test").Page, tip: import("@playwright/test").Locator) {
+  await tip.evaluate((el) => {
+    const log: string[] = [];
+    (window as unknown as { __tipLog: string[] }).__tipLog = log;
+    const t0 = performance.now();
+    const note = (what: string) => log.push(`${Math.round(performance.now() - t0)}ms ${what}`);
+    const name = (n: EventTarget | null) => (n instanceof Element ? `${n.tagName.toLowerCase()}${n.hasAttribute("data-info-tip") ? "[tip]" : ""}${n.closest("[role=status]") ? "[popup]" : ""}` : String(n));
+    for (const type of ["touchstart", "touchend", "pointerdown", "pointerup", "pointercancel", "click", "focusin", "focusout"])
+      document.addEventListener(type, (e) => note(`${type} ${(e as PointerEvent).pointerType ?? ""} -> ${name(e.target)}${e.defaultPrevented ? " (prevented)" : ""}`), true);
+    new MutationObserver((ms) => {
+      for (const m of ms) if (m.type === "attributes") note(`aria-expanded=${(m.target as Element).getAttribute("aria-expanded")}`);
+      note(`popups in DOM: ${document.querySelectorAll("[role=status][data-radix-popper-content-wrapper], [data-radix-popper-content-wrapper] [role=status]").length}`);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-expanded"] });
+    note(`start expanded=${el.getAttribute("aria-expanded")}`);
+  });
+}
+
+async function tipDiagnostics(page: import("@playwright/test").Page) {
+  const d = await page
+    .evaluate((sel) => {
+      const el = document.querySelector<HTMLElement>(sel);
+      const a = document.activeElement;
+      return {
+        expanded: el?.getAttribute("aria-expanded") ?? "(tip not in DOM)",
+        tips: document.querySelectorAll("[data-info-tip]").length,
+        popups: document.querySelectorAll("[role=status]").length,
+        activeElement: a ? `${a.tagName.toLowerCase()} ${a.getAttribute("aria-label") ?? a.textContent?.slice(0, 30) ?? ""}` : "none",
+        events: (window as unknown as { __tipLog?: string[] }).__tipLog ?? [],
+      };
+    }, "[data-info-tip]")
+    .catch((e) => ({ error: String(e) }));
+  return JSON.stringify(d, null, 1);
+}
+
 test("mobile: a semester's workload tip opens on tap and closes on a second tap (touch, no hover)", async ({ stubbed: page }) => {
   // L16 (Hadi's Claude, 2026-12-07): info/warning tooltips used to be hover-only `title=`s.
   await openSeeded(page, seededPlan({ [fall]: [COURSES.csci2041.id] }));
   const tip = semester(page, fall).locator("[data-info-tip]").first();
   await expect(tip).toBeVisible();
+  await watchTip(page, tip);
   await expect(tip).toHaveAttribute("aria-expanded", "false");
   await tip.tap();
   await expect(tip).toHaveAttribute("aria-expanded", "true");
@@ -50,7 +92,13 @@ test("mobile: a semester's workload tip opens on tap and closes on a second tap 
   await expect(popup).toBeVisible();
   await expect(popup).toBeInViewport();
   await tip.tap();
-  await expect(popup).toHaveCount(0);
+  try {
+    await expect(popup).toHaveCount(0);
+  } catch (error) {
+    const diagnostics = await tipDiagnostics(page);
+    await test.info().attach("workload-tip-diagnostics", { body: diagnostics, contentType: "application/json" });
+    throw new Error(`#279: the workload tip did not close on the second tap. What the page saw:\n${diagnostics}\n\n${error instanceof Error ? error.message : error}`, { cause: error });
+  }
   // Tapping elsewhere also dismisses it.
   await tip.tap();
   await expect(popup).toBeVisible();
@@ -340,8 +388,8 @@ test("mobile: stacked remove-program buttons never steal each other's taps (#272
 /**
  * Hit area of a card control: its ::after box, and that points inside it land on the control.
  * `end`: the info button, 44x44, anchored to the card edge (2px past the control on the right, the rest to its left).
- * `arrow`: a ‹ › arrow, 44px wide (its own 24px + 20px sideways) and 24px tall, with the pill lifted so it ends 3px (half the gap)
- * below the card: anything lower covers the next card's top (review of #274).
+ * `arrow`: a ‹ › arrow, 44px wide (its own 24px + 20px sideways) and 24px tall, with the pill wholly below the card (1px under it, in a 20px bottom margin the card gets on touch):
+ * anything lower covers the next card's top (review of #274).
  */
 const hitArea = (el: Element, mode: string) => {
   const b = el.getBoundingClientRect();
@@ -714,4 +762,67 @@ for (const [width, height] of [[1024, 768], [375, 812]]) {
       expect(r.bad).toEqual([]);
     });
   });
+}
+
+/**
+ * The ‹ › arrows must never be drawn over a card's text (code, lock, elective chip, credits, title) on touch
+ * (Hadi's Claude, 2026-12-15). Text boxes are measured per text node (a Range), clipped to the element that clips them,
+ * so a truncated title counts only as far as it shows. Years and seasons layouts at 768 and 1024.
+ */
+async function arrowTextOverlaps(page: import("@playwright/test").Page) {
+  return page.evaluate(() => {
+    const out = { cards: 0, withArrows: 0, hits: [] as string[] };
+    const vh = innerHeight;
+    for (const li of document.querySelectorAll<HTMLElement>("li[data-no-select]")) {
+      const face = li.querySelector<HTMLElement>(":scope > button");
+      const pill = li.querySelector<HTMLElement>(":scope > span.absolute");
+      if (!face || !pill) continue;
+      const fb = li.getBoundingClientRect();
+      if (fb.top < 60 || fb.bottom > vh - 2) continue;
+      out.cards++;
+      out.withArrows++;
+      for (const arrow of pill.querySelectorAll<HTMLElement>("button")) {
+        const a = arrow.getBoundingClientRect();
+        const walker = document.createTreeWalker(face, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (!n.textContent?.trim()) continue;
+          const el = n.parentElement!;
+          if (getComputedStyle(el).visibility === "hidden" || el.closest("[hidden]")) continue;
+          const r = document.createRange();
+          r.selectNodeContents(n);
+          const t = r.getBoundingClientRect();
+          // Clip to the element that clips the text (a truncated title): its own box.
+          const c = el.getBoundingClientRect();
+          const box = { l: Math.max(t.left, c.left), r: Math.min(t.right, c.right), t: Math.max(t.top, c.top), b: Math.min(t.bottom, c.bottom) };
+          if (box.r > box.l && box.b > box.t && box.l < a.right && box.r > a.left && box.t < a.bottom && box.b > a.top && getComputedStyle(arrow).display !== "none")
+            out.hits.push(`"${n.textContent!.trim().slice(0, 24)}" under ${arrow.textContent} (${Math.round(a.left - fb.left)},${Math.round(a.top - fb.top)} ${Math.round(a.width)}x${Math.round(a.height)}; card ${Math.round(fb.width)}x${Math.round(fb.height)})`);
+        }
+      }
+    }
+    return out;
+  });
+}
+
+for (const width of [768, 1024]) {
+  for (const layout of ["years", "seasons"] as const) {
+    test.describe(`arrows vs text touch ${width} ${layout}`, () => {
+      test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true });
+      test(`the ‹ › arrows never cover a card's text at ${width} (${layout} layout, heavy plan)`, async ({ stubbed: page }) => {
+        const fx = await heavy1();
+        await openHeavy(page, { ...fx, display: { ...fx.display, layout } });
+        await expect(page.locator("li[data-no-select] > button:first-child").first()).toBeVisible();
+        expect(await isCoarse(page)).toBe(true);
+        const seen = { cards: 0, hits: [] as string[] };
+        for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
+          await page.locator("main").evaluate((el, f) => el.scrollTo(0, (el.scrollHeight - el.clientHeight) * f), frac);
+          await page.waitForTimeout(300);
+          const r = await arrowTextOverlaps(page);
+          seen.cards += r.cards;
+          seen.hits.push(...r.hits);
+        }
+        expect(seen.cards, "cards with arrows were swept").toBeGreaterThan(5);
+        expect([...new Set(seen.hits)].slice(0, 8), `${seen.hits.length} arrow/text overlaps`).toEqual([]);
+      });
+    });
+  }
 }

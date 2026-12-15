@@ -9,14 +9,18 @@
 /** Marks every preview panel, so "is focus already inside a preview?" is one `closest` call. */
 export const PANEL_ATTR = "data-preview-panel";
 
+import { focusReturnTarget } from "@/components/ui/returnFocus";
+
 const openers = new Map<number, HTMLElement>();
 
 /** Remember what had focus when `id` was opened. Ignores focus that is already inside a preview. */
 export function rememberOpener(id: number): void {
   if (typeof document === "undefined") return;
-  const el = document.activeElement;
-  if (!(el instanceof HTMLElement) || el === document.body || el.closest(`[${PANEL_ATTR}]`)) return;
-  openers.set(id, el);
+  const active = document.activeElement;
+  if (active?.closest(`[${PANEL_ATTR}]`)) return;
+  // From a menu item (Details), the opener is the menu's trigger or, for a context menu, the card it was opened on.
+  const el = focusReturnTarget(active);
+  if (el) openers.set(id, el);
 }
 
 /** The remembered opener for `id`, forgotten once taken. */
