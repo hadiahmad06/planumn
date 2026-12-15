@@ -59,16 +59,19 @@ export function OptionChip({ option, primary, planned }: { option: CourseOption;
   const className = cn(
     // Below lg every chip is a 24px-tall target (WCAG 2.5.8); the primary row gives up the li's padding for it.
     "min-w-0 cursor-grab truncate rounded-row text-left hover:text-accent max-lg:min-h-6",
-    primary ? "font-medium" : "text-micro text-text-secondary underline decoration-dotted underline-offset-2",
+    // Primary rows (the double-dip finder's results, requirement rows) are a real 44px-tall target on touch (UI audit leftovers).
+    primary ? "hit-row font-medium" : "text-micro text-text-secondary underline decoration-dotted underline-offset-2",
     planned && "text-success",
     isDragging && "opacity-40",
   );
-  const content = (
+  const text = (
     <>
       {label}
       {primary && option.title ? <span className="font-normal text-text-secondary"> · {option.title}</span> : null}
     </>
   );
+  // `hit-row` is inline-flex on touch, where `truncate` on the button itself no longer clips: the text span does.
+  const content = primary ? <span className="min-w-0 truncate">{text}</span> : text;
   if (mobile) {
     return (
       <ActionMenu

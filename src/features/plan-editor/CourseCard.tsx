@@ -28,6 +28,17 @@ import { TOUCH_HIT_ARROW, TOUCH_HIT_END } from "./touchHit";
 const NO_PROGRAMS: string[] = [];
 
 /**
+ * On touch the info button's 44px tap zone reaches 48px into the card (it ends 4px short of the edge). So the face button's own box stops 48px short of
+ * the card's right edge there (only where the info button shows: same container widths as `NARROW.infoShown`), and the
+ * painted face is drawn 48px wider than the button, still inside it, so it looks the same and a tap on the strip takes
+ * the face. No control's box is then covered by the info button's zone (UI audit leftovers, Hadi's Claude, 2026-12-15).
+ */
+const faceBox = (elective: boolean | undefined, compact: boolean | undefined) => ({
+  button: compact ? "pointer-coarse:w-[calc(100%-48px)]" : elective ? "pointer-coarse:@min-[250px]:w-[calc(100%-48px)]" : "pointer-coarse:@min-[180px]:w-[calc(100%-48px)]",
+  paint: compact ? "pointer-coarse:w-[calc(100%+48px)]" : elective ? "pointer-coarse:@min-[250px]:w-[calc(100%+48px)]" : "pointer-coarse:@min-[180px]:w-[calc(100%+48px)]",
+});
+
+/**
  * Always-visible "course details" button (Hadi, 2026-12-10: course info must not hide behind a click on the card
  * body). A sibling of the card's own button, in the top right corner the face leaves free (`reserveEnd`).
  */
@@ -178,7 +189,12 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
   usePlanStore((s) => s.plan);
   useCourseCache((s) => s.courses[planned.id]);
   const targets = locked ? { earlier: null, later: null } : moveTargets(term, planned.id, hiddenSeasons);
-  const face = <CourseCardFace course={course} lock={planned.lock} issues={issues} elective={elective} compact={compact} />;
+  const box = faceBox(elective, compact);
+  const face = (
+    <div className={box.paint}>
+      <CourseCardFace course={course} lock={planned.lock} issues={issues} elective={elective} compact={compact} />
+    </div>
+  );
 
   if (mobile) {
     return (
@@ -186,7 +202,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
         <ActionMenu
           actions={actions}
           trigger={
-            <button type="button" aria-label={label} className="block w-full rounded-card">
+            <button type="button" aria-label={label} className={cn("block w-full rounded-card", box.button)}>
               {face}
             </button>
           }
@@ -239,7 +255,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
           aria-keyshortcuts={locked ? undefined : "Alt+ArrowLeft Alt+ArrowRight Shift+Space"}
           aria-label={label}
           // No text selection or iOS callout on a long press (it picks the card up on touch, #277); touch-action stays `auto` so a swipe scrolls.
-          className={cn("block w-full rounded-card select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-accent", locked ? "cursor-pointer" : "cursor-grab")}
+          className={cn("block w-full rounded-card select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-accent", box.button, locked ? "cursor-pointer" : "cursor-grab")}
         >
           {face}
         </button>
@@ -272,7 +288,7 @@ export function CourseCard({ term, index, planned, issues, sortableId, compact }
             type="button"
             onClick={() => planActions.removeCourse(term, planned.id)}
             aria-label="Remove course"
-            className="absolute -top-2 -right-2 hidden h-6 w-6 items-center justify-center rounded-full border border-border bg-surface text-text-secondary shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex hover:text-danger"
+            className="absolute -top-2 -right-2 pointer-coarse:-top-1.5 hidden h-6 w-6 items-center justify-center rounded-full border border-border bg-surface text-text-secondary shadow-card group-focus-within:flex group-hover:flex [@media(hover:none)]:flex hover:text-danger"
           >
             <CloseIcon size={12} />
           </button>

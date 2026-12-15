@@ -18,7 +18,7 @@ export function cardHeight(course: CourseSummary | undefined) {
 }
 
 /** Side padding is text-indent plus a trailing inline spacer, not px-*, so a squeezed chip can shrink to its border and give its room to the credits. */
-export const ELECTIVE_CHIP = "rounded-full border border-border indent-1.5 text-[10px] leading-4 text-text-tertiary after:inline-block after:w-1.5 after:content-['']";
+export const ELECTIVE_CHIP = "rounded-full border border-border indent-1.5 text-micro leading-4 text-text-tertiary after:inline-block after:w-1.5 after:content-['']";
 
 const issuesTone = (issues: HealthIssue[]) => (issues.some((i) => i.severity === "warning") ? "text-warning" : "text-text-tertiary");
 
