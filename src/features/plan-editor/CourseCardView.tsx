@@ -37,7 +37,25 @@ export interface CourseCardViewProps {
   reserveEnd?: boolean;
   /** Compact grid card (prior credit): fixed 52px height, code + credits, one-line title, info button always shown. */
   compact?: boolean;
+  /** The editor draws the ‹ › arrows over the card's bottom ~21px on a coarse pointer: top-align the text there so they never cover it (see `ARROWS_BELOW`). */
+  arrowsBelow?: boolean;
 }
+
+/**
+ * Touch (coarse pointer) only, cards that show ‹ › arrows (unlocked): the two text rows hug the top (2px, with 16px lines instead of 21/18) instead of
+ * being centred, so the arrows, which cover the card's bottom ~21px, never sit on text; the card keeps its height. The narrow
+ * layout's py-0 gets the same 2px top. Hadi's Claude, 2026-12-15.
+ */
+export const ARROWS_BELOW = "pointer-coarse:justify-start pointer-coarse:pt-0.5 pointer-coarse:@max-[149px]:pt-0.5 pointer-coarse:[&_*]:leading-4!";
+
+/**
+ * The same for compact (prior-credit, 52px) cards, which have 4px less room above the pill: no top padding and 14px lines, so the two rows
+ * end at ~29px of the card and the pill (top at ~31px) clears them with 2px to spare. Hadi's Claude, 2026-12-15.
+ */
+export const ARROWS_BELOW_COMPACT = "pointer-coarse:justify-start pointer-coarse:pt-0 pointer-coarse:[&_*]:leading-3.5!";
+
+/** The touch classes for a card that shows arrows. */
+export const arrowsBelowClass = (compact?: boolean) => (compact ? ARROWS_BELOW_COMPACT : ARROWS_BELOW);
 
 /**
  * Narrow cards (the 3-column grid on tablets): the credits can't share the code's row, so they move to the
@@ -65,7 +83,7 @@ export const COMPACT: Record<keyof typeof NARROW, (elective?: boolean) => string
   infoShown: () => "flex",
 };
 
-export function CourseCardView({ course, lock, dragging, issues, elective, colorKey, wrapTitle, reserveEnd, compact }: CourseCardViewProps) {
+export function CourseCardView({ course, lock, dragging, issues, elective, colorKey, wrapTitle, reserveEnd, compact, arrowsBelow }: CourseCardViewProps) {
   const height = compact ? 52 : cardHeight(course);
   const narrow: typeof COMPACT = compact ? COMPACT : NARROW;
   return (
@@ -77,7 +95,7 @@ export function CourseCardView({ course, lock, dragging, issues, elective, color
       style={wrapTitle ? { minHeight: height } : { height }}
     >
       <span className="w-1 shrink-0" style={{ background: stripeColor(course, colorKey) }} />
-      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", narrow.tightY(elective), reserveEnd ? narrow.reserve(elective) : "pr-2.5")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col justify-center py-1 pl-2.5", narrow.tightY(elective), reserveEnd ? narrow.reserve(elective) : "pr-2.5", arrowsBelow && arrowsBelowClass(compact))}>
         <div className="flex items-center gap-1.5">
           <span className="shrink-0 font-semibold whitespace-nowrap">{course ? courseCode(course) : "…"}</span>
           {/* Real spaces between the text pieces (flex layout ignores them visually): assistive tech and axe join the visible text without them ("EE 21154 crTitle"), so a label that starts with the visible text could never match (WCAG 2.5.3). */}

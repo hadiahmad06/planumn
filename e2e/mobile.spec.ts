@@ -763,3 +763,106 @@ for (const [width, height] of [[1024, 768], [375, 812]]) {
     });
   });
 }
+
+/**
+ * The ‹ › arrows must never be drawn over a card's text (code, lock, elective chip, credits, title) on touch
+ * (Hadi's Claude, 2026-12-15). Text boxes are measured per text node (a Range), clipped to the element that clips them,
+ * so a truncated title counts only as far as it shows. Years and seasons layouts at 768 and 1024.
+ */
+async function arrowTextOverlaps(page: import("@playwright/test").Page) {
+  return page.evaluate(() => {
+    const out = { cards: 0, compact: 0, withArrows: 0, hits: [] as string[] };
+    const vh = innerHeight;
+    for (const li of document.querySelectorAll<HTMLElement>("li[data-no-select]")) {
+      const face = li.querySelector<HTMLElement>(":scope > button");
+      const pill = li.querySelector<HTMLElement>(":scope > span.absolute");
+      if (!face || !pill) continue;
+      const fb = li.getBoundingClientRect();
+      if (fb.top < 60 || fb.bottom > vh - 2) continue;
+      out.cards++;
+      if (Math.round(fb.height) === 52) out.compact++;
+      out.withArrows++;
+      for (const arrow of pill.querySelectorAll<HTMLElement>("button")) {
+        const a = arrow.getBoundingClientRect();
+        const walker = document.createTreeWalker(face, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (!n.textContent?.trim()) continue;
+          const el = n.parentElement!;
+          if (getComputedStyle(el).visibility === "hidden" || el.closest("[hidden]")) continue;
+          const r = document.createRange();
+          r.selectNodeContents(n);
+          const t = r.getBoundingClientRect();
+          // Clip to the element that clips the text (a truncated title): its own box.
+          const c = el.getBoundingClientRect();
+          const box = { l: Math.max(t.left, c.left), r: Math.min(t.right, c.right), t: Math.max(t.top, c.top), b: Math.min(t.bottom, c.bottom) };
+          if (box.r > box.l && box.b > box.t && box.l < a.right && box.r > a.left && box.t < a.bottom && box.b > a.top && getComputedStyle(arrow).display !== "none")
+            out.hits.push(`"${n.textContent!.trim().slice(0, 24)}" under ${arrow.textContent} (${Math.round(a.left - fb.left)},${Math.round(a.top - fb.top)} ${Math.round(a.width)}x${Math.round(a.height)}; card ${Math.round(fb.width)}x${Math.round(fb.height)})`);
+        }
+      }
+    }
+    return out;
+  });
+}
+
+for (const width of [768, 1024]) {
+  for (const layout of ["years", "seasons"] as const) {
+    test.describe(`arrows vs text touch ${width} ${layout}`, () => {
+      test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true });
+      test(`the ‹ › arrows never cover a card's text at ${width} (${layout} layout, heavy plan)`, async ({ stubbed: page }) => {
+        const fx = await heavy1();
+        // Unlock the prior-credit courses: they are 52px compact cards, which the heavy plan only has locked (no arrows).
+        const plan = { ...fx.plan, semesters: fx.plan.semesters.map((s) => (s.kind === "prior" ? { ...s, courses: s.courses.map((c) => ({ ...c, lock: "unlocked" as const })) } : s)) };
+        await openHeavy(page, { ...fx, plan, display: { ...fx.display, layout } });
+        await expect(page.locator("li[data-no-select] > button:first-child").first()).toBeVisible();
+        expect(await isCoarse(page)).toBe(true);
+        const seen = { cards: 0, compact: 0, hits: [] as string[] };
+        for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
+          await page.locator("main").evaluate((el, f) => el.scrollTo(0, (el.scrollHeight - el.clientHeight) * f), frac);
+          await page.waitForTimeout(300);
+          const r = await arrowTextOverlaps(page);
+          seen.cards += r.cards;
+          seen.compact += r.compact;
+          seen.hits.push(...r.hits);
+        }
+        expect(seen.cards, "cards with arrows were swept").toBeGreaterThan(5);
+        expect(seen.compact, "unlocked compact (prior-credit) cards with arrows were swept").toBeGreaterThan(0);
+        expect([...new Set(seen.hits)].slice(0, 8), `${seen.hits.length} arrow/text overlaps`).toEqual([]);
+      });
+    });
+  }
+}
+
+/**
+ * The arrows add no height (Hadi's Claude, 2026-12-15): the same heavy plan is rendered twice in this run, once as seeded (unlocked cards show
+ * arrows and get the touch text classes) and once with every course locked (no arrows, no classes: the layout before the arrows existed, since
+ * locked and unlocked cards have the same fixed heights), and every semester box and every card must be exactly as tall in both. The reference is
+ * measured on the same machine and fonts, not hardcoded, so CI's font metrics cannot move it. Heights are compared as rendered (fractional):
+ * exact equality. Four layouts: 768 and 1024, years and seasons.
+ */
+for (const width of [768, 1024]) {
+  for (const layout of ["years", "seasons"] as const) {
+    test.describe(`arrow heights touch ${width} ${layout}`, () => {
+      test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true });
+      test(`semester boxes and cards are as tall as with no arrows (${width}, ${layout})`, async ({ stubbed: page }) => {
+        const fx = await heavy1();
+        const measure = async (plan: typeof fx.plan, id: string) => {
+          await openHeavy(page, { ...fx, plan, display: { ...fx.display, layout } }, id);
+          await expect(page.locator("li[data-no-select] > button:first-child").first()).toBeVisible();
+          await page.waitForTimeout(800);
+          return page.evaluate(() => ({
+            sections: [...document.querySelectorAll("main section[aria-label]")].map((s) => s.getBoundingClientRect().height),
+            cards: [...document.querySelectorAll("li[data-no-select]")].map((li) => ({ h: li.getBoundingClientRect().height, arrows: Boolean(li.querySelector(":scope > span.absolute")) })),
+          }));
+        };
+        const unlock = (lock: "locked" | "unlocked") => ({ ...fx.plan, semesters: fx.plan.semesters.map((s) => ({ ...s, courses: s.courses.map((c) => ({ ...c, lock: lock === "locked" ? ("locked" as const) : s.kind === "prior" ? ("unlocked" as const) : c.lock })) })) });
+        const withArrows = await measure(unlock("unlocked"), "local-e2e-heavy-arrows");
+        const noArrows = await measure(unlock("locked"), "local-e2e-heavy-locked");
+        expect(withArrows.cards.filter((c) => c.arrows).length, "cards that show arrows").toBeGreaterThan(5);
+        expect(noArrows.cards.filter((c) => c.arrows).length, "locked plan shows no arrows").toBe(0);
+        expect(withArrows.sections.length).toBeGreaterThan(5);
+        expect(withArrows.sections).toEqual(noArrows.sections);
+        expect(withArrows.cards.map((c) => c.h)).toEqual(noArrows.cards.map((c) => c.h));
+      });
+    });
+  }
+}
