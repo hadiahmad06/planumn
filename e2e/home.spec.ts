@@ -39,10 +39,32 @@ test("calls to action are real buttons that go where they say", async ({ stubbed
   await expect(start).toHaveCSS("outline-style", "solid");
 });
 
-test("the sign-in button opens the account dialog", async ({ stubbed: page }) => {
+test("the sign-in link opens the account dialog", async ({ stubbed: page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const signIn = page.getByRole("link", { name: "Sign in", exact: true });
+  // Before hydration the link navigates to /auth (see the next test); wait until the client has taken it over.
+  await expect(signIn).toHaveAttribute("data-hydrated", "true");
+  await signIn.click();
   await expect(page.getByRole("dialog", { name: "Your plans, wherever you study" })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("a click on the sign-in link before the page hydrates still reaches sign-in", async ({ stubbed: page }) => {
+  // Hold every script back so the click lands on the server-rendered HTML, as on a slow connection.
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\.js(\?.*)?$/, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  const signIn = page.getByRole("link", { name: "Sign in", exact: true });
+  await expect(signIn).toHaveAttribute("href", "/auth");
+  await expect(signIn).toHaveAttribute("data-hydrated", "false");
+  await signIn.click();
+  release();
+  await expect(page).toHaveURL(/\/auth$/);
+  await expect(page.getByRole("heading", { name: "Keep your plans close." })).toBeVisible();
 });
 
 test("feature cards describe the tools, link only where a page exists, and keep the disclaimer", async ({ stubbed: page }) => {
