@@ -207,6 +207,9 @@ for (const width of [1280, 768]) {
     const items = prior(page).locator("ul > li");
     await expect(items).toHaveCount(ids.length);
     await expect(prior(page).getByText("Elective").first()).toBeVisible();
+    // Cards show "…" until their course data loads; measure only once every code has rendered.
+    for (const code of ["CHEM 1061", "MATH 1155", "CHEM 1911W", "MATH 1471", "CSCI 1933"])
+      await expect(prior(page).getByText(code, { exact: true }).first()).toBeVisible();
     const results = await items.evaluateAll((els) =>
       els.map((li) => {
         const shown = (sp: Element) => getComputedStyle(sp).visibility !== "hidden" && sp.getClientRects().length > 0;
