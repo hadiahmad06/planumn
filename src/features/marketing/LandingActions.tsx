@@ -1,11 +1,12 @@
 "use client";
-import { useState } from "react";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { useState, useSyncExternalStore } from "react";
+import { ButtonLink } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ArrowRightIcon, HistoryIcon, PlusIcon, UploadIcon, UserIcon } from "@/components/ui/icons";
 import { AuthForm } from "@/features/auth/AuthForm";
 import { useAuth } from "@/features/auth/useAuth";
 import { DemoVideo } from "./DemoVideo";
+const subscribeNever = () => () => {};
 /**
  * Home page calls to action. Michael's Codex wrote the first version; Hadi's Claude rebuilt it on `Button`.
  * Guest planning stays available while auth loads, so signed-out is the default until the account resolves.
@@ -13,6 +14,8 @@ import { DemoVideo } from "./DemoVideo";
 export function LandingActions() {
   const { user } = useAuth();
   const [signingIn, setSigningIn] = useState(false);
+  // Set after hydration, once the click handler below is attached (the e2e test waits for it).
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -35,9 +38,22 @@ export function LandingActions() {
             New plan
           </ButtonLink>
         ) : (
-          <Button variant="ghost" size="sm" icon={<UserIcon />} onClick={() => setSigningIn(true)}>
+          // Hadi's Claude: a real link to /auth, so a click before hydration (slow connection) still gets the
+          // student to sign-in. Once hydrated it opens the account dialog instead of navigating.
+          <ButtonLink
+            href="/auth"
+            variant="ghost"
+            size="sm"
+            icon={<UserIcon />}
+            data-hydrated={hydrated}
+            onClick={(e) => {
+              if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              setSigningIn(true);
+            }}
+          >
             Sign in
-          </Button>
+          </ButtonLink>
         )}
         {/* Signed out, My Plans lists the plans saved in this browser (the old single autosave is one of them). */}
         {!user && (
